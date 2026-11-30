@@ -10,28 +10,65 @@ export const inboxes = [
   { id: "undated", label: "Sin fecha" },
 ] as const satisfies ReadonlyArray<{ id: Inbox; label: string }>;
 
-export const startupViews = [
-  ...inboxes,
-  { id: "board", label: "Tablero" },
-  { id: "calendar", label: "Calendario" },
+export const dashboardWidgetIds = [
+  "today",
+  "in-progress",
+  "agenda",
+  "calendar",
+] as const;
+export type DashboardWidgetId = (typeof dashboardWidgetIds)[number];
+
+const defaultDashboardWidgets: DashboardWidgetId[] = [
+  "today",
+  "in-progress",
+  "agenda",
+];
+
+export const workspaceViews = [
+  ...inboxes.map(({ id, label }) => ({ id, label: `Tareas / ${label}` })),
   { id: "routines", label: "Rutinas" },
   { id: "events", label: "Eventos" },
+] as const;
+
+export const taskLayouts = [
+  { id: "list", label: "Lista", icon: "list" },
+  { id: "board", label: "Tablero", icon: "board" },
+  { id: "calendar", label: "Calendario", icon: "calendar" },
 ] as const;
 
 export const fontSizes = [100, 110, 125] as const;
 
 const storageKey = "organify.view-preferences";
 
-function readPreferences() {
+export function readPreferences() {
   let saved: Record<string, unknown> | null = null;
   try {
     saved = JSON.parse(localStorage.getItem(storageKey) ?? "null");
   } catch {
     // Use defaults if the stored preferences cannot be read.
   }
+  const savedWidgets = Array.isArray(saved?.dashboardWidgets)
+    ? saved.dashboardWidgets.filter(
+        (widget): widget is DashboardWidgetId =>
+          typeof widget === "string" &&
+          dashboardWidgetIds.includes(widget as DashboardWidgetId),
+      )
+    : [...defaultDashboardWidgets];
+
   return {
-    startupView:
-      startupViews.find(({ id }) => id === saved?.startupView)?.id ?? "today",
+    preserveWorkspaceRoute: saved?.preserveWorkspaceRoute !== false,
+    workspaceView:
+      workspaceViews.find(({ id }) => id === saved?.workspaceView)?.id ?? "all",
+    taskLayout:
+      taskLayouts.find(({ id }) => id === saved?.taskLayout)?.id ?? "list",
+    dashboardWidgets: [...new Set(savedWidgets)],
+    dashboardWorkspaceRows:
+      [0, 1, 2, 3, 4, 5].find(
+        (rows) => rows === saved?.dashboardWorkspaceRows,
+      ) ?? 0,
+    dashboardProjectRows:
+      [0, 1, 2, 3, 4, 5].find((rows) => rows === saved?.dashboardProjectRows) ??
+      0,
     hideTaskStatus: saved?.hideTaskStatus === true,
     fontSize: fontSizes.find((size) => size === saved?.fontSize) ?? 100,
     tasksInWindows: saved?.tasksInWindows === true,

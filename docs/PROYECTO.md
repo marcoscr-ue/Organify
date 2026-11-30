@@ -238,6 +238,7 @@ A escala personal el log es pequeño (del orden de miles de ops al año), así q
 ## 11. Decisiones tomadas / pendientes
 
 **Tomadas**
+- En la 0.17.0, la aplicación principal arranca siempre en Inicio. El tick de cada tarjeta permite cambiar el espacio activo sin salir de Inicio; el resto de la tarjeta abre la vista predeterminada. Al cambiar desde el breadcrumb se conserva por defecto la sección, la bandeja y la presentación de tareas; se descarta el proyecto del espacio anterior y se abre la sección general equivalente. Esta conservación puede desactivarse para aplicar la vista de entrada y la presentación de tareas configuradas por dispositivo. Las tareas sin duración se representan como marcas puntuales en el calendario; las duraciones reales pueden cruzar medianoche.
 - En la 0.10.0 Rutinas añade checklists diarias y semanales, accesibles también desde Hoy. La zona horaria de creación fija los límites de cada ciclo y las marcas se sincronizan por paso y ciclo. Los cambios de frecuencia o pasos y las pausas se aplican a partir del siguiente ciclo.
 - En la 0.6.0 se retiraron de la interfaz las vistas guardadas y la edición de propiedades personalizadas. Se conservan los datos existentes y el protocolo de sincronización.
 - Nombre: **Organify**. Scope de paquetes sugerido: `@organify/*` (core, storage, sync, crypto, ui).
