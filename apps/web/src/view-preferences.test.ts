@@ -1,74 +1,45 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { readPreferences } from "./view-preferences";
-
 function saved(values: unknown) {
-  vi.stubGlobal("localStorage", {
-    getItem: () => JSON.stringify(values),
-  });
+  vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(values) });
 }
-
 afterEach(() => vi.unstubAllGlobals());
-
-it("conserva las preferencias anteriores y usa Todas/Lista para los ajustes nuevos", () => {
+it("usa Todas por defecto y conserva las preferencias ajenas a la navegación", () => {
   saved({ startupView: "today", dashboardWidgets: ["agenda"], fontSize: 110 });
   expect(readPreferences()).toMatchObject({
     preserveWorkspaceRoute: true,
     workspaceView: "all",
-    taskLayout: "list",
     dashboardWidgets: ["agenda"],
     fontSize: 110,
   });
-});
-
-it("ignora la antigua vista de arranque y conserva los ajustes de espacios y tareas", () => {
-  saved({
-    startupView: "board",
-    workspaceView: "routines",
-    taskLayout: "board",
-  });
-  expect(readPreferences()).toMatchObject({
-    workspaceView: "routines",
-    taskLayout: "board",
-  });
   expect(readPreferences()).not.toHaveProperty("startupView");
-  saved({ workspaceView: "upcoming", taskLayout: "calendar" });
-  expect(readPreferences()).toMatchObject({
-    workspaceView: "upcoming",
-    taskLayout: "calendar",
-  });
+  expect(readPreferences()).not.toHaveProperty("taskLayout");
 });
-
-it("permite desactivar la conservación de ruta sin perder las vistas predeterminadas", () => {
-  saved({
-    preserveWorkspaceRoute: false,
-    workspaceView: "events",
-    taskLayout: "calendar",
-  });
-  expect(readPreferences()).toMatchObject({
-    preserveWorkspaceRoute: false,
-    workspaceView: "events",
-    taskLayout: "calendar",
-  });
+it("convierte la antigua presentación de tareas en una sección independiente", () => {
+  for (const taskLayout of ["board", "calendar"]) {
+    saved({ workspaceView: "upcoming", taskLayout });
+    expect(readPreferences().workspaceView).toBe(taskLayout);
+  }
 });
-
-it("descarta valores desconocidos sin perder las demás preferencias", () => {
-  saved({ workspaceView: "unknown", taskLayout: 42, hideTaskStatus: true });
-  expect(readPreferences()).toMatchObject({
-    workspaceView: "all",
-    taskLayout: "list",
-    hideTaskStatus: true,
-  });
+it("respeta los destinos explícitos y no aplica la presentación antigua a otras secciones", () => {
+  for (const workspaceView of ["routines", "events", "board", "calendar"]) {
+    saved({
+      workspaceView,
+      taskLayout: "calendar",
+      preserveWorkspaceRoute: false,
+    });
+    expect(readPreferences()).toMatchObject({
+      workspaceView,
+      preserveWorkspaceRoute: false,
+    });
+  }
 });
-
-it("sustituye el antiguo Inicio de entrada al espacio por Tareas / Todas", () => {
-  saved({
-    workspaceView: "home",
-    taskLayout: "calendar",
-    preserveWorkspaceRoute: true,
-  });
-  expect(readPreferences()).toMatchObject({
-    workspaceView: "all",
-    taskLayout: "calendar",
-    preserveWorkspaceRoute: true,
-  });
+it("descarta valores desconocidos y el antiguo Inicio de entrada", () => {
+  for (const workspaceView of ["unknown", "home"]) {
+    saved({ workspaceView, taskLayout: 42, hideTaskStatus: true });
+    expect(readPreferences()).toMatchObject({
+      workspaceView: "all",
+      hideTaskStatus: true,
+    });
+  }
 });

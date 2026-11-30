@@ -28,6 +28,8 @@ export const workspaceViews = [
   ...inboxes.map(({ id, label }) => ({ id, label: `Tareas / ${label}` })),
   { id: "routines", label: "Rutinas" },
   { id: "events", label: "Eventos" },
+  { id: "board", label: "Tablero" },
+  { id: "calendar", label: "Calendario" },
 ] as const;
 
 export const taskLayouts = [
@@ -55,12 +57,18 @@ export function readPreferences() {
       )
     : [...defaultDashboardWidgets];
 
+  const savedView =
+    workspaceViews.find(({ id }) => id === saved?.workspaceView)?.id ?? "all";
+  // Translate the former task presentation into an independent destination.
+  const workspaceView =
+    inboxes.some(({ id }) => id === savedView) &&
+    (saved?.taskLayout === "board" || saved?.taskLayout === "calendar")
+      ? saved.taskLayout
+      : savedView;
+
   return {
     preserveWorkspaceRoute: saved?.preserveWorkspaceRoute !== false,
-    workspaceView:
-      workspaceViews.find(({ id }) => id === saved?.workspaceView)?.id ?? "all",
-    taskLayout:
-      taskLayouts.find(({ id }) => id === saved?.taskLayout)?.id ?? "list",
+    workspaceView,
     dashboardWidgets: [...new Set(savedWidgets)],
     dashboardWorkspaceRows:
       [0, 1, 2, 3, 4, 5].find(
