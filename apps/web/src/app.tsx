@@ -1,6 +1,7 @@
 import {
   workspaceDestination,
   type WorkspaceNavigationMode,
+  type WorkspaceRoute,
 } from "./workspace-navigation";
 import { Dropdown } from "@/components/ui/dropdown";
 import { Dialog } from "@/components/ui/dialog";
@@ -674,7 +675,7 @@ export function App() {
   const repositories = space?.repositories ?? personalRepositories;
   const preferences = useWorkspacePreferences();
   const viewPreferences = useViewPreferences();
-  const { workspaceView, taskLayout, preserveWorkspaceRoute } = viewPreferences;
+  const { workspaceView, preserveWorkspaceRoute } = viewPreferences;
   const bindings = preferences.keyboardShortcuts
     ? preferences.bindings
     : undefined;
@@ -686,9 +687,13 @@ export function App() {
   const [openingView, setOpeningView] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [darkMode, setDarkMode] = useState(readDarkMode);
-  const [section, setSection] = useState<
-    "home" | "tasks" | "routines" | "events"
-  >(floating ? "tasks" : "home");
+  const [section, setSection] = useState<WorkspaceRoute["section"]>(
+    floating && floating.kind !== "task"
+      ? floating.kind
+      : floating
+        ? "tasks"
+        : "home",
+  );
 
   const [eventAction, setEventAction] = useState<EventDialogAction>();
   const showRoutines = section === "routines";
@@ -719,9 +724,10 @@ export function App() {
   const [projectId, setProjectId] = useState<Id | undefined>(
     floatingTasks?.projectId,
   );
-  const [layout, setLayout] = useState<Layout>(
-    floatingTasks?.kind ?? taskLayout,
-  );
+  const layout: Layout =
+    section === "board" || section === "calendar" ? section : "list";
+  const showTasks =
+    section === "tasks" || section === "board" || section === "calendar";
   const [selectedId, setSelectedId] = useState<Id | undefined>(
     floating?.kind === "task" ? floating.id : undefined,
   );
@@ -748,14 +754,13 @@ export function App() {
     (id?: string, mode: WorkspaceNavigationMode = "default") => {
       const next = workspaceDestination(
         { section, inbox, layout, projectId },
-        { workspaceView, taskLayout, preserveWorkspaceRoute },
+        { workspaceView, preserveWorkspaceRoute },
         mode,
       );
       navigation.current?.close();
       setSelectedSpaceId(id);
       setProjectId(undefined);
       setInbox(next.inbox);
-      setLayout(next.layout);
       setSection(next.section);
       setSelectedId(undefined);
       setEventAction(undefined);
@@ -768,15 +773,7 @@ export function App() {
       setError("");
       setNotice("");
     },
-    [
-      workspaceView,
-      taskLayout,
-      preserveWorkspaceRoute,
-      section,
-      inbox,
-      layout,
-      projectId,
-    ],
+    [workspaceView, preserveWorkspaceRoute, section, inbox, layout, projectId],
   );
 
   useEffect(
@@ -903,6 +900,17 @@ export function App() {
     setStatusFilter(undefined);
     setProjectId(nextProject);
     setSelectedId(undefined);
+  }
+
+  function openSection(next: WorkspaceRoute["section"], nextProject?: Id) {
+    navigation.current?.close();
+    setSection(next);
+    setProjectId(nextProject);
+    setInbox("all");
+    setSelectedId(undefined);
+    setEventAction(undefined);
+    setTaskSearch("");
+    setStatusFilter(undefined);
   }
 
   function openRoutines() {
@@ -1092,7 +1100,7 @@ export function App() {
     if (item) setDeletion({ item });
   });
   useWorkspaceShortcuts(bindings, (action) => {
-    if (!snapshot || floating?.kind === "task" || section !== "tasks") return;
+    if (!snapshot || floating?.kind === "task" || !showTasks) return;
     if (action === "create") {
       if (floatingTasks) setFloatingCaptureOpen(true);
       requestAnimationFrame(() => capture.current?.focus());
@@ -1120,7 +1128,11 @@ export function App() {
           ? "Eventos"
           : showRoutines
             ? "Rutinas"
-            : inboxes.find(({ id }) => id === activeInbox)?.label));
+            : section === "board"
+              ? "Tablero"
+              : section === "calendar"
+                ? "Calendario"
+                : inboxes.find(({ id }) => id === activeInbox)?.label));
   const isToday = section === "tasks" && !projectId && activeInbox === "today";
   const openCount = visible.filter((item) => item.status !== "done").length;
   const allCommands: { label: string; run: () => void; disabled?: boolean }[] =
@@ -1139,8 +1151,7 @@ export function App() {
       ...layouts.map(({ id, label }) => ({
         label: `Abrir ${label.toLocaleLowerCase("es")}`,
         run: () => {
-          setSection("tasks");
-          setLayout(id);
+          openSection(id === "list" ? "tasks" : id, projectId);
         },
       })),
       ...inboxes.map(({ id, label }) => ({
@@ -1499,9 +1510,9 @@ export function App() {
           onCollapse={() => setSidebarCollapsed(true)}
         >
           <div className="grid gap-2">
-            <h2 className="sidebar-label">Vistas principales</h2>
+            <h2 className="sidebar-label">Espacio de trabajo</h2>
             <nav
-              aria-label="Vistas"
+              aria-label="Espacio de trabajo"
               className="grid min-w-0 content-start gap-1"
             >
               <details
@@ -1560,6 +1571,21 @@ export function App() {
               >
                 <InterfaceIcon name="calendar" /> Eventos
               </button>
+              {layouts
+                .filter(({ id }) => id !== "list")
+                .map(({ id, label, icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className="nav-link flex items-center gap-2.5"
+                    aria-current={
+                      section === id && !projectId ? "page" : undefined
+                    }
+                    onClick={() => openSection(id === "list" ? "tasks" : id)}
+                  >
+                    <InterfaceIcon name={icon} /> {label}
+                  </button>
+                ))}
             </nav>
           </div>
           <div className="grid gap-2">
@@ -1582,7 +1608,12 @@ export function App() {
                   key={project.id}
                   project={project}
                   active={projectId === project.id}
-                  open={() => navigate("all", project.id)}
+                  open={() =>
+                    openSection(
+                      section === "home" ? "tasks" : section,
+                      project.id,
+                    )
+                  }
                   save={(changes) =>
                     repositories.projects.update(project.id, changes)
                   }
@@ -1641,13 +1672,7 @@ export function App() {
               }
               onOpenInbox={(id) => navigate(id)}
               onOpenAgenda={openEvents}
-              onOpenCalendar={() => {
-                setSection("tasks");
-                setProjectId(undefined);
-                setInbox("all");
-                setLayout("calendar");
-                setSelectedId(undefined);
-              }}
+              onOpenCalendar={() => openSection("calendar")}
             />
           )}
           <div hidden={section === "home"}>
@@ -1675,6 +1700,8 @@ export function App() {
                     { id: "tasks", label: "Tareas" },
                     { id: "routines", label: "Rutinas" },
                     { id: "events", label: "Eventos" },
+                    { id: "board", label: "Tablero" },
+                    { id: "calendar", label: "Calendario" },
                   ] as const
                 ).map(({ id, label }) => (
                   <button
@@ -1682,10 +1709,7 @@ export function App() {
                     type="button"
                     className="topbar-button px-3 aria-[current=page]:bg-tint aria-[current=page]:text-accent-ink"
                     aria-current={section === id ? "page" : undefined}
-                    onClick={() => {
-                      setSection(id);
-                      setSelectedId(undefined);
-                    }}
+                    onClick={() => openSection(id, projectId)}
                   >
                     {label}
                   </button>
@@ -1784,14 +1808,20 @@ export function App() {
               />
             )}
             <section
-              hidden={section !== "tasks"}
+              hidden={!showTasks}
               className="task-panel"
               aria-labelledby="task-panel-title"
             >
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <h2 id="task-panel-title" className="font-semibold">
-                    {isToday ? "Tareas de hoy" : "Tareas"}
+                    {section === "board"
+                      ? "Tablero"
+                      : section === "calendar"
+                        ? "Calendario"
+                        : isToday
+                          ? "Tareas de hoy"
+                          : "Tareas"}
                   </h2>
                   {snapshot && (
                     <span
@@ -1835,24 +1865,6 @@ export function App() {
               {quickCapture}
 
               <div className="my-3 flex flex-wrap items-center justify-between gap-2">
-                <div
-                  className="flex flex-wrap gap-1"
-                  role="group"
-                  aria-label="Presentación de tareas"
-                >
-                  {layouts.map(({ id, label, icon }) => (
-                    <button
-                      key={id}
-                      type="button"
-                      className="nav-link flex items-center gap-1.5 px-2.5 text-xs"
-                      aria-pressed={layout === id}
-                      onClick={() => setLayout(id)}
-                    >
-                      <InterfaceIcon name={icon} />
-                      {label}
-                    </button>
-                  ))}
-                </div>
                 {!space && desktopWindow && layout !== "list" && (
                   <FloatButton
                     label={`Abrir ${layout === "board" ? "Tablero" : "Calendario"} en una ventana independiente`}
