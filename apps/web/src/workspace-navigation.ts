@@ -1,0 +1,37 @@
+import type { Inbox } from "@organify/core";
+import { inboxes, type ViewPreferences } from "./view-preferences";
+
+export type WorkspaceRoute = {
+  section: "home" | "tasks" | "routines" | "events";
+  inbox: Inbox;
+  layout: ViewPreferences["taskLayout"];
+  projectId?: string;
+};
+
+export type WorkspaceNavigationMode = "default" | "breadcrumb" | "home";
+
+export function workspaceDestination(
+  current: WorkspaceRoute,
+  preferences: Pick<
+    ViewPreferences,
+    "workspaceView" | "taskLayout" | "preserveWorkspaceRoute"
+  >,
+  mode: WorkspaceNavigationMode,
+): Omit<WorkspaceRoute, "projectId"> {
+  if (mode === "home") {
+    return { section: "home", inbox: "all", layout: preferences.taskLayout };
+  }
+  if (mode === "breadcrumb" && preferences.preserveWorkspaceRoute) {
+    return {
+      section: current.section,
+      inbox: current.projectId ? "all" : current.inbox,
+      layout: current.layout,
+    };
+  }
+  const view = preferences.workspaceView;
+  return {
+    section: view === "routines" || view === "events" ? view : "tasks",
+    inbox: inboxes.find(({ id }) => id === view)?.id ?? "all",
+    layout: preferences.taskLayout,
+  };
+}

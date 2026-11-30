@@ -287,7 +287,7 @@ En una instalación de Windows, programa un recordatorio y activa **Ocultar en l
 
 Activa **Iniciar con la ventana maximizada** y vuelve a abrir Organify. Activa **Abrir las tareas en ventanas independientes** y prueba a abrir una tarea desde la lista, el tablero y el calendario. Usa el atajo de edición y crea una tarea desde la captura rápida para comprobar que el editor abre en su propia ventana.
 
-En **Ajustes → General**, selecciona otra **Vista predeterminada** y vuelve a abrir la app. Comprueba que **Ocultar los iconos de estado de las tareas** oculta las marcas en lista y tablero, y que cambiar el **Tamaño de letra** se aplica en Windows y web al instante y tras volver a abrir la app.
+En **Ajustes → General**, selecciona otra **Vista al entrar a un espacio de trabajo** y entra en un espacio desde una tarjeta de Inicio. Comprueba que **Ocultar los iconos de estado de las tareas** oculta las marcas en lista y tablero, y que cambiar el **Tamaño de letra** se aplica en Windows y web al instante y tras volver a abrir la app.
 
 ## Probar Rutinas
 
@@ -339,3 +339,12 @@ Supabase de la Fase 3.
 - En **Tu panel personal**, comprueba que **Personalizar** muestra el pincel y sigue permitiendo elegir módulos.
 
 - En las ventanas modales, pulsa fuera para cerrarlas igual que con Escape. Comprueba que pulsar su relleno interior o arrastrar desde dentro hacia fuera no las cierra, y que respetan el bloqueo de cierre mientras guardan o borran.
+
+## Calendario y vistas predeterminadas (0.17.0)
+
+- Crea una tarea sin duración a las 23:55 y comprueba que solo aparece en ese día en Mes, Semana y Día, con hora y título visibles. Repite con una tarea diaria y con una que solo tenga vencimiento. Una tarea a las 23:55 con duración de 45 minutos debe seguir hasta las 00:40; las de día completo conservan su presentación habitual. Mueve la tarea sin duración y comprueba que sigue sin duración en el editor.
+- En Inicio, pulsa el tick de la esquina superior derecha de cualquier tarjeta de espacio. Deben actualizarse sus proyectos y el panel manteniendo Inicio abierto; el tick activo aparece resaltado. Pulsar en otra parte de la tarjeta aplica la vista de entrada configurada, también al usar teclado. No hay un selector de espacios junto a Proyectos.
+- En **Ajustes → General**, configura la vista al entrar a un espacio y la visualización predeterminada de tareas. La aplicación principal siempre arranca en Inicio, incluso si había una vista de arranque guardada. Combina **Tareas / Hoy** con **Calendario** y comprueba que se respeta el filtro. Las ventanas independientes mantienen la presentación con la que se abrieron.
+- **Intentar conservar ruta al cambiar de espacio de trabajo** está activado por defecto. Desde el breadcrumb, cambia de espacio estando en **Tareas / Todas: Tablero**, **Hoy**, **Rutinas** y **Eventos**; deben conservarse la sección, la bandeja y la presentación. Desde un proyecto con **Tareas: Calendario**, cambia a otro espacio: se abre **Tareas / Todas: Calendario** sin mantener el proyecto ni un detalle abierto. Desactiva el ajuste y repite: deben aplicarse las vistas predeterminadas. Las tarjetas de Inicio aplican siempre las vistas predeterminadas y el tick permanece siempre en Inicio.
+
+- La vista predeterminada de entrada a espacios ofrece Tareas, Rutinas y Eventos. Si estaba guardado Inicio como vista de entrada, se usa **Tareas / Todas**, conservando la visualización de tareas. Desde Inicio, pulsa el cuerpo de una tarjeta ya activa y de otra distinta: ambas deben abrir su contenido según Ajustes, con independencia de la opción de conservar ruta. Solo el tick selecciona permaneciendo en Inicio.

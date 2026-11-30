@@ -475,7 +475,8 @@ dialog::backdrop {
     @apply flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-paper text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
   }
 
-  .dashboard-card[aria-pressed="true"] {
+  .dashboard-card[aria-pressed="true"],
+  .dashboard-card[data-selected="true"] {
     border-color: var(--primary);
     box-shadow:
       0 0 0 2px var(--dashboard-selected),
@@ -522,8 +523,12 @@ dialog::backdrop {
     @apply absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-white/50 bg-white/85 px-2.5 py-1 text-[0.68rem] font-semibold text-[#33254c] shadow-sm backdrop-blur-sm;
   }
 
-  .dashboard-selected-badge {
-    @apply absolute top-3 right-3 inline-flex items-center gap-1 rounded-full border border-primary/15 bg-tint/95 px-2.5 py-1 text-[0.68rem] font-semibold text-accent-ink shadow-sm backdrop-blur-sm;
+  .dashboard-space-select {
+    @apply absolute top-3 right-3 z-10 inline-flex h-7 min-w-7 cursor-pointer items-center justify-center gap-1 rounded-full border border-line bg-paper/85 px-1.5 text-[0.68rem] font-semibold text-muted/45 shadow-sm backdrop-blur-sm transition hover:bg-paper hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
+  }
+
+  .dashboard-space-select[aria-pressed="true"] {
+    @apply border-primary/25 bg-tint px-2 text-accent-ink;
   }
 
   .dashboard-card-copy {
@@ -766,4 +771,33 @@ dialog::backdrop {
 
 .release-version-nav::-webkit-scrollbar {
   display: none;
+}
+
+/* Point tasks keep their label on the same day, including at 23:59. */
+.organify-calendar .fc-timegrid-event.calendar-point-task .fc-event-main-frame {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.organify-calendar .fc-timegrid-event.calendar-point-task .fc-event-time {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.organify-calendar
+  .fc-timegrid-event.calendar-point-task
+  .fc-event-title-container {
+  min-width: 0;
+}
+
+.organify-calendar .fc-timegrid-event.calendar-point-task .fc-event-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.organify-calendar .fc-timegrid-event.calendar-point-task-late {
+  transform: translateY(-100%);
 }

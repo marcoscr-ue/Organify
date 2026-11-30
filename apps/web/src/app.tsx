@@ -1,6 +1,11 @@
+import {
+  workspaceDestination,
+  type WorkspaceNavigationMode,
+} from "./workspace-navigation";
 import { Dropdown } from "@/components/ui/dropdown";
 import { Dialog } from "@/components/ui/dialog";
 import {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -88,7 +93,7 @@ import {
   useWorkspaceShortcuts,
 } from "./workspace-shortcuts";
 import { useCompactNavigation, WorkspaceSidebar } from "./workspace-sidebar";
-import { inboxes, useViewPreferences } from "./view-preferences";
+import { inboxes, taskLayouts, useViewPreferences } from "./view-preferences";
 import {
   useSharedWorkspaces,
   WorkspacePicker,
@@ -109,11 +114,7 @@ const taskDurationLabels = {
   estimatedMinutes: "Duración estimada",
   spentMinutes: "Tiempo empleado",
 };
-const layouts = [
-  { id: "list", label: "Lista", icon: "list" },
-  { id: "board", label: "Tablero", icon: "board" },
-  { id: "calendar", label: "Calendario", icon: "calendar" },
-] as const;
+const layouts = taskLayouts;
 type Layout = (typeof layouts)[number]["id"];
 const weekday = new Intl.DateTimeFormat("es-ES", { weekday: "long" });
 const month = new Intl.DateTimeFormat("es-ES", { month: "long" });
@@ -673,7 +674,7 @@ export function App() {
   const repositories = space?.repositories ?? personalRepositories;
   const preferences = useWorkspacePreferences();
   const viewPreferences = useViewPreferences();
-  const { startupView } = viewPreferences;
+  const { workspaceView, taskLayout, preserveWorkspaceRoute } = viewPreferences;
   const bindings = preferences.keyboardShortcuts
     ? preferences.bindings
     : undefined;
@@ -687,13 +688,8 @@ export function App() {
   const [darkMode, setDarkMode] = useState(readDarkMode);
   const [section, setSection] = useState<
     "home" | "tasks" | "routines" | "events"
-  >(
-    !floating && startupView === "home"
-      ? "home"
-      : !floating && (startupView === "routines" || startupView === "events")
-        ? startupView
-        : "tasks",
-  );
+  >(floating ? "tasks" : "home");
+
   const [eventAction, setEventAction] = useState<EventDialogAction>();
   const showRoutines = section === "routines";
   const showEvents = section === "events";
@@ -719,19 +715,12 @@ export function App() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const floatingTasks = floating?.kind !== "task" ? floating : undefined;
-  const [inbox, setInbox] = useState<Inbox>(
-    floatingTasks?.inbox ??
-      inboxes.find(({ id }) => id === startupView)?.id ??
-      (startupView === "board" || startupView === "calendar" ? "all" : "today"),
-  );
+  const [inbox, setInbox] = useState<Inbox>(floatingTasks?.inbox ?? "all");
   const [projectId, setProjectId] = useState<Id | undefined>(
     floatingTasks?.projectId,
   );
   const [layout, setLayout] = useState<Layout>(
-    floatingTasks?.kind ??
-      (startupView === "board" || startupView === "calendar"
-        ? startupView
-        : "list"),
+    floatingTasks?.kind ?? taskLayout,
   );
   const [selectedId, setSelectedId] = useState<Id | undefined>(
     floating?.kind === "task" ? floating.id : undefined,
@@ -755,6 +744,41 @@ export function App() {
   const capture = useRef<HTMLInputElement>(null);
   const palette = useRef<HTMLDialogElement>(null);
 
+  const changeWorkspace = useCallback(
+    (id?: string, mode: WorkspaceNavigationMode = "default") => {
+      const next = workspaceDestination(
+        { section, inbox, layout, projectId },
+        { workspaceView, taskLayout, preserveWorkspaceRoute },
+        mode,
+      );
+      navigation.current?.close();
+      setSelectedSpaceId(id);
+      setProjectId(undefined);
+      setInbox(next.inbox);
+      setLayout(next.layout);
+      setSection(next.section);
+      setSelectedId(undefined);
+      setEventAction(undefined);
+      setDeletion(undefined);
+      setRenameId(undefined);
+      setTaskSearch("");
+      setStatusFilter(undefined);
+      setInput("");
+      setProjectCreationOpen(false);
+      setError("");
+      setNotice("");
+    },
+    [
+      workspaceView,
+      taskLayout,
+      preserveWorkspaceRoute,
+      section,
+      inbox,
+      layout,
+      projectId,
+    ],
+  );
+
   useEffect(
     () =>
       personalRepositories.subscribe(setPersonalSnapshot, () =>
@@ -775,7 +799,7 @@ export function App() {
     if (selectedSpaceId && !space) {
       changeWorkspace();
     }
-  }, [selectedSpaceId, space]);
+  }, [selectedSpaceId, space, changeWorkspace]);
 
   useEffect(() => {
     function syncTheme(event: StorageEvent) {
@@ -802,10 +826,11 @@ export function App() {
           setEventReminderToOpen(id);
           return;
         }
+        setSection("tasks");
         setStartEditing(false);
         setSelectedId(id);
       });
-  }, [floating, space]);
+  }, [floating, space, changeWorkspace]);
   useEffect(() => {
     if (floating || !scheduledEvents) return;
     const events = scheduledEvents;
@@ -873,29 +898,11 @@ export function App() {
     navigation.current?.close();
     setSection("tasks");
     if (!nextProject) setTasksOpen(true);
-    if (layout === "calendar" && nextInbox !== "all") setLayout("list");
     setInbox(nextInbox);
     setTaskSearch("");
     setStatusFilter(undefined);
     setProjectId(nextProject);
     setSelectedId(undefined);
-  }
-
-  function changeWorkspace(id?: string) {
-    setSelectedSpaceId(id);
-    setProjectId(undefined);
-    setInbox("all");
-    setSection("tasks");
-    setSelectedId(undefined);
-    setEventAction(undefined);
-    setDeletion(undefined);
-    setRenameId(undefined);
-    setTaskSearch("");
-    setStatusFilter(undefined);
-    setInput("");
-    setProjectCreationOpen(false);
-    setError("");
-    setNotice("");
   }
 
   function openRoutines() {
@@ -1060,7 +1067,7 @@ export function App() {
   const todayItems =
     snapshot?.items.filter((item) => matchesInbox(item, "today", today)) ?? [];
   const doneToday = todayItems.filter((item) => item.status === "done").length;
-  const activeInbox = layout === "calendar" ? "all" : inbox;
+  const activeInbox = inbox;
   const visible =
     snapshot?.items.filter(
       (item) =>
@@ -1434,8 +1441,7 @@ export function App() {
                 status={space && sharedWorkspaces.statuses[space.membershipId]}
                 disabled={capturing || projectCreationOpen}
                 onSelect={(id) => {
-                  changeWorkspace(id);
-                  navigation.current?.close();
+                  changeWorkspace(id, "breadcrumb");
                 }}
                 refresh={sharedWorkspaces.refresh}
               />
@@ -1616,7 +1622,8 @@ export function App() {
                 viewPreferences.save({ dashboardWidgets: widgets })
               }
               canAddWorkspace={Boolean(workspaceSession)}
-              onSelectSpace={changeWorkspace}
+              onSelectSpace={(id) => changeWorkspace(id, "default")}
+              onChangeSpace={(id) => changeWorkspace(id, "home")}
               onSelectProject={(id) => navigate("all", id)}
               onAddProject={openProjectCreation}
               onAddWorkspace={() =>
