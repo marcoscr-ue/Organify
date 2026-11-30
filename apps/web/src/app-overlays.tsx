@@ -26,7 +26,8 @@ import type { WorkspaceSession } from "./workspace-connection";
 import type { WorkspacePreferences } from "./workspace-shortcuts";
 import {
   fontSizes,
-  startupViews,
+  workspaceViews,
+  taskLayouts,
   supportsFontSize,
   type ViewPreferences,
 } from "./view-preferences";
@@ -79,11 +80,17 @@ const releases: Release[] = [
       introduced(
         "Personaliza tu panel con tareas de hoy, tareas en curso, agenda y calendario.",
       ),
+      introduced(
+        "Cambia de espacio desde Inicio y elige en Ajustes la vista al entrar a un espacio y la presentación predeterminada de tareas.",
+      ),
+      improved(
+        "Las tareas sin duración cerca de medianoche permanecen en su día dentro del calendario.",
+      ),
       updated(
         "Se han realizado cambios en la interfaz para mejorar la experiencia del usuario.",
       ),
       updated(
-        "Vuelve a Inicio pulsando el logo de Organify y elige tu vista de arranque en Preferencias.",
+        "La aplicación arranca siempre en Inicio. Vuelve a esta pantalla pulsando el logo de Organify.",
       ),
       improved(
         "Accede a Preferencias y a las acciones para añadir espacios y proyectos desde las cabeceras de Inicio.",
@@ -1133,24 +1140,69 @@ export function AppControls({
                     <option value="dark">Modo oscuro</option>
                   </select>
                 </label>
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 accent-primary"
+                    checked={viewPreferences.preserveWorkspaceRoute}
+                    onChange={(event) =>
+                      viewPreferences.save({
+                        preserveWorkspaceRoute: event.target.checked,
+                      })
+                    }
+                  />
+                  <span>
+                    Intentar conservar ruta al cambiar de espacio de trabajo
+                    <span className="mt-1 block text-xs text-muted">
+                      Al cambiar desde el breadcrumb, conserva la sección y la
+                      visualización. Si estabas en un proyecto, abre la sección
+                      general del nuevo espacio.
+                    </span>
+                  </span>
+                </label>
                 <label className="grid gap-1 text-sm">
-                  Vista predeterminada
+                  Vista al entrar a un espacio de trabajo
                   <select
                     className="field"
-                    value={viewPreferences.startupView}
+                    value={viewPreferences.workspaceView}
                     onChange={(event) => {
-                      const view = startupViews.find(
+                      const view = workspaceViews.find(
                         ({ id }) => id === event.target.value,
                       );
-                      if (view) viewPreferences.save({ startupView: view.id });
+                      if (view)
+                        viewPreferences.save({ workspaceView: view.id });
                     }}
                   >
-                    {startupViews.map(({ id, label }) => (
+                    {workspaceViews.map(({ id, label }) => (
                       <option key={id} value={id}>
                         {label}
                       </option>
                     ))}
                   </select>
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Visualización predeterminada de las tareas
+                  <select
+                    className="field"
+                    value={viewPreferences.taskLayout}
+                    onChange={(event) => {
+                      const layout = taskLayouts.find(
+                        ({ id }) => id === event.target.value,
+                      );
+                      if (layout)
+                        viewPreferences.save({ taskLayout: layout.id });
+                    }}
+                  >
+                    {taskLayouts.map(({ id, label }) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-xs text-muted">
+                    Se usa al entrar desde una tarjeta de Inicio o cuando no se
+                    conserva la ruta.
+                  </span>
                 </label>
                 <label className="flex items-start gap-2 text-sm">
                   <input

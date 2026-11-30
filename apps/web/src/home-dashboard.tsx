@@ -132,6 +132,7 @@ function WorkspaceCard({
   image,
   coverIndex,
   onClick,
+  onSelect,
 }: {
   name: string;
   description: string;
@@ -140,35 +141,50 @@ function WorkspaceCard({
   image: string;
   coverIndex: number;
   onClick: () => void;
+  onSelect: () => void;
 }) {
   return (
-    <button
-      type="button"
-      className="dashboard-card group workspace-card"
-      aria-pressed={selected}
-      onClick={onClick}
+    <div
+      className="dashboard-card group workspace-card relative"
+      data-selected={selected}
     >
-      <span
-        className={`dashboard-cover workspace-cover cover-variant-${coverIndex}`}
+      <button
+        type="button"
+        className="flex w-full min-w-0 flex-col rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        aria-label={`Entrar en ${name}`}
+        onClick={onClick}
       >
-        <img src={image} alt="" loading="lazy" />
-        <span className="dashboard-cover-wash" />
-        <span className="dashboard-cover-badge">
-          <InterfaceIcon name="board" />
-          {ownerLabel}
-        </span>
-        {selected && (
-          <span className="dashboard-selected-badge" aria-hidden="true">
-            <InterfaceIcon name="check" />
-            Actual
+        <span
+          className={`dashboard-cover workspace-cover cover-variant-${coverIndex}`}
+        >
+          <img src={image} alt="" loading="lazy" />
+          <span className="dashboard-cover-wash" />
+          <span className="dashboard-cover-badge">
+            <InterfaceIcon name="board" />
+            {ownerLabel}
           </span>
-        )}
-      </span>
-      <span className="dashboard-card-copy">
-        <span className="dashboard-card-title">{name}</span>
-        <span className="dashboard-card-description">{description}</span>
-      </span>
-    </button>
+        </span>
+        <span className="dashboard-card-copy">
+          <span className="dashboard-card-title">{name}</span>
+          <span className="dashboard-card-description">{description}</span>
+        </span>
+      </button>
+      <button
+        type="button"
+        className="dashboard-space-select"
+        aria-pressed={selected}
+        aria-label={`Seleccionar ${name} y permanecer en Inicio`}
+        title={
+          selected
+            ? `${name}: espacio seleccionado`
+            : `Seleccionar ${name} sin salir de Inicio`
+        }
+        onClick={onSelect}
+      >
+        <InterfaceIcon name="check" className="size-3.5" />
+        {selected && <span>Activo</span>}
+      </button>
+    </div>
   );
 }
 
@@ -390,6 +406,7 @@ export function HomeDashboard({
   onWidgetsChange,
   canAddWorkspace,
   onSelectSpace,
+  onChangeSpace,
   onSelectProject,
   onAddWorkspace,
   onAddProject,
@@ -413,6 +430,7 @@ export function HomeDashboard({
   onWidgetsChange: (widgets: DashboardWidgetId[]) => void;
   canAddWorkspace: boolean;
   onSelectSpace: (id?: string) => void;
+  onChangeSpace: (id?: string) => void;
   onSelectProject: (id: string) => void;
   onAddWorkspace: () => void;
   onAddProject: () => void;
@@ -477,6 +495,7 @@ export function HomeDashboard({
               image="/workspace-cover.png"
               coverIndex={0}
               onClick={() => onSelectSpace(undefined)}
+              onSelect={() => onChangeSpace(undefined)}
             />
           </div>
           {spaces.map((space, index) => (
@@ -495,6 +514,7 @@ export function HomeDashboard({
                 image="/workspace-cover.png"
                 coverIndex={(index + 1) % 3}
                 onClick={() => onSelectSpace(space.id)}
+                onSelect={() => onChangeSpace(space.id)}
               />
             </div>
           ))}

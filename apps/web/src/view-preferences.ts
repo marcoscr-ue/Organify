@@ -24,20 +24,23 @@ const defaultDashboardWidgets: DashboardWidgetId[] = [
   "agenda",
 ];
 
-export const startupViews = [
-  { id: "home", label: "Inicio" },
-  ...inboxes,
-  { id: "board", label: "Tablero" },
-  { id: "calendar", label: "Calendario" },
+export const workspaceViews = [
+  ...inboxes.map(({ id, label }) => ({ id, label: `Tareas / ${label}` })),
   { id: "routines", label: "Rutinas" },
   { id: "events", label: "Eventos" },
+] as const;
+
+export const taskLayouts = [
+  { id: "list", label: "Lista", icon: "list" },
+  { id: "board", label: "Tablero", icon: "board" },
+  { id: "calendar", label: "Calendario", icon: "calendar" },
 ] as const;
 
 export const fontSizes = [100, 110, 125] as const;
 
 const storageKey = "organify.view-preferences";
 
-function readPreferences() {
+export function readPreferences() {
   let saved: Record<string, unknown> | null = null;
   try {
     saved = JSON.parse(localStorage.getItem(storageKey) ?? "null");
@@ -53,8 +56,11 @@ function readPreferences() {
     : [...defaultDashboardWidgets];
 
   return {
-    startupView:
-      startupViews.find(({ id }) => id === saved?.startupView)?.id ?? "home",
+    preserveWorkspaceRoute: saved?.preserveWorkspaceRoute !== false,
+    workspaceView:
+      workspaceViews.find(({ id }) => id === saved?.workspaceView)?.id ?? "all",
+    taskLayout:
+      taskLayouts.find(({ id }) => id === saved?.taskLayout)?.id ?? "list",
     dashboardWidgets: [...new Set(savedWidgets)],
     dashboardWorkspaceRows:
       [0, 1, 2, 3, 4, 5].find(
