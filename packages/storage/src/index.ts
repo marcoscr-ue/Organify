@@ -1,4 +1,5 @@
 import type {
+  Appearance,
   Id,
   Item,
   ItemChanges,
@@ -58,6 +59,13 @@ export interface SavedView {
 }
 
 export interface TaskRepositories {
+  workspace: {
+    subscribe(
+      next: (appearance: Appearance) => void,
+      error: (error: unknown) => void,
+    ): () => void;
+    update(changes: Appearance): Promise<void>;
+  };
   events: {
     create(input: EventInput): Promise<Id>;
     update(
@@ -144,7 +152,7 @@ export interface TaskRepositories {
     removeMany(ids: readonly Id[]): Promise<void>;
   };
   projects: {
-    create(name: string, color?: string): Promise<Id>;
+    create(name: string, color?: string, appearance?: Appearance): Promise<Id>;
     update(id: Id, changes: ProjectChanges): Promise<void>;
   };
 }

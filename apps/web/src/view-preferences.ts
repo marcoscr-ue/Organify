@@ -67,6 +67,41 @@ export function readPreferences() {
       : savedView;
 
   return {
+    showProjectTaskCounts: saved?.showProjectTaskCounts === true,
+    autoScrollDescriptions: saved?.autoScrollDescriptions === true,
+    cleanWorkspaceCovers: saved?.cleanWorkspaceCovers === true,
+    sidebarProjectLimit:
+      typeof saved?.sidebarProjectLimit === "number" &&
+      Number.isInteger(saved.sidebarProjectLimit) &&
+      saved.sidebarProjectLimit >= 0 &&
+      saved.sidebarProjectLimit <= 50
+        ? saved.sidebarProjectLimit
+        : 0,
+    projectOrder: Object.fromEntries(
+      Object.entries({
+        ...(saved?.sidebarFeaturedProjects &&
+        typeof saved.sidebarFeaturedProjects === "object" &&
+        !Array.isArray(saved.sidebarFeaturedProjects)
+          ? saved.sidebarFeaturedProjects
+          : {}),
+        ...(saved?.projectOrder &&
+        typeof saved.projectOrder === "object" &&
+        !Array.isArray(saved.projectOrder)
+          ? saved.projectOrder
+          : {}),
+      })
+        .filter(([, ids]) => Array.isArray(ids))
+        .map(([space, ids]) => [
+          space,
+          [
+            ...new Set(
+              (ids as unknown[]).filter(
+                (id): id is string => typeof id === "string",
+              ),
+            ),
+          ],
+        ]),
+    ) as Record<string, string[]>,
     preserveWorkspaceRoute: saved?.preserveWorkspaceRoute !== false,
     workspaceView,
     dashboardWidgets: [...new Set(savedWidgets)],

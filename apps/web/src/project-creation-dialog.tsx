@@ -2,18 +2,21 @@ import { Dialog } from "@/components/ui/dialog";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CloseDialogButton } from "./app-overlays";
+import type { Appearance } from "@organify/core";
+import { AppearanceFields } from "./appearance-fields";
 
 export function ProjectCreationDialog({
   save,
   close,
 }: {
-  save: (name: string, color: string) => Promise<void>;
+  save: (name: string, color: string, appearance: Appearance) => Promise<void>;
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [name, setName] = useState("");
   const [color, setColor] = useState("#315abb");
+  const [appearance, setAppearance] = useState<Appearance>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -47,7 +50,7 @@ export function ProjectCreationDialog({
           setSaving(true);
           setError("");
           try {
-            await save(name.trim(), color);
+            await save(name.trim(), color, appearance);
             close();
           } catch (cause) {
             setError(
@@ -80,6 +83,12 @@ export function ProjectCreationDialog({
           />
           Color
         </label>
+        <AppearanceFields
+          value={appearance}
+          onChange={setAppearance}
+          disabled={saving}
+          fallback="project"
+        />
         {error && (
           <p role="alert" className="text-sm text-danger">
             {error}

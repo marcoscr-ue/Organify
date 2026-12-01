@@ -13,6 +13,7 @@ import type {
   EventInput,
 } from "@organify/core";
 import {
+  cleanAppearance,
   isEventSchedule,
   isEventOccurrenceStart,
   isEventReminder,
@@ -49,6 +50,11 @@ import {
   planEventSeries,
   readEventGroup,
 } from "./event-journal";
+import {
+  readAppearance,
+  workspaceProfileId,
+  workspaceProfileKey,
+} from "./appearance-journal";
 
 class OrganifyDatabase extends Dexie {
   declare items: Table<Item, Id>;
@@ -148,7 +154,8 @@ export function createTaskRepositories(
     if (!project || project.deletedAt || project.archived) {
       throw new Error("El proyecto ya no está disponible.");
     }
-    return project;
+    const replica = await db.replicas.get(`project:${id}`);
+    return { ...project, ...readAppearance(replica?.state) };
   }
 
   async function getItem(id: Id): Promise<Item> {
@@ -336,6 +343,46 @@ export function createTaskRepositories(
   }
 
   return {
+    workspace: {
+      subscribe(next, error) {
+        const listener = liveQuery(async () =>
+          readAppearance(
+            (await db.replicas.get(workspaceProfileKey))?.state,
+            "workspace:",
+          ),
+        ).subscribe({ next, error });
+        return () => listener.unsubscribe();
+      },
+      update(changes) {
+        const cleaned = cleanAppearance(changes);
+        return db.transaction("rw", writeTables, async () => {
+          const previous = readAppearance(
+            (await db.replicas.get(workspaceProfileKey))?.state,
+            "workspace:",
+          );
+          for (const field of [
+            "description",
+            "coverImage",
+            "coverFrame",
+          ] as const) {
+            if (
+              field in cleaned &&
+              JSON.stringify(cleaned[field]) !== JSON.stringify(previous[field])
+            ) {
+              await mergeReplica(
+                db,
+                await recordField(
+                  db,
+                  workspaceProfileId,
+                  `workspace:${field}`,
+                  cleaned[field] ?? null,
+                ),
+              );
+            }
+          }
+        });
+      },
+    },
     events: {
       create(input) {
         return db.transaction("rw", writeTables, async () => {
@@ -665,8 +712,15 @@ export function createTaskRepositories(
           items: (await db.items.orderBy("[status+order]").toArray()).filter(
             (item) => !item.deletedAt,
           ),
-          projects: (await db.projects.orderBy("order").toArray()).filter(
-            (project) => !project.deletedAt && !project.archived,
+          projects: await Promise.all(
+            (await db.projects.orderBy("order").toArray())
+              .filter((project) => !project.deletedAt && !project.archived)
+              .map(async (project) => ({
+                ...project,
+                ...readAppearance(
+                  (await db.replicas.get(`project:${project.id}`))?.state,
+                ),
+              })),
           ),
           events: (
             await db.replicas.where(":id").startsWith(eventKeyPrefix).toArray()
@@ -767,8 +821,9 @@ export function createTaskRepositories(
       removeMany: removeItems,
     },
     projects: {
-      create(input, color) {
+      create(input, color, appearance = {}) {
         const name = requiredText(input, "Escribe un nombre para el proyecto.");
+        const cleaned = cleanAppearance(appearance);
         if (color !== undefined && !isProjectColor(color)) {
           throw new Error("Elige un color válido para el proyecto.");
         }
@@ -779,6 +834,7 @@ export function createTaskRepositories(
             id,
             workspaceId: await workspaceId(),
             name,
+            ...cleaned,
             ...(color !== undefined ? { color: color.toLowerCase() } : {}),
             order: generateKeyBetween(last?.order ?? null, null),
           };
@@ -790,7 +846,7 @@ export function createTaskRepositories(
       update(id, changes) {
         return db.transaction("rw", writeTables, async () => {
           const previous = await getProject(id);
-          const project = { ...previous };
+          const project = { ...previous, ...cleanAppearance(changes) };
           if (changes.name !== undefined) {
             project.name = requiredText(
               changes.name,

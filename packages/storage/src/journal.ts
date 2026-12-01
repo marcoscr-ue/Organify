@@ -12,6 +12,7 @@ import {
   type Op,
   type Replica,
 } from "@organify/core";
+import { readAppearance } from "./appearance-journal";
 
 export interface JournalTables {
   items: Table<Item, string>;
@@ -131,6 +132,7 @@ export async function materialize(db: JournalTables, op: Op, state: Replica) {
         workspaceId,
         order,
         name,
+        ...readAppearance(state),
         color: isProjectColor(color) ? color : undefined,
         archived: field("archived") === true,
         deletedAt,

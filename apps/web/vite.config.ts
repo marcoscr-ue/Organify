@@ -7,6 +7,11 @@ import { defineConfig, type Plugin } from "vite";
 
 function offlineShell(): Plugin {
   const publicFiles = [
+    "workspace-cover.png",
+    "project-cover.png",
+    "covers/mountains.svg",
+    "covers/sea.svg",
+    "covers/forest.svg",
     "manifest.webmanifest",
     "icon-192.png",
     "icon-512.png",

@@ -4,6 +4,51 @@ function saved(values: unknown) {
   vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(values) });
 }
 afterEach(() => vi.unstubAllGlobals());
+it("mantiene los controles de tarjetas desactivados y todos los proyectos visibles por defecto", () => {
+  saved({});
+  expect(readPreferences()).toMatchObject({
+    autoScrollDescriptions: false,
+    cleanWorkspaceCovers: false,
+    sidebarProjectLimit: 0,
+    projectOrder: {},
+    showProjectTaskCounts: false,
+  });
+});
+it("recupera las preferencias nuevas por dispositivo y sanea límites y proyectos", () => {
+  saved({
+    autoScrollDescriptions: true,
+    cleanWorkspaceCovers: true,
+    sidebarProjectLimit: 3,
+    showProjectTaskCounts: true,
+    sidebarFeaturedProjects: {
+      personal: ["p2", "p2", 4, "p1"],
+      shared: ["p3"],
+      invalid: 8,
+    },
+  });
+  expect(readPreferences()).toMatchObject({
+    autoScrollDescriptions: true,
+    cleanWorkspaceCovers: true,
+    sidebarProjectLimit: 3,
+    projectOrder: { personal: ["p2", "p1"], shared: ["p3"] },
+    showProjectTaskCounts: true,
+  });
+  for (const sidebarProjectLimit of [-1, 1.5, 51, "3", null]) {
+    saved({ sidebarProjectLimit });
+    expect(readPreferences().sidebarProjectLimit).toBe(0);
+  }
+});
+it("sustituye la selección anterior por el nuevo orden y conserva otros espacios", () => {
+  saved({
+    sidebarFeaturedProjects: { personal: ["p2"], shared: ["s1"] },
+    projectOrder: { personal: ["p3", "p1", "p2", "p3", null], invalid: false },
+  });
+  expect(readPreferences().projectOrder).toEqual({
+    personal: ["p3", "p1", "p2"],
+    shared: ["s1"],
+  });
+  expect(readPreferences()).not.toHaveProperty("sidebarFeaturedProjects");
+});
 it("usa Todas por defecto y conserva las preferencias ajenas a la navegación", () => {
   saved({ startupView: "today", dashboardWidgets: ["agenda"], fontSize: 110 });
   expect(readPreferences()).toMatchObject({
