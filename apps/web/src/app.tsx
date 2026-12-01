@@ -1464,15 +1464,6 @@ export function App() {
               </span>
             </div>
           </div>
-          {compactNavigation && (
-            <img
-              src="/organify-favicon.png"
-              alt="Organify"
-              width={32}
-              height={32}
-              className="mobile-brand-icon pointer-events-none absolute left-1/2 size-8 -translate-x-1/2 object-contain md:hidden"
-            />
-          )}
           {desktopWindow && (
             <div
               aria-hidden="true"
@@ -1832,58 +1823,59 @@ export function App() {
                     </span>
                   )}
                 </div>
-                <Dropdown className="relative">
-                  <summary className="topbar-button disclosure-trigger gap-1.5 px-2.5">
-                    <InterfaceIcon name="filter" />
-                    Filtrar{statusFilter && ` · ${statusLabels[statusFilter]}`}
-                  </summary>
-                  <div className="action-popover p-2">
-                    <select
-                      className="field"
-                      aria-label="Filtrar por estado"
-                      value={statusFilter ?? ""}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        setStatusFilter(
-                          value === "todo" ||
-                            value === "doing" ||
-                            value === "done"
-                            ? value
-                            : undefined,
-                        );
-                        closeDisclosure(event.currentTarget);
-                      }}
-                    >
-                      <option value="">Todos los estados</option>
-                      <option value="todo">Pendiente</option>
-                      <option value="doing">En curso</option>
-                      <option value="done">Hecha</option>
-                    </select>
-                  </div>
-                </Dropdown>
+                <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+                  {!space && desktopWindow && layout !== "list" && (
+                    <FloatButton
+                      label={`Abrir ${layout === "board" ? "Tablero" : "Calendario"} en una ventana independiente`}
+                      onClick={() => void floatLayout()}
+                      disabled={openingView}
+                    />
+                  )}
+                  <label className="search-field min-w-0 flex-1 sm:w-52 sm:flex-none">
+                    <InterfaceIcon name="search" className="size-4 shrink-0" />
+                    <input
+                      className="min-w-0 flex-1 text-foreground outline-none placeholder:text-muted"
+                      type="search"
+                      placeholder="Buscar por título"
+                      aria-label="Buscar por título"
+                      value={taskSearch}
+                      onChange={(event) => setTaskSearch(event.target.value)}
+                    />
+                  </label>
+                  <Dropdown className="relative shrink-0">
+                    <summary className="topbar-button disclosure-trigger gap-1.5 px-2.5">
+                      <InterfaceIcon name="filter" />
+                      Filtrar
+                      {statusFilter && ` · ${statusLabels[statusFilter]}`}
+                    </summary>
+                    <div className="action-popover p-2">
+                      <select
+                        className="field"
+                        aria-label="Filtrar por estado"
+                        value={statusFilter ?? ""}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setStatusFilter(
+                            value === "todo" ||
+                              value === "doing" ||
+                              value === "done"
+                              ? value
+                              : undefined,
+                          );
+                          closeDisclosure(event.currentTarget);
+                        }}
+                      >
+                        <option value="">Todos los estados</option>
+                        <option value="todo">Pendiente</option>
+                        <option value="doing">En curso</option>
+                        <option value="done">Hecha</option>
+                      </select>
+                    </div>
+                  </Dropdown>
+                </div>
               </div>
-              {quickCapture}
+              <div className="mb-3">{quickCapture}</div>
 
-              <div className="my-3 flex flex-wrap items-center justify-between gap-2">
-                {!space && desktopWindow && layout !== "list" && (
-                  <FloatButton
-                    label={`Abrir ${layout === "board" ? "Tablero" : "Calendario"} en una ventana independiente`}
-                    onClick={() => void floatLayout()}
-                    disabled={openingView}
-                  />
-                )}
-                <label className="search-field w-52">
-                  <InterfaceIcon name="search" className="size-4 shrink-0" />
-                  <input
-                    className="min-w-0 flex-1 text-foreground outline-none placeholder:text-muted"
-                    type="search"
-                    placeholder="Buscar por título"
-                    aria-label="Buscar por título"
-                    value={taskSearch}
-                    onChange={(event) => setTaskSearch(event.target.value)}
-                  />
-                </label>
-              </div>
               {!selected && feedback}
               {viewLoading}
 

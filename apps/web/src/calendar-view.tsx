@@ -99,7 +99,12 @@ export function CalendarView({
               calendarZone,
             ).map((occurrence): EventInput => {
               const { event } = occurrence;
-              const color = event.color ?? "var(--accent-ink)";
+              const color =
+                event.color ??
+                (event.projectId
+                  ? projects.get(event.projectId)?.color
+                  : undefined) ??
+                "var(--accent-ink)";
               return {
                 id: occurrence.id,
                 title: event.title,

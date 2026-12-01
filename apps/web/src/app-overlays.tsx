@@ -73,6 +73,15 @@ const releases: Release[] = [
     version: "0.17.1",
     date: "2026-11-30",
     changes: [
+      improved(
+        "Busca por título junto a los filtros y aprovecha mejor el espacio en móvil sin el icono central de la cabecera.",
+      ),
+      improved(
+        "Los eventos sin color personalizado heredan el color de su proyecto en el calendario.",
+      ),
+      improved(
+        "En curso incluye también las tareas marcadas con ese estado, aunque no tengan fecha ni duración.",
+      ),
       updated(
         "Tablero y Calendario tienen secciones propias en el espacio de trabajo y en cada proyecto. Tareas se centra en la lista.",
       ),
