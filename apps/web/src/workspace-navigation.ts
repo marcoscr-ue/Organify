@@ -2,9 +2,9 @@ import type { Inbox } from "@organify/core";
 import { inboxes, type ViewPreferences } from "./view-preferences";
 
 export type WorkspaceRoute = {
-  section: "home" | "tasks" | "routines" | "events";
+  section: "home" | "tasks" | "routines" | "events" | "board" | "calendar";
   inbox: Inbox;
-  layout: ViewPreferences["taskLayout"];
+  layout: "list" | "board" | "calendar";
   projectId?: string;
 };
 
@@ -14,12 +14,12 @@ export function workspaceDestination(
   current: WorkspaceRoute,
   preferences: Pick<
     ViewPreferences,
-    "workspaceView" | "taskLayout" | "preserveWorkspaceRoute"
+    "workspaceView" | "preserveWorkspaceRoute"
   >,
   mode: WorkspaceNavigationMode,
 ): Omit<WorkspaceRoute, "projectId"> {
   if (mode === "home") {
-    return { section: "home", inbox: "all", layout: preferences.taskLayout };
+    return { section: "home", inbox: "all", layout: "list" };
   }
   if (mode === "breadcrumb" && preferences.preserveWorkspaceRoute) {
     return {
@@ -30,8 +30,14 @@ export function workspaceDestination(
   }
   const view = preferences.workspaceView;
   return {
-    section: view === "routines" || view === "events" ? view : "tasks",
+    section:
+      view === "routines" ||
+      view === "events" ||
+      view === "board" ||
+      view === "calendar"
+        ? view
+        : "tasks",
     inbox: inboxes.find(({ id }) => id === view)?.id ?? "all",
-    layout: preferences.taskLayout,
+    layout: view === "board" || view === "calendar" ? view : "list",
   };
 }

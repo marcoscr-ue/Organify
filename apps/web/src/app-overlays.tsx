@@ -27,7 +27,6 @@ import type { WorkspacePreferences } from "./workspace-shortcuts";
 import {
   fontSizes,
   workspaceViews,
-  taskLayouts,
   supportsFontSize,
   type ViewPreferences,
 } from "./view-preferences";
@@ -70,6 +69,30 @@ type Release = {
 };
 
 const releases: Release[] = [
+  {
+    version: "0.17.1",
+    date: "2026-11-30",
+    changes: [
+      improved(
+        "Busca por título junto a los filtros y aprovecha mejor el espacio en móvil sin el icono central de la cabecera.",
+      ),
+      improved(
+        "Los eventos sin color personalizado heredan el color de su proyecto en el calendario.",
+      ),
+      improved(
+        "En curso incluye también las tareas marcadas con ese estado, aunque no tengan fecha ni duración.",
+      ),
+      updated(
+        "Tablero y Calendario tienen secciones propias en el espacio de trabajo y en cada proyecto. Tareas se centra en la lista.",
+      ),
+      updated(
+        "El sidebar identifica el contenido general como Espacio de trabajo, incluyendo todos los proyectos y los elementos sin proyecto.",
+      ),
+      improved(
+        "Elige Tablero o Calendario como vista de entrada al espacio y conserva la sección al cambiar de proyecto o espacio.",
+      ),
+    ],
+  },
   {
     version: "0.17.0",
     date: "2026-11-27",
@@ -1179,30 +1202,6 @@ export function AppControls({
                       </option>
                     ))}
                   </select>
-                </label>
-                <label className="grid gap-1 text-sm">
-                  Visualización predeterminada de las tareas
-                  <select
-                    className="field"
-                    value={viewPreferences.taskLayout}
-                    onChange={(event) => {
-                      const layout = taskLayouts.find(
-                        ({ id }) => id === event.target.value,
-                      );
-                      if (layout)
-                        viewPreferences.save({ taskLayout: layout.id });
-                    }}
-                  >
-                    {taskLayouts.map(({ id, label }) => (
-                      <option key={id} value={id}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="text-xs text-muted">
-                    Se usa al entrar desde una tarjeta de Inicio o cuando no se
-                    conserva la ruta.
-                  </span>
                 </label>
                 <label className="flex items-start gap-2 text-sm">
                   <input
