@@ -472,7 +472,15 @@ dialog::backdrop {
   }
 
   .dashboard-card {
-    @apply flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-paper text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
+    @apply flex min-w-0 flex-col rounded-2xl border border-line bg-paper text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-lg;
+  }
+
+  .dashboard-card:has(details[open]) {
+    z-index: 20;
+  }
+
+  .dashboard-card-open {
+    @apply absolute inset-0 cursor-pointer rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
   }
 
   .dashboard-card[aria-pressed="true"],
@@ -484,11 +492,11 @@ dialog::backdrop {
   }
 
   .dashboard-cover {
-    @apply relative block aspect-[16/9] overflow-hidden bg-workspace-cover;
+    @apply relative block aspect-[16/9] overflow-hidden rounded-t-2xl bg-workspace-cover;
   }
 
   .dashboard-cover img {
-    @apply size-full object-cover transition duration-300 group-hover:scale-[1.03];
+    @apply size-full object-cover;
   }
 
   .dashboard-cover-wash {
@@ -532,7 +540,7 @@ dialog::backdrop {
   }
 
   .dashboard-card-copy {
-    @apply grid gap-1 px-4 py-3.5;
+    @apply grid gap-1 px-4 pt-2 pb-3.5;
   }
 
   .dashboard-card-title {
@@ -540,7 +548,45 @@ dialog::backdrop {
   }
 
   .dashboard-card-description {
-    @apply min-h-9 text-xs leading-5 text-muted;
+    @apply block h-10 overflow-hidden whitespace-pre-wrap break-words text-xs leading-5 text-muted;
+    overflow-wrap: anywhere;
+  }
+
+  .dashboard-description-content {
+    @apply line-clamp-2;
+  }
+  .description-scroll .dashboard-description-content {
+    @apply block;
+  }
+
+  .dashboard-card-menu {
+    @apply pointer-events-auto relative shrink-0;
+  }
+
+  .dashboard-card-menu-popover {
+    @apply absolute top-full right-0 z-30 mt-1 w-48 max-w-[calc(100vw-3rem)] rounded-xl border border-line bg-paper p-1 shadow-xl;
+  }
+
+  .workspace-cover-clean .dashboard-space-select {
+    @apply size-7 min-w-7 rounded-full p-0;
+  }
+
+  .workspace-cover-clean .dashboard-space-select[aria-pressed="false"] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .workspace-cover-clean:focus-within
+    .dashboard-space-select[aria-pressed="false"] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .workspace-cover-clean:hover .dashboard-space-select[aria-pressed="false"] {
+      opacity: 1;
+      pointer-events: auto;
+    }
   }
 
   .dashboard-card-footer {
@@ -866,11 +912,12 @@ dialog::backdrop {
 
   .dashboard-card-copy {
     gap: 0.25rem;
-    padding: 0.75rem 0.875rem;
+    padding: 0.375rem 0.875rem 0.75rem;
   }
 
   .dashboard-card-description {
     min-height: 0;
+    height: 2.9em;
     line-height: 1.45;
   }
 

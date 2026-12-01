@@ -24,6 +24,9 @@ it("sincroniza título y color al crear un proyecto con operaciones del protocol
     workspaceId: "personal",
     name: "Proyecto con color",
     color: "#ab12ef",
+    description: "Objetivos del proyecto",
+    coverImage: "preset:mountains",
+    coverFrame: { fit: "contain", zoom: 1.2, x: 30, y: 70 },
     order: "a0",
   };
   await record(source, "project", project);
