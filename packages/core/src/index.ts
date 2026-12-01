@@ -69,15 +69,10 @@ export function matchesInbox(
 ): boolean {
   if (inbox === "all") return true;
   if (inbox === "in-progress") {
+    if (item.status === "done" || item.deletedAt) return false;
+    if (item.status === "doing") return true;
     const duration = taskDuration(item, "estimatedMinutes");
-    if (
-      !scheduledStart ||
-      !duration ||
-      item.allDay ||
-      item.status === "done" ||
-      item.deletedAt
-    )
-      return false;
+    if (!scheduledStart || !duration || item.allDay) return false;
     const elapsed = now.getTime() - Date.parse(scheduledStart);
     return elapsed >= 0 && elapsed < duration * 60_000;
   }

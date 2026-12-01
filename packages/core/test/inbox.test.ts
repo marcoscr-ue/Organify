@@ -64,4 +64,43 @@ describe("matchesInbox", () => {
     for (const task of excluded)
       expect(matchesInbox(task, "in-progress", now)).toBe(false);
   });
+  it("incluye el estado En curso sin depender de fecha, duración o día completo", () => {
+    const doing = { ...item, status: "doing" as const };
+    for (const task of [
+      doing,
+      { ...doing, start: startOfTomorrow },
+      { ...doing, start: startOfToday, allDay: true },
+      { ...doing, start: startOfToday, props: { estimatedMinutes: 30 } },
+    ])
+      expect(matchesInbox(task, "in-progress", now)).toBe(true);
+  });
+
+  it("excluye tareas eliminadas incluso si estaban marcadas En curso o dentro del horario", () => {
+    for (const status of ["doing", "todo", "done"] as const)
+      expect(
+        matchesInbox(
+          {
+            ...item,
+            status,
+            start: now.toISOString(),
+            props: { estimatedMinutes: 30 },
+            deletedAt: now.toISOString(),
+          },
+          "in-progress",
+          now,
+        ),
+      ).toBe(false);
+  });
+
+  it("sale de En curso al completar o devolver a pendiente una tarea sin horario", () => {
+    expect(matchesInbox({ ...item, status: "doing" }, "in-progress", now)).toBe(
+      true,
+    );
+    expect(matchesInbox({ ...item, status: "done" }, "in-progress", now)).toBe(
+      false,
+    );
+    expect(matchesInbox({ ...item, status: "todo" }, "in-progress", now)).toBe(
+      false,
+    );
+  });
 });
