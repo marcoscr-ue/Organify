@@ -24,6 +24,7 @@ jobs:
       version: ${{ steps.version.outputs.value }}
       title: ${{ steps.version.outputs.title }}
       prerelease: ${{ steps.version.outputs.prerelease }}
+      release_id: ${{ steps.draft.outputs.release_id }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -85,20 +86,33 @@ jobs:
           }
           JS
       - name: Preparar borrador de release
+        id: draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.value }}
           RELEASE_TITLE: ${{ steps.version.outputs.title }}
           WINDOWS_HOTFIX: ${{ steps.version.outputs.windows_hotfix }}
           PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          PLATFORM: ${{ inputs.platform }}
         run: |
-          if gh release view "v$VERSION" --json isDraft,isPrerelease,targetCommitish > release-state.json; then
+          node --input-type=module <<'JS'
+          import { writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { releaseNotes } from './apps/web/src/release-history.ts';
+          writeFileSync(join(process.env.RUNNER_TEMP, 'release-notes.md'), releaseNotes(process.env.VERSION, process.env.PLATFORM || 'all'));
+          JS
+          if gh release view "v$VERSION" --json isDraft,isPrerelease,targetCommitish,body > release-state.json; then
             node -e "const r = require('./release-state.json'); if (!r.isDraft) throw new Error('Esta version ya esta publicada. Incrementa la version para una nueva publicacion.'); if (r.targetCommitish !== process.env.GITHUB_SHA) throw new Error('El borrador debe apuntar al mismo commit. Usa una version nueva o corrige el destino del borrador.'); if (r.isPrerelease !== (process.env.PRERELEASE === 'true')) throw new Error('El borrador debe tener el mismo canal que la compilacion.')"
+            if node -e "process.exit(require('./release-state.json').body?.trim() ? 1 : 0)"; then
+              gh release edit "v$VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+            fi
           elif [ "$PRERELEASE" = true ]; then
-            gh release create "v$VERSION" --draft --prerelease --target "$GITHUB_SHA" --title "$RELEASE_TITLE"
+            gh release create "v$VERSION" --draft --prerelease --target "$GITHUB_SHA" --title "$RELEASE_TITLE" --notes-file "$RUNNER_TEMP/release-notes.md"
           else
-            gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "$RELEASE_TITLE"
+            gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "$RELEASE_TITLE" --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
+          RELEASE_ID=$(gh release view "v$VERSION" --json databaseId --jq '.databaseId')
+          echo "release_id=$RELEASE_ID" >> "$GITHUB_OUTPUT"
           # Una etiqueta existente debe representar el mismo codigo que se compila.
           if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
             git fetch origin "refs/tags/v$VERSION:refs/tags/v$VERSION"
@@ -153,6 +167,7 @@ jobs:
           tauriScript: pnpm exec tauri
           args: --config "${{ env.ORGANIFY_UPDATER_CONFIG }}"
           tagName: v${{ needs.prepare.outputs.version }}
+          releaseId: ${{ needs.prepare.outputs.release_id }}
           releaseName: ${{ needs.prepare.outputs.title }}
           releaseDraft: true
           prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}

@@ -1256,6 +1256,11 @@ function WorkspaceApp({
         (item) => item.id === hovered?.dataset.taskShortcut,
       );
       if (!item) return;
+      if (action === "mark") {
+        if (layout !== "list") return;
+        toggleMark(item.id);
+        return true;
+      }
       if (action === "edit") openTask(item.id, true);
       if (action === "rename") setRenameId(item.id);
       if (action === "delete") setDeletion({ item });
@@ -2099,31 +2104,6 @@ function WorkspaceApp({
                 </div>
               </div>
               <div className="mb-3">{quickCapture}</div>
-              {markedIds.length > 0 && (
-                <div
-                  className="mb-3 flex flex-wrap items-center gap-2 text-sm"
-                  role="group"
-                  aria-label="Tareas marcadas"
-                >
-                  <span>{markedIds.length} tareas marcadas</span>
-                  <button
-                    type="button"
-                    className="nav-link text-danger"
-                    onClick={() =>
-                      setDeletion({ ids: markedIds, marked: true })
-                    }
-                  >
-                    Borrar tareas marcadas
-                  </button>
-                  <button
-                    type="button"
-                    className="nav-link"
-                    onClick={() => setMarked(new Set())}
-                  >
-                    Desmarcar todas
-                  </button>
-                </div>
-              )}
 
               {!selected && feedback}
               {viewLoading}
@@ -2149,13 +2129,6 @@ function WorkspaceApp({
                             data-task-shortcut={item.id}
                             className={`task-row ${swipeEnabled ? "[touch-action:pan-y_pinch-zoom]" : ""}`}
                           >
-                            <input
-                              type="checkbox"
-                              className="size-4 shrink-0 accent-primary"
-                              aria-label={`Marcar tarea: ${item.title}`}
-                              checked={marked.has(item.id)}
-                              onChange={() => toggleMark(item.id)}
-                            />
                             <button
                               type="button"
                               aria-label={`Completar tarea: ${item.title}`}
@@ -2199,6 +2172,11 @@ function WorkspaceApp({
                             )}
                             <div className="flex items-center gap-2">
                               <TaskStatusIcon item={item} now={now} />
+                              {marked.has(item.id) && (
+                                <span className="rounded-full bg-tint px-2 py-0.5 text-xs italic text-muted">
+                                  Marcada
+                                </span>
+                              )}
                               <StatusSelect
                                 value={item.status}
                                 onChange={(status) => move(item.id, status)}
@@ -2215,6 +2193,19 @@ function WorkspaceApp({
                                 />
                               </summary>
                               <div className="action-popover p-1">
+                                <button
+                                  type="button"
+                                  className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
+                                  onClick={(event) => {
+                                    closeDisclosure(event.currentTarget);
+                                    toggleMark(item.id);
+                                  }}
+                                >
+                                  <InterfaceIcon name="check" />
+                                  {marked.has(item.id)
+                                    ? "Desmarcar tarea"
+                                    : "Marcar tarea"}
+                                </button>
                                 <button
                                   type="button"
                                   className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
