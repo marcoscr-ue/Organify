@@ -9,12 +9,14 @@ export function SidebarProjectList({
   activeId,
   open,
   save,
+  remove,
 }: {
   projects: Project[];
   limit: number;
   activeId?: string;
   open: (id: string) => void;
   save: (id: string, changes: ProjectChanges) => Promise<void>;
+  remove: (project: Project) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
@@ -29,6 +31,7 @@ export function SidebarProjectList({
             active={activeId === project.id}
             open={() => open(project.id)}
             save={(changes) => save(project.id, changes)}
+            remove={() => remove(project)}
           />
         ))}
       </div>

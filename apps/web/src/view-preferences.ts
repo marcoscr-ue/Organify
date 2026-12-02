@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import type { Inbox } from "@organify/core";
+import type { TaskSort } from "./task-sort";
 
 export const inboxes = [
   { id: "today", label: "Hoy" },
@@ -67,6 +68,14 @@ export function readPreferences() {
       : savedView;
 
   return {
+    backToTop: saved?.backToTop === true,
+    autoSaveNotes: saved?.autoSaveNotes === true,
+    taskSort: (saved?.taskSort === "name" ||
+    saved?.taskSort === "status" ||
+    saved?.taskSort === "date"
+      ? saved.taskSort
+      : "manual") as TaskSort,
+    taskSortDescending: saved?.taskSortDescending === true,
     showProjectTaskCounts: saved?.showProjectTaskCounts === true,
     autoScrollDescriptions: saved?.autoScrollDescriptions === true,
     cleanWorkspaceCovers: saved?.cleanWorkspaceCovers === true,

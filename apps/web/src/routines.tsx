@@ -23,9 +23,11 @@ import {
   RenameDialog,
 } from "./app-overlays";
 import { InterfaceIcon } from "./interface-icon";
+import { DuplicateMenu } from "./duplicate-menu";
 import { ProjectSelect } from "./task-controls";
 import {
   useWorkspaceShortcuts,
+  shortcutTarget,
   type ShortcutBindings,
 } from "./workspace-shortcuts";
 
@@ -536,18 +538,18 @@ export function RoutinesWorkspace({
   }
 
   useWorkspaceShortcuts(bindings, (shortcut) => {
+    if (shortcut === "sidebar") return;
     if (busy) return;
     if (shortcut === "create") {
       if (mode !== "routines") return;
       openAction({ type: "create" });
       return true;
     }
-    const hovered = document.querySelector<HTMLElement>(
-      "[data-routine-shortcut]:hover",
-    );
+    const hovered = shortcutTarget("routine");
     const id = hovered?.dataset.routineShortcut;
     if (!id || !entries.some(({ routine }) => routine.id === id)) return;
-    openAction({ type: shortcut, id });
+    if (shortcut === "duplicate") duplicateRoutine(id);
+    else openAction({ type: shortcut, id });
     return true;
   });
 
@@ -567,6 +569,22 @@ export function RoutinesWorkspace({
     } finally {
       setBusy(false);
     }
+  }
+
+  function duplicateRoutine(id: string) {
+    const entry = entries.find(({ routine }) => routine.id === id);
+    if (!entry || busy) return;
+    void write(() =>
+      store.create({
+        name: entry.routine.name + " (copia)",
+        projectId: entry.routine.projectId,
+        frequency: entry.nextSchedule.frequency,
+        steps: entry.nextSchedule.steps.map((step) => ({
+          id: crypto.randomUUID(),
+          label: step.label,
+        })),
+      }),
+    );
   }
 
   function check(
@@ -748,47 +766,58 @@ export function RoutinesWorkspace({
       {ordered.length ? (
         <div className="routine-grid">
           {ordered.map(({ routine, cycle, streak, nextPaused }) => (
-            <button
+            <div
               key={routine.id}
-              type="button"
-              className="routine-card"
+              className="relative min-w-0"
               data-routine-shortcut={routine.id}
-              onClick={() => {
-                setError("");
-                setSelectedId(routine.id);
-              }}
             >
-              <span className="flex items-center justify-between gap-2">
-                <span
-                  className={`routine-symbol ${cycle.frequency === "weekly" ? "routine-symbol-weekly" : ""}`}
-                >
-                  <InterfaceIcon name="calendar" />
+              <button
+                type="button"
+                className="routine-card h-full w-full"
+                onClick={() => {
+                  setError("");
+                  setSelectedId(routine.id);
+                }}
+              >
+                <span className="flex items-center justify-between gap-2 pr-9">
+                  <span
+                    className={`routine-symbol ${cycle.frequency === "weekly" ? "routine-symbol-weekly" : ""}`}
+                  >
+                    <InterfaceIcon name="calendar" />
+                  </span>
+                  <span className="text-xs text-muted">
+                    {cycle.paused
+                      ? "En pausa"
+                      : nextPaused
+                        ? "Pausa programada"
+                        : cycle.complete
+                          ? "Completada"
+                          : ""}
+                  </span>
                 </span>
-                <span className="text-xs text-muted">
-                  {cycle.paused
-                    ? "En pausa"
-                    : nextPaused
-                      ? "Pausa programada"
-                      : cycle.complete
-                        ? "Completada"
-                        : ""}
+                <span className="mt-3 block text-xs text-muted">
+                  {frequencyLabel[cycle.frequency]} ·{" "}
+                  {cycle.frequency === "weekly" ? "Cada lunes" : "Cada día"}
                 </span>
-              </span>
-              <span className="mt-3 block text-xs text-muted">
-                {frequencyLabel[cycle.frequency]} ·{" "}
-                {cycle.frequency === "weekly" ? "Cada lunes" : "Cada día"}
-              </span>
-              <span className="mt-1 block text-base font-semibold wrap-anywhere">
-                {routine.name}
-              </span>
-              <span className="my-3 block">
-                <RoutineProgressBar cycle={cycle} />
-              </span>
-              <span className="routine-card-footer routine-streak">
-                <InterfaceIcon name="flame" />{" "}
-                {streakLabel(streak, cycle.frequency)}
-              </span>
-            </button>
+                <span className="mt-1 block text-base font-semibold wrap-anywhere">
+                  {routine.name}
+                </span>
+                <span className="my-3 block">
+                  <RoutineProgressBar cycle={cycle} />
+                </span>
+                <span className="routine-card-footer routine-streak">
+                  <InterfaceIcon name="flame" />{" "}
+                  {streakLabel(streak, cycle.frequency)}
+                </span>
+              </button>
+              <DuplicateMenu
+                className="absolute top-3 right-3"
+                name={routine.name}
+                label="Duplicar rutina"
+                disabled={busy}
+                duplicate={() => duplicateRoutine(routine.id)}
+              />
+            </div>
           ))}
         </div>
       ) : (

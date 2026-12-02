@@ -96,3 +96,65 @@ it.each([false, true])(
     }
   },
 );
+
+it("conserva sesiones independientes y cerrar una cuenta mantiene la otra", async () => {
+  const saved = new Map<string, string>();
+  const clients: ReturnType<typeof createAccountClient>[] = [];
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => saved.set(key, value),
+    removeItem: (key: string) => saved.delete(key),
+  });
+  vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
+    if (new URL(input).pathname === "/auth/v1/logout")
+      return new Response(null, { status: 204 });
+    const body = JSON.parse(String(init?.body));
+    return Response.json({
+      access_token: jwtWithRole("authenticated"),
+      refresh_token: "refresh-" + body.email,
+      expires_in: 3600,
+      user: { id: body.email, email: body.email },
+    });
+  });
+  const clientFor = (email: string) => {
+    const client = createAccountClient(
+      { url, publicKey: publishableKey },
+      email,
+    );
+    clients.push(client);
+    return client;
+  };
+  try {
+    for (const email of ["a@example.com", "b@example.com"]) {
+      const { api, setRememberSession } = clientFor(email);
+      await api.auth.getSession();
+      setRememberSession(true);
+      expect(
+        (
+          await api.auth.signInWithPassword({
+            email,
+            password: "example-password",
+          })
+        ).error,
+      ).toBeNull();
+    }
+    const a = clientFor("a@example.com");
+    const b = clientFor("b@example.com");
+    expect((await a.api.auth.getSession()).data.session?.user.id).toBe(
+      "a@example.com",
+    );
+    expect((await b.api.auth.getSession()).data.session?.user.id).toBe(
+      "b@example.com",
+    );
+    expect((await a.api.auth.signOut({ scope: "local" })).error).toBeNull();
+    expect((await a.api.auth.getSession()).data.session).toBeNull();
+    expect((await b.api.auth.getSession()).data.session?.user.id).toBe(
+      "b@example.com",
+    );
+    expect(saved.size).toBe(1);
+    expect([...saved.values()].join("")).not.toContain("example-password");
+  } finally {
+    await Promise.all(clients.map(({ api }) => api.auth.dispose()));
+    vi.unstubAllGlobals();
+  }
+});

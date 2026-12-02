@@ -129,7 +129,8 @@ export interface TaskRepositories {
     remove(id: Id): Promise<void>;
   };
   sync: {
-    bind(userId: string): Promise<void>;
+    account(): Promise<{ userId: string; projectUrl?: string } | undefined>;
+    tryBind(userId: string, projectUrl: string): Promise<boolean>;
     pending(limit: number): Promise<Op[]>;
     acknowledge(ids: string[]): Promise<void>;
     cursor(): Promise<string>;
@@ -141,7 +142,12 @@ export interface TaskRepositories {
   ): () => void;
   items: {
     create(input: NewItem): Promise<Id>;
-    update(id: Id, changes: ItemChanges): Promise<void>;
+    duplicate(id: Id): Promise<Id>;
+    update(
+      id: Id,
+      changes: ItemChanges,
+      documentUpdate?: Uint8Array,
+    ): Promise<void>;
     setProperty(
       id: Id,
       name: string,
@@ -154,6 +160,7 @@ export interface TaskRepositories {
   projects: {
     create(name: string, color?: string, appearance?: Appearance): Promise<Id>;
     update(id: Id, changes: ProjectChanges): Promise<void>;
+    remove(id: Id): Promise<Id[]>;
   };
 }
 

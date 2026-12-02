@@ -1,6 +1,11 @@
 import { expect, it, vi } from "vitest";
 import { openDeviceUnlock, protectDeviceUnlock } from "./device-unlock";
 import { createAccountClient, resumeSync } from "./sync-connection";
+import { openAccountDatabase } from "./account-databases";
+
+vi.mock("./account-databases", () => ({
+  openAccountDatabase: vi.fn(),
+}));
 
 const context = {
   projectUrl: "https://example.supabase.co",
@@ -73,21 +78,30 @@ it("reanuda con la sesión y la envoltura correctas y rechaza una envoltura sust
       crypto.getRandomValues(new Uint8Array(32)),
     );
     const store = {
-      bind: vi.fn(async () => undefined),
+      account: async () => ({ userId: context.userId }),
+      tryBind: async () => true,
       pending: async () => [],
       acknowledge: async () => undefined,
       cursor: async () => "0",
       apply: async () => undefined,
     };
-    const { engine } = await resumeSync(api, store, saved);
+    vi.mocked(openAccountDatabase).mockResolvedValue({
+      database: "personal-account",
+      store,
+    });
+    const { engine, database } = await resumeSync(api, saved);
     await expect(engine.sync()).resolves.toBeUndefined();
-    expect(store.bind).toHaveBeenCalledExactlyOnceWith(context.userId);
+    expect(database).toBe("personal-account");
+    expect(openAccountDatabase).toHaveBeenCalledExactlyOnceWith(
+      context.projectUrl,
+      context.userId,
+    );
 
     recovery = { ...original, ciphertext: "replacement" };
-    await expect(resumeSync(api, store, saved)).rejects.toThrow(
+    await expect(resumeSync(api, saved)).rejects.toThrow(
       "La clave de sincronización cambió.",
     );
-    expect(store.bind).toHaveBeenCalledTimes(1);
+    expect(openAccountDatabase).toHaveBeenCalledTimes(1);
   } finally {
     await api.auth.dispose();
     vi.unstubAllGlobals();

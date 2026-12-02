@@ -62,6 +62,10 @@ describe("recordatorios para push", () => {
     saved.clear();
     changed.mockClear();
     vi.stubGlobal("localStorage", {
+      get length() {
+        return saved.size;
+      },
+      key: (index: number) => Array.from(saved.keys())[index] ?? null,
       getItem: (key: string) => saved.get(key) ?? null,
       setItem: (key: string, value: string) => saved.set(key, value),
       removeItem: (key: string) => saved.delete(key),
@@ -87,6 +91,22 @@ describe("recordatorios para push", () => {
     vi.resetModules();
     return import("./reminders");
   }
+
+  it("mantiene separados los avisos locales y push de dos cuentas", async () => {
+    const reminders = await load();
+    const at = Date.now() + 60_000;
+    await reminders.scheduleReminder("tarea", at);
+    await reminders.scheduleReminder("tarea", at + 60_000, "segunda");
+    const [primera] = await reminders.pushReminderList();
+    const [segunda] = await reminders.pushReminderList("segunda");
+    expect(primera.at).toBe(new Date(at).toISOString());
+    expect(segunda.at).toBe(new Date(at + 60_000).toISOString());
+    expect(reminders.taskForReminder(primera.id, "segunda")).toBeUndefined();
+    expect(reminders.taskForReminder(segunda.id)).toBeUndefined();
+    await reminders.cancelReminder("tarea", "segunda");
+    expect(await reminders.pushReminderList("segunda")).toEqual([]);
+    expect(reminders.reminderTime("tarea")).toBe(at);
+  });
 
   it("programa avisos con un identificador aleatorio y avisa del cambio", async () => {
     const reminders = await load();
@@ -290,6 +310,29 @@ describe("recordatorios para push", () => {
         [{ notifications: [{ id: 100_000 }] }],
       ]);
       expect(requestPermissions).not.toHaveBeenCalled();
+
+      await reminders.reconcileEventReminders([event], "Europe/Madrid");
+      await reminders.reconcileEventReminders(
+        [event],
+        "Europe/Madrid",
+        "segunda",
+      );
+      expect(schedule).toHaveBeenLastCalledWith({
+        notifications: [
+          expect.objectContaining({
+            id: 2_000_000,
+            extra: {
+              eventReminderId: "event/native/2026-11-25",
+              database: "segunda",
+            },
+          }),
+        ],
+      });
+      await reminders.reconcileEventReminders([], "Europe/Madrid", "segunda");
+      expect(cancel).toHaveBeenLastCalledWith({
+        notifications: [{ id: 2_000_000 }],
+      });
+      expect(await reminders.pushReminderList()).toHaveLength(1);
     } finally {
       vi.doUnmock("@capacitor/core");
       vi.doUnmock("@capacitor/local-notifications");

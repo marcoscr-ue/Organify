@@ -25,6 +25,8 @@ import { Button } from "@/components/ui/button";
 import { CloseDialogButton } from "./app-overlays";
 import { localStamp } from "./calendar-schedule";
 import { InterfaceIcon } from "./interface-icon";
+import { DuplicateMenu } from "./duplicate-menu";
+import { copyEventOccurrence } from "./event-copy";
 import { ProjectSelect } from "./task-controls";
 import {
   reminderPermission,
@@ -33,6 +35,7 @@ import {
 } from "./reminders";
 import {
   useWorkspaceShortcuts,
+  shortcutTarget,
   type ShortcutBindings,
 } from "./workspace-shortcuts";
 
@@ -123,7 +126,10 @@ const timeLabel = new Intl.DateTimeFormat("es", {
   timeStyle: "short",
 });
 
-export type EventDialogAction = { date?: string } | EventOccurrence;
+export type EventShortcutAction = "edit" | "rename" | "delete" | "duplicate";
+export type EventDialogAction = ({ date?: string } | EventOccurrence) & {
+  intent?: EventShortcutAction;
+};
 
 function occurrenceLabel({ event, start, end }: EventOccurrence) {
   if (event.timing.allDay) {
@@ -177,7 +183,7 @@ export function EventsAgenda({
 }: {
   events: CalendarEvent[];
   create: (date: string) => void;
-  open: (occurrence: EventOccurrence) => void;
+  open: (occurrence: EventOccurrence, intent?: EventShortcutAction) => void;
   bindings?: ShortcutBindings;
 }) {
   const [month, setMonth] = useState(() => {
@@ -192,8 +198,17 @@ export function EventsAgenda({
   const defaultDate = today >= month && today < end ? today : month;
   const createForMonth = () => create(localStamp(defaultDate).slice(0, 10));
   useWorkspaceShortcuts(bindings, (action) => {
-    if (action !== "create") return;
-    createForMonth();
+    if (action === "sidebar") return;
+    if (action === "create") {
+      createForMonth();
+      return true;
+    }
+    const target = shortcutTarget("event");
+    const occurrence = occurrences.find(
+      ({ id }) => id === target?.dataset.eventShortcut,
+    );
+    if (!occurrence) return;
+    open(occurrence, action);
     return true;
   });
   const occurrences = eventOccurrences(events, month, end, calendarZone).sort(
@@ -238,10 +253,14 @@ export function EventsAgenda({
       {occurrences.length ? (
         <ul className="grid gap-2">
           {occurrences.map((occurrence) => (
-            <li key={occurrence.id}>
+            <li
+              key={occurrence.id}
+              className="flex items-center gap-1"
+              data-event-shortcut={occurrence.id}
+            >
               <button
                 type="button"
-                className="flex w-full items-center gap-3 rounded-md border border-line px-3 py-2.5 text-left hover:bg-tint focus-visible:outline-2 focus-visible:outline-primary"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-md border border-line px-3 py-2.5 text-left hover:bg-tint focus-visible:outline-2 focus-visible:outline-primary"
                 onClick={() => open(occurrence)}
               >
                 <span
@@ -266,6 +285,11 @@ export function EventsAgenda({
                   </span>
                 </span>
               </button>
+              <DuplicateMenu
+                name={occurrence.event.title}
+                label="Duplicar evento"
+                duplicate={() => open(occurrence, "duplicate")}
+              />
             </li>
           ))}
         </ul>
@@ -306,13 +330,30 @@ export function EventDialog({
     | "choose-delete"
     | "delete"
     | "confirm-scope"
-  >(occurrence ? "detail" : "editor");
+  >(
+    !occurrence || action.intent === "duplicate"
+      ? "editor"
+      : action.intent === "delete"
+        ? recurring
+          ? "choose-delete"
+          : "delete"
+        : action.intent === "edit" || action.intent === "rename"
+          ? recurring
+            ? "choose-edit"
+            : "editor"
+          : "detail",
+  );
   const [confirmation, setConfirmation] = useState<{
     editing: boolean;
     impact: EventFutureImpact;
     commit: (revision: string) => Promise<void>;
   }>();
   const [draft, setDraft] = useState<EventInput>();
+  const [copy] = useState(() =>
+    action.intent === "duplicate" && occurrence
+      ? copyEventOccurrence(occurrence, calendarZone)
+      : undefined,
+  );
   const editorEvent =
     occurrence && scope !== "single"
       ? {
@@ -422,6 +463,7 @@ export function EventDialog({
   }
 
   function save(input: EventInput) {
+    if (copy) return write(() => store.create(input));
     if (!editorEvent) return write(() => store.create(input));
     const { title, notes, color, timing, reminderMinutes } = input;
     const projectChange =
@@ -539,7 +581,7 @@ export function EventDialog({
             tabIndex={-1}
             className="wrap-anywhere text-xl font-semibold"
           >
-            {titles[mode]}
+            {mode === "editor" && copy ? "Duplicar evento" : titles[mode]}
           </h2>
           <CloseDialogButton onClick={close} disabled={busy} />
         </div>
@@ -559,17 +601,26 @@ export function EventDialog({
               </p>
             )}
             <EventEditor
-              original={editorEvent && { ...editorEvent, ...draft }}
+              original={copy ?? (editorEvent && { ...editorEvent, ...draft })}
               date={date}
               projects={projects}
               projectId={projectId}
-              editProject={!recurring || scope === "series"}
+              editProject={Boolean(copy) || !recurring || scope === "series"}
               reminders={reminders}
-              editRecurrence={!editorEvent || scope !== "single"}
+              editRecurrence={
+                Boolean(copy) || !editorEvent || scope !== "single"
+              }
               wholeSeries={scope === "series"}
               busy={busy}
               save={save}
+              cancel={close}
             />
+            {copy && (
+              <p className="mt-2 text-sm text-muted">
+                La copia empieza en esta ocurrencia, sin excepciones. Puedes
+                añadir una repetición antes de guardar.
+              </p>
+            )}
           </>
         )}
         {(mode === "choose-edit" || mode === "choose-delete") && (
@@ -768,8 +819,9 @@ function EventEditor({
   wholeSeries,
   busy,
   save,
+  cancel,
 }: {
-  original?: CalendarEvent;
+  original?: EventInput & Partial<Pick<CalendarEvent, "groupId">>;
   date?: string;
   projects: Project[];
   projectId?: string;
@@ -779,6 +831,7 @@ function EventEditor({
   wholeSeries: boolean;
   busy: boolean;
   save: (input: EventInput) => Promise<void>;
+  cancel: () => void;
 }) {
   const [allDay, setAllDay] = useState(original?.timing.allDay ?? false);
   const [frequency, setFrequency] = useState<EventRecurrence["frequency"] | "">(
@@ -1048,9 +1101,14 @@ function EventEditor({
             />
           )}
         </div>
-        <Button type="submit" className="justify-self-start">
-          {busy ? "Guardando…" : "Guardar evento"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="nav-link" onClick={cancel}>
+            Cancelar
+          </button>
+          <Button type="submit">
+            {busy ? "Guardando…" : "Guardar evento"}
+          </Button>
+        </div>
       </fieldset>
     </form>
   );
