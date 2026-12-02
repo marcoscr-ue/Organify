@@ -13,14 +13,17 @@ import {
 } from "@organify/sync";
 import type { SavedDeviceUnlock, TaskRepositories } from "@organify/storage";
 import { openDeviceUnlock } from "./device-unlock";
+import { openAccountDatabase } from "./account-databases";
 
 export interface SyncProject {
   url: string;
   publicKey: string;
 }
 
-export function createAccountClient(project: SyncProject) {
-  const storageKey = `organify:sync-session:${project.url}`;
+export function createAccountClient(project: SyncProject, slot = "") {
+  const storageKey = slot
+    ? `organify:account-session:${JSON.stringify([project.url, slot])}`
+    : `organify:sync-session:${project.url}`;
   const memory = new Map<string, string>();
   let persistentStorage: Storage | undefined;
   try {
@@ -52,7 +55,9 @@ export function createAccountClient(project: SyncProject) {
   });
   return {
     api,
+    slot,
     projectUrl: project.url,
+    project,
     setRememberSession(remember: boolean) {
       if (remember && !persistentStorage) {
         throw new Error("Este dispositivo no permite guardar la sesión.");
@@ -98,11 +103,7 @@ function createEngine(
   );
 }
 
-export async function resumeSync(
-  api: SyncClient,
-  store: TaskRepositories["sync"],
-  saved: SavedDeviceUnlock,
-) {
+export async function resumeSync(api: SyncClient, saved: SavedDeviceUnlock) {
   const { data, error } = await api.auth.getUser();
   if (error) throw error;
   if (data.user.id !== saved.userId) {
@@ -113,42 +114,44 @@ export async function resumeSync(
     throw new Error("La clave de sincronización cambió.");
   }
   const key = await openDeviceUnlock(saved);
-  await store.bind(saved.userId);
-  return { engine: createEngine(api, store, saved.userId, key), key };
+  const { database, store } = await openAccountDatabase(
+    saved.projectUrl,
+    saved.userId,
+  );
+  return { database, engine: createEngine(api, store, saved.userId, key), key };
 }
 
 export async function unlockSync(
   api: SyncClient,
-  store: TaskRepositories["sync"],
+  projectUrl: string,
   userId: string,
   secret: string,
   method: "passphrase" | "recovery",
   initialize: boolean,
 ) {
-  let envelope = await readKeyEnvelope(api, userId);
-  let key: Uint8Array;
-  let recoveryKey = "";
-  if (envelope) {
-    key = await unlockKey(userId, envelope, secret, method);
-    await store.bind(userId);
-  } else {
-    if (!initialize || method === "recovery") {
-      throw new Error(
-        "Esta cuenta aún no tiene clave. Marca la opción de primer dispositivo para crearla.",
-      );
-    }
-    await store.bind(userId);
-    const created = await createKeyEnvelope(userId, secret);
+  const existing = await readKeyEnvelope(api, userId);
+  if (!existing && (!initialize || method === "recovery")) {
+    throw new Error(
+      "Esta cuenta aún no tiene clave. Marca la opción de primer dispositivo para crearla.",
+    );
+  }
+  const { envelope, key, recoveryKey } = existing
+    ? {
+        envelope: existing,
+        key: await unlockKey(userId, existing, secret, method),
+        recoveryKey: "",
+      }
+    : await createKeyEnvelope(userId, secret);
+  const { database, store } = await openAccountDatabase(projectUrl, userId);
+  if (!existing) {
     const { error: saveError } = await api
       .from("key_envelopes")
-      .insert({ user_id: userId, envelope: created.envelope });
+      .insert({ user_id: userId, envelope });
     if (saveError) throw saveError;
-    key = created.key;
-    envelope = created.envelope;
-    recoveryKey = created.recoveryKey;
   }
 
   return {
+    database,
     engine: createEngine(api, store, userId, key),
     key,
     envelopeId: envelopeId(envelope),

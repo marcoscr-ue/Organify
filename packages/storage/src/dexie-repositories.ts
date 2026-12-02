@@ -669,12 +669,28 @@ export function createTaskRepositories(
       remove: (id) => db.views.delete(id),
     },
     sync: {
-      bind(userId) {
+      async account() {
+        const [account, project] = await db.settings.bulkGet([
+          "account",
+          "accountProject",
+        ]);
+        if (account)
+          return { userId: account.value, projectUrl: project?.value };
+      },
+      tryBind(userId, projectUrl) {
         return db.transaction("rw", db.settings, async () => {
           const account = await db.settings.get("account");
-          if (account && account.value !== userId)
-            throw new Error("Esta base local pertenece a otra cuenta.");
-          await db.settings.put({ key: "account", value: userId });
+          const project = await db.settings.get("accountProject");
+          if (
+            (account && account.value !== userId) ||
+            (project && project.value !== projectUrl)
+          )
+            return false;
+          await db.settings.bulkPut([
+            { key: "account", value: userId },
+            { key: "accountProject", value: projectUrl },
+          ]);
+          return true;
         });
       },
       pending: (limit) => db.outbox.limit(limit).toArray(),

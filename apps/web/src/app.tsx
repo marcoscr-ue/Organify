@@ -16,6 +16,7 @@ import {
   type FormEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import {
   eventOccurrenceForReminder,
@@ -30,11 +31,7 @@ import {
   type Project,
   type Status,
 } from "@organify/core";
-import {
-  createTaskRepositories,
-  type TaskRepositories,
-  type TaskSnapshot,
-} from "@organify/storage";
+import type { TaskRepositories, TaskSnapshot } from "@organify/storage";
 import { Button } from "@/components/ui/button";
 import { Board } from "./board";
 import { CalendarView, type CalendarPosition } from "./calendar-view";
@@ -110,8 +107,15 @@ import {
 } from "./shared-workspaces";
 import { HomeDashboard } from "./home-dashboard";
 import type { WorkspaceSession } from "./workspace-connection";
+import {
+  legacyDatabase,
+  personalRepositoriesFor,
+  readActiveAccount,
+  rememberActiveAccount,
+  type ActiveAccount,
+} from "./account-databases";
+import { useSyncSettings } from "./sync-settings";
 
-const personalRepositories = createTaskRepositories();
 const inboxIcons = {
   all: "inbox",
   today: "sun",
@@ -155,6 +159,7 @@ function TaskDetail({
   documents,
   autoSaveNotes,
   shared,
+  database,
   projects,
   startEditing,
   save,
@@ -168,6 +173,7 @@ function TaskDetail({
   documents: TaskRepositories["documents"];
   autoSaveNotes: boolean;
   shared: boolean;
+  database: string;
   projects: Project[];
   startEditing: boolean;
   save: (changes: ItemChanges, documentUpdate?: Uint8Array) => Promise<boolean>;
@@ -213,7 +219,7 @@ function TaskDetail({
   const [reminderError, setReminderError] = useState("");
   const push = usePushState();
   const project = projects.find(({ id }) => id === item.projectId);
-  const reminder = shared ? undefined : reminderTime(item.id);
+  const reminder = shared ? undefined : reminderTime(item.id, database);
   const currentReminder = reminder
     ? localStamp(new Date(reminder)).slice(0, 16)
     : "";
@@ -346,8 +352,8 @@ function TaskDetail({
         return;
       if (reminderChanged) {
         try {
-          if (reminderAt === undefined) await cancelReminder(item.id);
-          else await scheduleReminder(item.id, reminderAt);
+          if (reminderAt === undefined) await cancelReminder(item.id, database);
+          else await scheduleReminder(item.id, reminderAt, database);
         } catch (error) {
           const message =
             error instanceof Error
@@ -688,7 +694,65 @@ function TaskDetail({
 
 export function App() {
   const [floating] = useState(readFloatingView);
+  if (floating) {
+    return (
+      <WorkspaceApp
+        floating={floating}
+        database={floating.database ?? legacyDatabase}
+      />
+    );
+  }
+  return <MainApp />;
+}
+
+function MainApp() {
+  const [activeAccount, setActiveAccount] = useState(readActiveAccount);
+  const { database, email } = activeAccount;
   const [workspaceSession, setWorkspaceSession] = useState<WorkspaceSession>();
+  const accountDialog = useRef<HTMLDialogElement>(null);
+  const reopenAccount = useRef(false);
+  const selectAccount = useCallback((next: ActiveAccount) => {
+    reopenAccount.current = Boolean(accountDialog.current?.open);
+    rememberActiveAccount(next);
+    setActiveAccount(next);
+  }, []);
+  const sync = useSyncSettings({
+    activeEmail: email,
+    onAccount: selectAccount,
+    onWorkspaceSession: setWorkspaceSession,
+  });
+  useLayoutEffect(() => {
+    if (reopenAccount.current) accountDialog.current?.showModal();
+    reopenAccount.current = false;
+  }, [database]);
+  return (
+    <WorkspaceApp
+      key={database}
+      database={database}
+      accountDialog={accountDialog}
+      workspaceSession={workspaceSession}
+      sync={sync}
+    />
+  );
+}
+
+function WorkspaceApp({
+  floating,
+  database,
+  accountDialog,
+  workspaceSession,
+  sync,
+}: {
+  floating?: ReturnType<typeof readFloatingView>;
+  database: string;
+  accountDialog?: RefObject<HTMLDialogElement | null>;
+  workspaceSession?: WorkspaceSession;
+  sync?: ReturnType<typeof useSyncSettings>;
+}) {
+  const personalRepositories = useMemo(
+    () => personalRepositoriesFor(database),
+    [database],
+  );
   const sharedWorkspaces = useSharedWorkspaces(workspaceSession);
   const [selectedSpaceId, setSelectedSpaceId] = useState<string>();
   const space = sharedWorkspaces.spaces.find(
@@ -811,7 +875,7 @@ export function App() {
       personalRepositories.subscribe(setPersonalSnapshot, () =>
         setPersonalReadError(true),
       ),
-    [],
+    [personalRepositories],
   );
 
   useEffect(() => {
@@ -820,7 +884,7 @@ export function App() {
       (snapshot) => setSharedRead({ repositories, snapshot }),
       () => setSharedRead({ repositories, error: true }),
     );
-  }, [repositories]);
+  }, [repositories, personalRepositories]);
 
   useEffect(() => {
     if (selectedSpaceId && !space) {
@@ -847,22 +911,26 @@ export function App() {
 
   useEffect(() => {
     if (!floating)
-      return watchReminders(setReminderAlert, (id) => {
-        if (space) changeWorkspace();
-        if (isEventReminderId(id)) {
-          setEventReminderToOpen(id);
-          return;
-        }
-        setSection("tasks");
-        setStartEditing(false);
-        setSelectedId(id);
-      });
-  }, [floating, space, changeWorkspace]);
+      return watchReminders(
+        setReminderAlert,
+        (id) => {
+          if (space) changeWorkspace();
+          if (isEventReminderId(id)) {
+            setEventReminderToOpen(id);
+            return;
+          }
+          setSection("tasks");
+          setStartEditing(false);
+          setSelectedId(id);
+        },
+        database,
+      );
+  }, [floating, space, changeWorkspace, database]);
   useEffect(() => {
     if (floating || !scheduledEvents) return;
     const events = scheduledEvents;
     const refresh = () => {
-      void reconcileEventReminders(events, calendarZone).catch(
+      void reconcileEventReminders(events, calendarZone, database).catch(
         (error: unknown) =>
           console.error(
             "No se pudieron actualizar los recordatorios de eventos.",
@@ -881,7 +949,7 @@ export function App() {
       window.removeEventListener(reminderPermissionEvent, refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [floating, scheduledEvents]);
+  }, [floating, scheduledEvents, database]);
   useEffect(() => {
     if (!eventReminderToOpen || !scheduledEvents) return;
     setSection("events");
@@ -977,7 +1045,7 @@ export function App() {
     ) {
       try {
         await openFloatingView(
-          { kind: "task", id, edit },
+          { kind: "task", id, edit, database },
           title ?? snapshot?.items.find((item) => item.id === id)?.title,
         );
         return;
@@ -997,7 +1065,7 @@ export function App() {
     setNotice("item" in target ? "Tarea eliminada." : "Tareas eliminadas.");
     let remindersCancelled = true;
     try {
-      if (!space) await cancelReminders(ids);
+      if (!space) await cancelReminders(ids, database);
     } catch {
       remindersCancelled = false;
       setError(
@@ -1025,7 +1093,7 @@ export function App() {
     const opened = await write(
       () =>
         openFloatingView(
-          { kind: "task", id: item.id, edit: false },
+          { kind: "task", id: item.id, edit: false, database },
           item.title,
         ),
       "",
@@ -1112,9 +1180,11 @@ export function App() {
     );
   }
 
+  const projectOrderKey =
+    selectedSpaceId ?? (database === legacyDatabase ? "personal" : database);
   const projects = orderProjects(
     snapshot?.projects ?? [],
-    viewPreferences.projectOrder[selectedSpaceId ?? "personal"] ?? [],
+    viewPreferences.projectOrder[projectOrderKey] ?? [],
   );
   const scopedEvents =
     (projectId
@@ -1287,6 +1357,7 @@ export function App() {
         () =>
           openFloatingView({
             kind: layout,
+            database,
             inbox: activeInbox,
             projectId,
             status: statusFilter,
@@ -1308,6 +1379,7 @@ export function App() {
       documents={repositories.documents}
       autoSaveNotes={viewPreferences.autoSaveNotes}
       shared={Boolean(space)}
+      database={database}
       projects={projects}
       startEditing={startEditing}
       feedback={feedback}
@@ -1578,8 +1650,9 @@ export function App() {
             <AppControls
               preferences={preferences}
               viewPreferences={viewPreferences}
-              store={personalRepositories.sync}
-              onWorkspaceSession={setWorkspaceSession}
+              syncStatus={sync?.status ?? "inactive"}
+              syncSettings={sync?.content}
+              accountDialog={accountDialog}
               darkMode={darkMode}
               onThemeChange={changeTheme}
               dialogRef={settingsDialog}
@@ -2224,14 +2297,14 @@ export function App() {
       )}
       {projectOrderingOpen && (
         <ProjectOrderDialog
-          key={selectedSpaceId ?? "personal"}
+          key={projectOrderKey}
           projects={projects}
           close={() => setProjectOrderingOpen(false)}
           save={(ids) =>
             viewPreferences.save({
               projectOrder: {
                 ...viewPreferences.projectOrder,
-                [selectedSpaceId ?? "personal"]: ids,
+                [projectOrderKey]: ids,
               },
             })
           }
@@ -2259,7 +2332,7 @@ export function App() {
             setNotice("Proyecto y contenido eliminados.");
             if (!space) {
               try {
-                await cancelReminders(ids);
+                await cancelReminders(ids, database);
               } catch {
                 setError(
                   "El proyecto se borró, pero no se pudieron cancelar los recordatorios locales de sus tareas.",

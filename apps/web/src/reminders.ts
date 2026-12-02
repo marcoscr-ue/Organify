@@ -5,6 +5,7 @@ import {
   eventReminderGrace,
   plannedEventReminders,
 } from "./event-reminder-plan";
+import { legacyDatabase } from "./account-databases";
 
 export const isAndroid = Capacitor.getPlatform() === "android";
 export const remindersStorageKey = "organify.local-reminders.v1";
@@ -17,7 +18,10 @@ const genericBody = "Tienes un recordatorio de Organify.";
 const pushLimit = 500;
 // Native event IDs live apart from the IDs used by older versions for tasks.
 const firstEventNativeId = 100_000;
-let eventRemindersReady = false;
+// Older versions may still reschedule legacy reminders after a downgrade.
+const firstAccountTaskNativeId = 1_000_000;
+const firstAccountEventNativeId = 2_000_000;
+const eventRemindersReady = new Set<string>();
 // Los avisos ya entregados se conservan una semana para abrir la tarea desde
 // la notificación.
 const keepDelivered = 7 * 24 * 60 * 60 * 1000;
@@ -38,6 +42,27 @@ export interface PushReminder {
 
 export function isEventReminderId(id: string) {
   return id.startsWith("event/");
+}
+
+export function reminderStorageKey(key: string, database = legacyDatabase) {
+  return database === legacyDatabase ? key : `${key}:${database}`;
+}
+
+function otherNativeIds(storageKey: string, category: string) {
+  const ids = new Set<number>();
+  for (let index = 0; index < localStorage.length; index++) {
+    const key = localStorage.key(index);
+    if (
+      !key ||
+      key === storageKey ||
+      (key !== category && !key.startsWith(category + ":"))
+    )
+      continue;
+    for (const { nativeId } of Object.values(readReminders(key))) {
+      if (nativeId !== undefined) ids.add(nativeId);
+    }
+  }
+  return ids;
 }
 
 function readReminders(key = remindersStorageKey): Record<string, Reminder> {
@@ -64,11 +89,10 @@ function announceChange() {
   window.dispatchEvent(new Event(remindersChangedEvent));
 }
 
-function writeReminder(taskId: string, value?: Reminder) {
-  const reminders = readReminders();
-  if (value) reminders[taskId] = value;
-  else delete reminders[taskId];
-  saveReminders(reminders);
+function writeReminder(taskId: string, value: Reminder, storageKey: string) {
+  const reminders = readReminders(storageKey);
+  reminders[taskId] = value;
+  saveReminders(reminders, storageKey);
 }
 
 let reminderQueue: Promise<unknown> = Promise.resolve();
@@ -81,27 +105,32 @@ async function withReminderLock<T>(run: () => T | Promise<T>): Promise<T> {
   return next;
 }
 
-export function reminderTime(taskId: string) {
-  const reminder = readReminders()[taskId];
+export function reminderTime(taskId: string, database?: string) {
+  const reminder = readReminders(
+    reminderStorageKey(remindersStorageKey, database),
+  )[taskId];
   return reminder && !reminder.delivered && reminder.at > Date.now()
     ? reminder.at
     : undefined;
 }
 
 /** Identificador local asociado a un aviso, incluso si ya se entregó. */
-export function taskForReminder(key: string) {
+export function taskForReminder(key: string, database?: string) {
   return Object.entries({
-    ...readReminders(),
-    ...readReminders(eventRemindersStorageKey),
+    ...readReminders(reminderStorageKey(remindersStorageKey, database)),
+    ...readReminders(reminderStorageKey(eventRemindersStorageKey, database)),
   }).find(([, reminder]) => reminder.key === key)?.[0];
 }
 
 /** Avisos futuros que deben programarse en el servidor push. */
-export async function pushReminderList(): Promise<PushReminder[]> {
+export async function pushReminderList(
+  database?: string,
+): Promise<PushReminder[]> {
   return withReminderLock(() => {
     const now = Date.now();
     const list: PushReminder[] = [];
-    for (const storageKey of [remindersStorageKey, eventRemindersStorageKey]) {
+    for (const category of [remindersStorageKey, eventRemindersStorageKey]) {
+      const storageKey = reminderStorageKey(category, database);
       const reminders = readReminders(storageKey);
       let changed = false;
       const future = Object.values(reminders)
@@ -149,21 +178,29 @@ export async function requestReminderPermission() {
   window.dispatchEvent(new Event(reminderPermissionEvent));
 }
 
-export async function scheduleReminder(taskId: string, at: number) {
+export async function scheduleReminder(
+  taskId: string,
+  at: number,
+  database = legacyDatabase,
+) {
   if (!Number.isFinite(at) || at <= Date.now()) {
     throw new Error("Elige una fecha y hora futuras.");
   }
   const key = crypto.randomUUID();
+  const storageKey = reminderStorageKey(remindersStorageKey, database);
   await requestNotificationPermission();
 
   if (isAndroid) {
     await withReminderLock(async () => {
-      const reminders = readReminders();
+      const reminders = readReminders(storageKey);
       const existing = reminders[taskId]?.nativeId;
-      const used = new Set(
-        Object.values(reminders).map((entry) => entry.nativeId),
-      );
-      let id = existing ?? 1;
+      const used = otherNativeIds(storageKey, remindersStorageKey);
+      for (const { nativeId } of Object.values(reminders)) {
+        if (nativeId !== undefined) used.add(nativeId);
+      }
+      let id =
+        existing ??
+        (database === legacyDatabase ? 1 : firstAccountTaskNativeId);
       if (!existing) {
         while (used.has(id)) id++;
       }
@@ -178,23 +215,25 @@ export async function scheduleReminder(taskId: string, at: number) {
           },
         ],
       });
-      writeReminder(taskId, { at, nativeId: id, key });
+      writeReminder(taskId, { at, nativeId: id, key }, storageKey);
     });
     return;
   }
 
-  await withReminderLock(() => writeReminder(taskId, { at, key }));
+  await withReminderLock(() => writeReminder(taskId, { at, key }, storageKey));
   announceChange();
 }
 
 export async function reconcileEventReminders(
   events: readonly CalendarEvent[],
   displayZone: string,
+  database = legacyDatabase,
 ) {
+  const storageKey = reminderStorageKey(eventRemindersStorageKey, database);
   let changed = false;
   try {
     await withReminderLock(async () => {
-      const current = readReminders(eventRemindersStorageKey);
+      const current = readReminders(storageKey);
       const now = Date.now();
       const authorized = (await reminderPermission()) === "granted";
       const plan = authorized
@@ -226,14 +265,20 @@ export async function reconcileEventReminders(
         );
         if (cancelled.length) {
           await LocalNotifications.cancel({ notifications: cancelled });
-          saveReminders(next, eventRemindersStorageKey);
+          saveReminders(next, storageKey);
         }
       }
       const pending: { id: string; reminder: Reminder }[] = [];
-      const used = new Set(
-        Object.values(next).map((reminder) => reminder.nativeId),
-      );
-      let nativeId = firstEventNativeId;
+      const used = isAndroid
+        ? otherNativeIds(storageKey, eventRemindersStorageKey)
+        : new Set<number>();
+      for (const { nativeId } of Object.values(next)) {
+        if (nativeId !== undefined) used.add(nativeId);
+      }
+      let nativeId =
+        database === legacyDatabase
+          ? firstEventNativeId
+          : firstAccountEventNativeId;
       for (const [id, at] of desired) {
         if (at <= now) continue;
         const existing = next[id];
@@ -250,11 +295,11 @@ export async function reconcileEventReminders(
         next[id] = reminder;
         pending.push({ id, reminder });
       }
-      const before = localStorage.getItem(eventRemindersStorageKey);
+      const before = localStorage.getItem(storageKey);
       if (isAndroid && pending.length) {
         // Reserve IDs before calling Android so a retry can replace or cancel
         // the same alarms even if the native batch failed partway.
-        saveReminders(next, eventRemindersStorageKey);
+        saveReminders(next, storageKey);
         await LocalNotifications.schedule({
           notifications: pending.map(({ id, reminder }) => ({
             id: reminder.nativeId!,
@@ -262,27 +307,34 @@ export async function reconcileEventReminders(
             body: genericBody,
             schedule: { at: new Date(reminder.at) },
             isExactNotification: false,
-            extra: { eventReminderId: id },
+            extra:
+              database === legacyDatabase
+                ? { eventReminderId: id }
+                : { eventReminderId: id, database },
           })),
         });
         for (const { reminder } of pending) delete reminder.nativePending;
       }
-      saveReminders(next, eventRemindersStorageKey);
-      changed = before !== localStorage.getItem(eventRemindersStorageKey);
-      eventRemindersReady = true;
+      saveReminders(next, storageKey);
+      changed = before !== localStorage.getItem(storageKey);
+      eventRemindersReady.add(database);
     });
   } finally {
     if (changed) announceChange();
   }
 }
 
-export async function cancelReminder(taskId: string) {
-  await cancelReminders([taskId]);
+export async function cancelReminder(taskId: string, database?: string) {
+  await cancelReminders([taskId], database);
 }
 
-export async function cancelReminders(taskIds: readonly string[]) {
+export async function cancelReminders(
+  taskIds: readonly string[],
+  database?: string,
+) {
+  const storageKey = reminderStorageKey(remindersStorageKey, database);
   const cancelled = await withReminderLock(async () => {
-    const reminders = readReminders();
+    const reminders = readReminders(storageKey);
     const scheduled = taskIds.filter((id) => Object.hasOwn(reminders, id));
     if (!scheduled.length) return false;
     if (isAndroid) {
@@ -294,7 +346,7 @@ export async function cancelReminders(taskIds: readonly string[]) {
         await LocalNotifications.cancel({ notifications });
     }
     for (const id of scheduled) delete reminders[id];
-    saveReminders(reminders);
+    saveReminders(reminders, storageKey);
     return true;
   });
   if (cancelled) announceChange();
@@ -322,12 +374,15 @@ async function consumePushDelivery(key: string) {
   }
 }
 
-function storageForReminder(id: string) {
-  return isEventReminderId(id) ? eventRemindersStorageKey : remindersStorageKey;
+function storageForReminder(id: string, database: string) {
+  return reminderStorageKey(
+    isEventReminderId(id) ? eventRemindersStorageKey : remindersStorageKey,
+    database,
+  );
 }
 
-function markDelivered(id: string, at: number) {
-  const storage = storageForReminder(id);
+function markDelivered(id: string, at: number, database: string) {
+  const storage = storageForReminder(id, database);
   const reminders = readReminders(storage);
   const reminder = reminders[id];
   if (reminder?.at !== at) return;
@@ -335,19 +390,33 @@ function markDelivered(id: string, at: number) {
   saveReminders(reminders, storage);
 }
 
-async function deliverDueReminders(onDelivered: (id: string) => void) {
-  const reminders = eventRemindersReady
-    ? { ...readReminders(), ...readReminders(eventRemindersStorageKey) }
-    : readReminders();
+async function deliverDueReminders(
+  database: string,
+  isActive: () => boolean,
+  onDelivered: (id: string) => void,
+) {
+  const tasks = readReminders(
+    reminderStorageKey(remindersStorageKey, database),
+  );
+  const reminders = eventRemindersReady.has(database)
+    ? {
+        ...tasks,
+        ...readReminders(
+          reminderStorageKey(eventRemindersStorageKey, database),
+        ),
+      }
+    : tasks;
   for (const [id, reminder] of Object.entries(reminders)) {
+    if (!isActive()) return;
     if (reminder.delivered || reminder.at > Date.now()) continue;
     const isEvent = isEventReminderId(id);
     if (isEvent && reminder.at < Date.now() - eventReminderGrace) continue;
     // Si el aviso ya llegó por push con la app cerrada, no se repite.
     if (reminder.key && (await consumePushDelivery(reminder.key))) {
-      markDelivered(id, reminder.at);
+      markDelivered(id, reminder.at, database);
       continue;
     }
+    if (!isActive()) return;
     if (window.__TAURI__) {
       await window.__TAURI__.core.invoke("show_reminder", {
         event: isEvent,
@@ -356,6 +425,7 @@ async function deliverDueReminders(onDelivered: (id: string) => void) {
       if (!("Notification" in window) || Notification.permission !== "granted")
         return;
       const registration = await navigator.serviceWorker?.getRegistration();
+      if (!isActive()) return;
       const tag = reminderTag(reminder.key ?? id);
       const body = isEvent ? genericBody : taskBody;
       if (registration?.active) {
@@ -369,7 +439,7 @@ async function deliverDueReminders(onDelivered: (id: string) => void) {
         new Notification(title, { body, tag });
       }
     }
-    markDelivered(id, reminder.at);
+    markDelivered(id, reminder.at, database);
     // Retira el aviso del servidor push para que no vuelva a llegar.
     announceChange();
     onDelivered(id);
@@ -394,13 +464,20 @@ function takeReminderFromUrl() {
 export function watchReminders(
   onDelivered: (taskId: string) => void,
   onOpen: (taskId: string) => void,
+  database = legacyDatabase,
 ) {
   if (isAndroid) {
     const listener = LocalNotifications.addListener(
       "localNotificationActionPerformed",
       ({ notification }) => {
         const id: unknown = notification.extra?.eventReminderId;
-        if (typeof id === "string" && isEventReminderId(id)) onOpen(id);
+        const owner: unknown = notification.extra?.database ?? legacyDatabase;
+        if (
+          owner === database &&
+          typeof id === "string" &&
+          isEventReminderId(id)
+        )
+          onOpen(id);
       },
     );
     void listener.catch((error: unknown) =>
@@ -419,10 +496,14 @@ export function watchReminders(
     if (running) return;
     running = true;
     const run = () =>
-      deliverDueReminders((taskId) => {
-        if (active && document.visibilityState === "visible")
-          onDelivered(taskId);
-      });
+      deliverDueReminders(
+        database,
+        () => active,
+        (taskId) => {
+          if (active && document.visibilityState === "visible")
+            onDelivered(taskId);
+        },
+      );
     void withReminderLock(run)
       .catch((error: unknown) =>
         console.error("No se pudo mostrar el recordatorio.", error),
@@ -433,7 +514,7 @@ export function watchReminders(
   }
 
   function open(key: string) {
-    const taskId = taskForReminder(key);
+    const taskId = taskForReminder(key, database);
     if (taskId) onOpen(taskId);
   }
 
@@ -442,13 +523,15 @@ export function watchReminders(
     if (!key) return;
     if (event.data.type === "organify:open-reminder") open(key);
     if (event.data.type !== "organify:reminder") return;
-    const taskId = taskForReminder(key);
+    const taskId = taskForReminder(key, database);
     if (!taskId) return;
     void withReminderLock(async () => {
-      const reminder = readReminders(storageForReminder(taskId))[taskId];
+      const reminder = readReminders(storageForReminder(taskId, database))[
+        taskId
+      ];
       if (!reminder || reminder.key !== key || reminder.delivered) return;
       await consumePushDelivery(key);
-      markDelivered(taskId, reminder.at);
+      markDelivered(taskId, reminder.at, database);
       if (active && document.visibilityState === "visible") onDelivered(taskId);
     });
   }

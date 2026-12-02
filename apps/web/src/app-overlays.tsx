@@ -9,7 +9,6 @@ import {
   type RefObject,
 } from "react";
 import { Capacitor } from "@capacitor/core";
-import type { TaskRepositories } from "@organify/storage";
 import { Button } from "@/components/ui/button";
 import { version as desktopVersion } from "../../desktop/package.json";
 import { version } from "../package.json";
@@ -22,8 +21,7 @@ import { InterfaceIcon } from "./interface-icon";
 import { CardSettings } from "./card-settings";
 import { PwaSettings } from "./pwa-settings";
 import { ShortcutSettings } from "./shortcut-settings";
-import { SyncSettings, type SyncStatus } from "./sync-settings";
-import type { WorkspaceSession } from "./workspace-connection";
+import type { SyncStatus } from "./sync-settings";
 import type { WorkspacePreferences } from "./workspace-shortcuts";
 import {
   fontSizes,
@@ -1136,23 +1134,24 @@ function SyncBadge({ status }: { status: SyncStatus }) {
 }
 
 export function AppControls({
-  store,
-  onWorkspaceSession,
+  syncStatus,
+  syncSettings,
+  accountDialog,
   darkMode,
   onThemeChange,
   preferences,
   viewPreferences,
   dialogRef,
 }: {
-  store: TaskRepositories["sync"];
-  onWorkspaceSession: (session?: WorkspaceSession) => void;
+  syncStatus: SyncStatus;
+  syncSettings: ReactNode;
+  accountDialog?: RefObject<HTMLDialogElement | null>;
   darkMode: boolean;
   onThemeChange: (dark: boolean) => void;
   preferences: WorkspacePreferences;
   viewPreferences: ViewPreferences;
   dialogRef?: RefObject<HTMLDialogElement | null>;
 }) {
-  const [status, setStatus] = useState<SyncStatus>("inactive");
   const [settings, setSettings] = useState<
     "general" | "shortcuts" | "advanced"
   >("general");
@@ -1165,7 +1164,7 @@ export function AppControls({
     },
     { id: "advanced", label: "Avanzado", visible: true },
   ] as const;
-  const accountLabel = `Cuenta. ${syncStatusLabel[status]}`;
+  const accountLabel = `Cuenta. ${syncStatusLabel[syncStatus]}`;
   return (
     <>
       <AppDialog
@@ -1392,6 +1391,7 @@ export function AppControls({
       </AppDialog>
       <AppDialog
         title="Cuenta"
+        dialogRef={accountDialog}
         label={accountLabel}
         tooltip={accountLabel}
         triggerClass={`${iconButtonClass} topbar-account`}
@@ -1409,16 +1409,11 @@ export function AppControls({
               <circle cx="12" cy="8" r="3.5" />
               <path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1" />
             </svg>
-            <SyncBadge status={status} />
+            <SyncBadge status={syncStatus} />
           </span>
         }
       >
-        <SyncSettings
-          store={store}
-          status={status}
-          onStatus={setStatus}
-          onWorkspaceSession={onWorkspaceSession}
-        />
+        {syncSettings}
       </AppDialog>
     </>
   );

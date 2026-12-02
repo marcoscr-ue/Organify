@@ -4,6 +4,7 @@ import {
   eventRemindersStorageKey,
   remindersChangedEvent,
   remindersStorageKey,
+  reminderStorageKey,
 } from "./reminders";
 import {
   detectPushAvailability,
@@ -21,6 +22,7 @@ export interface PushAccount {
   api: AccountApi;
   projectUrl: string;
   userId: string;
+  database?: string;
 }
 
 function currentAvailability() {
@@ -179,11 +181,16 @@ async function browserSubscription(projectUrl: string, create: boolean) {
 }
 
 async function register(target: PushAccount, subscription: PushSubscription) {
-  const { data, error } = await target.api.rpc("organify_push_register", {
-    endpoint: subscription.endpoint,
-    p256dh: encodeKey(subscription.getKey("p256dh")),
-    auth_secret: encodeKey(subscription.getKey("auth")),
-  });
+  const { data: auth } = await target.api.auth.getSession();
+  if (auth.session?.user.id !== target.userId)
+    throw new Error("La sesión de los avisos push ha cambiado.");
+  const { data, error } = await target.api
+    .rpc("organify_push_register", {
+      endpoint: subscription.endpoint,
+      p256dh: encodeKey(subscription.getKey("p256dh")),
+      auth_secret: encodeKey(subscription.getKey("auth")),
+    })
+    .setHeader("Authorization", `Bearer ${auth.session.access_token}`);
   if (error) throw error;
   const saved: SavedPush = {
     projectUrl: target.projectUrl,
@@ -191,7 +198,11 @@ async function register(target: PushAccount, subscription: PushSubscription) {
     endpoint: subscription.endpoint,
     subscriptionId: data as string,
   };
-  writeSaved(saved);
+  if (
+    account?.userId === target.userId &&
+    account.projectUrl === target.projectUrl
+  )
+    writeSaved(saved);
   return saved;
 }
 
@@ -210,7 +221,7 @@ async function uploadReminders(
   subscription: PushSubscription,
 ) {
   async function upload() {
-    const reminders = await pushReminderList();
+    const reminders = await pushReminderList(target.database);
     const replace = (subscriptionId: string) =>
       target.api.rpc("organify_push_replace", {
         subscription: subscriptionId,
@@ -365,9 +376,10 @@ export function disablePush() {
 
 /** Retira la suscripción antes de cerrar sesión. Nunca lanza errores. */
 export function releasePush() {
-  if (!savedForAccount()) return Promise.resolve();
+  const target = account;
   return enqueue(async () => {
-    await unregister(account);
+    if (account !== target || !savedForAccount()) return;
+    await unregister(target);
     update({ enabled: false });
   });
 }
@@ -376,8 +388,10 @@ if (typeof window !== "undefined") {
   window.addEventListener(remindersChangedEvent, () => void refreshPush());
   window.addEventListener("storage", (event) => {
     if (
-      event.key === remindersStorageKey ||
-      event.key === eventRemindersStorageKey
+      event.key ===
+        reminderStorageKey(remindersStorageKey, account?.database) ||
+      event.key ===
+        reminderStorageKey(eventRemindersStorageKey, account?.database)
     )
       void refreshPush();
   });

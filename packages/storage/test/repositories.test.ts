@@ -1,4 +1,5 @@
 import "fake-indexeddb/auto";
+import Dexie from "dexie";
 import { expect, it } from "vitest";
 import * as Y from "yjs";
 import {
@@ -31,6 +32,51 @@ function document(
     );
   });
 }
+
+it("reconoce al propietario guardado por versiones anteriores y conserva su cola y cursor", async () => {
+  const name = "test-" + crypto.randomUUID();
+  const previous = createTaskRepositories(name);
+  const id = await previous.items.create({ title: "Cambio pendiente" });
+  await previous.sync.apply([], "42");
+  const pending = await previous.sync.pending(100);
+  const oldDatabase = await new Dexie(name).open();
+  await oldDatabase.table("settings").put({ key: "account", value: "primera" });
+  oldDatabase.close();
+
+  const project = "https://example.supabase.co";
+  const original = createTaskRepositories(name);
+  const other = repo();
+  await expect(original.sync.tryBind("segunda", project)).resolves.toBe(false);
+  await expect(other.sync.tryBind("segunda", project)).resolves.toBe(true);
+  await expect(original.sync.tryBind("primera", project)).resolves.toBe(true);
+  await expect(
+    original.sync.tryBind("primera", "https://other.supabase.co"),
+  ).resolves.toBe(false);
+  await expect(original.sync.account()).resolves.toEqual({
+    userId: "primera",
+    projectUrl: project,
+  });
+  expect((await snapshot(original)).items.map((item) => item.id)).toEqual([id]);
+  expect(await original.sync.pending(100)).toEqual(pending);
+  expect(await original.sync.cursor()).toBe("42");
+  expect((await snapshot(other)).items).toEqual([]);
+  expect(await other.sync.pending(100)).toEqual([]);
+  expect(await other.sync.cursor()).toBe("0");
+});
+
+it("vincula una base sin cuenta a un solo propietario ante conexiones concurrentes", async () => {
+  const name = "test-" + crypto.randomUUID();
+  const project = "https://example.supabase.co";
+  const first = createTaskRepositories(name);
+  const second = createTaskRepositories(name);
+  await first.sync.cursor();
+  const [a, b] = await Promise.all([
+    first.sync.tryBind("primera", project),
+    second.sync.tryBind("segunda", project),
+  ]);
+  expect([a, b].filter(Boolean)).toHaveLength(1);
+  expect((await first.sync.account())?.userId).toBe(a ? "primera" : "segunda");
+});
 
 it("borra un proyecto, sus tareas, rutinas y todos los tramos de eventos, y replica el borrado con protocolo 1", async () => {
   const source = repo();

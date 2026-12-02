@@ -146,6 +146,10 @@ alter table changes enable row level security;
 
 Los espacios compartidos tienen sus propios registros de cambios. Supabase autoriza la subida y la descarga según la pertenencia al espacio. En el dispositivo, cada alta en un espacio usa una base local con su propio cursor y su propia cola de cambios.
 
+Cada cuenta tiene su propia base Personal, su cursor y su cola local. Cuenta permite añadir otra cuenta en el proyecto configurado o volver a una conocida. La ventana principal cambia de base al desbloquear la cuenta elegida. Conserva la última base abierta para el trabajo sin conexión. La base original se conserva para la cuenta que ya tenía vinculada, o para la primera que conecte si el dispositivo solo se había usado en local.
+
+Cada cuenta conserva también su propia sesión de Supabase. Cambiar desde el selector pausa la sincronización de la anterior y restaura la sesión de la elegida junto con su desbloqueo recordado. Recordar sesión y desbloqueo está activado inicialmente y puede desmarcarse en los formularios. Cerrar sesión retira la sesión y el desbloqueo de esa cuenta. Los tokens renovables de Supabase permiten conservar el acceso.
+
 ### 5.4 Estados a manejar
 Offline prolongado, reintentos con backoff, ops duplicadas (idempotencia), orden de llegada distinto, dispositivo nuevo (descarga completa + descifrado), y reinstalación.
 
@@ -168,7 +172,7 @@ A escala personal el log es pequeño (del orden de miles de ops al año), así q
 - Búsqueda y filtros **solo en cliente** (el servidor no ve nada).
 - **Colaboración**. Cada espacio compartido tiene una clave aleatoria. Un código de un solo uso contiene el secreto que permite al invitado abrir esa clave. El servidor verifica una prueba derivada del código y el correo de la cuenta. Al aceptar, el invitado protege su copia de la clave con su clave de cuenta, lo que permite recuperarla en otros dispositivos.
 - **Jerarquía**. Los proyectos pertenecen a un espacio. Las tareas, las rutinas y los eventos pueden vincularse a un proyecto del mismo espacio. Una serie de eventos comparte el vínculo de todos sus tramos. En un espacio compartido, el propietario gestiona el acceso y los miembros editan proyectos, tareas, rutinas y eventos. Los miembros de una rutina compartida trabajan sobre la misma checklist.
-- Usa libsodium para las operaciones sincronizadas y las envolturas de cuenta. El desbloqueo recordado usa una clave no exportable de Web Crypto para proteger una copia local de la clave maestra.
+- Usa libsodium para las operaciones sincronizadas y las envolturas de cuenta. El desbloqueo recordado usa una clave no exportable de Web Crypto para proteger una copia local de la clave maestra por proyecto y cuenta. Tras autenticar al usuario se verifica que la envoltura de recuperación sigue siendo la misma antes de abrir la copia local.
 
 ## 7. UX / Diseño
 
