@@ -17,11 +17,13 @@ export function ProjectNavigation({
   active,
   open,
   save,
+  remove,
 }: {
   project: Project;
   active: boolean;
   open: () => void;
   save: (changes: ProjectChanges) => Promise<void>;
+  remove: () => void;
 }) {
   const [hovered, setHovered] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -144,6 +146,16 @@ export function ProjectNavigation({
           onClick={() => choose("customize")}
         >
           Personalizar
+        </button>
+        <button
+          type="button"
+          className="nav-link w-full text-danger"
+          onClick={() => {
+            setMenuOpen(false);
+            remove();
+          }}
+        >
+          Borrar proyecto
         </button>
       </div>
       {action && (

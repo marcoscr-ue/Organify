@@ -71,6 +71,39 @@ type Release = {
 
 const releases: Release[] = [
   {
+    version: "0.19.0",
+    date: "2026-12-02",
+    changes: [
+      introduced(
+        "Abre y cierra la barra lateral con S. Puedes cambiar la tecla en Ajustes → Atajos de teclado.",
+      ),
+      introduced(
+        "Activa el botón circular Volver arriba desde Ajustes → General.",
+      ),
+      introduced(
+        "Borra proyectos con todas sus tareas, rutinas y eventos desde sus menús, con confirmación.",
+      ),
+      introduced(
+        "Marca tareas y usa Borrar tareas marcadas desde la barra de selección o la paleta de comandos, también con filtros activos.",
+      ),
+      introduced(
+        "Duplica tareas con sus notas y propiedades, rutinas con una checklist nueva y eventos desde sus menús o con D. Borrar pasa a C; todos los atajos incluyen eventos.",
+      ),
+      introduced(
+        "Ordena las tareas por fecha, nombre o estado en sentido ascendente o descendente, junto a Filtrar.",
+      ),
+      improved(
+        "Las notas esperan a Guardar y Cancelar descarta el borrador. El guardado al vuelo de notas puede activarse en Ajustes.",
+      ),
+      improved(
+        "La captura rápida mantiene el foco y queda lista para añadir otra tarea sin abrir el editor.",
+      ),
+      improved(
+        "El índice de versiones sigue la lectura sin abrir grupos colapsados: mantiene visible la cabecera del grupo cuando corresponde.",
+      ),
+    ],
+  },
+  {
     version: "0.18.0",
     date: "2026-12-01",
     changes: [
@@ -909,9 +942,25 @@ export function ReleaseNotes() {
     releasesByMonth.set(key, entries);
   }
   const history = useRef<HTMLDivElement>(null);
+  const versionNav = useRef<HTMLElement>(null);
   const [activeVersion, setActiveVersion] = useState<string>(
     platformReleases[0].version,
   );
+
+  useEffect(() => {
+    const nav = versionNav.current;
+    let button = nav?.querySelector<HTMLElement>(
+      `[data-release-version="${activeVersion}"]`,
+    );
+    if (!nav || !button) return;
+    const group = button.closest("details");
+    if (group && !group.open) button = group.querySelector("summary") ?? button;
+    const bounds = nav.getBoundingClientRect();
+    const target = button.getBoundingClientRect();
+    if (target.top < bounds.top) nav.scrollTop -= bounds.top - target.top + 8;
+    else if (target.bottom > bounds.bottom)
+      nav.scrollTop += target.bottom - bounds.bottom + 8;
+  }, [activeVersion]);
 
   function updateActiveVersion() {
     const list = history.current;
@@ -959,6 +1008,7 @@ export function ReleaseNotes() {
       >
         <div className="grid h-[min(36rem,calc(100dvh-6rem))] min-h-0 grid-cols-[minmax(5rem,26%)_minmax(0,1fr)]">
           <nav
+            ref={versionNav}
             aria-label="Versiones por mes"
             className="release-version-nav overflow-y-auto overscroll-contain border-r border-line bg-panel px-2 py-3 sm:p-4"
           >
@@ -971,6 +1021,7 @@ export function ReleaseNotes() {
                   group.entries.length === 1 ? (
                     <button
                       key={group.key}
+                      data-release-version={group.entries[0].version}
                       type="button"
                       className="nav-link w-full px-2 text-xs"
                       aria-current={
@@ -1004,6 +1055,7 @@ export function ReleaseNotes() {
                         {group.entries.map((entry) => (
                           <button
                             key={entry.version}
+                            data-release-version={entry.version}
                             type="button"
                             className="nav-link w-full px-2 text-xs"
                             aria-current={
@@ -1175,6 +1227,38 @@ export function AppControls({
               ))}
             {settings === "general" && (
               <div className="grid gap-4">
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 accent-primary"
+                    checked={viewPreferences.backToTop}
+                    onChange={(event) =>
+                      viewPreferences.save({ backToTop: event.target.checked })
+                    }
+                  />
+                  Mostrar botón flotante para volver arriba
+                </label>
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 accent-primary"
+                    checked={viewPreferences.autoSaveNotes}
+                    onChange={(event) =>
+                      viewPreferences.save({
+                        autoSaveNotes: event.target.checked,
+                      })
+                    }
+                  />
+                  <span>
+                    Guardar notas de tareas al vuelo
+                    <span className="mt-1 block text-xs text-muted">
+                      Desactivado por defecto: Guardar confirma también la
+                      descripción y Cancelar descarta sus cambios. Si lo
+                      activas, la descripción se guarda mientras escribes y
+                      Cancelar solo descarta el resto del formulario.
+                    </span>
+                  </span>
+                </label>
                 <label className="grid gap-1 text-sm">
                   Tema
                   <select

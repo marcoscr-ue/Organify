@@ -27,6 +27,11 @@ export function ShortcutSettings({ bindings, assign }: WorkspacePreferences) {
         Selecciona una asignación y pulsa una letra. Si ya está en uso, se
         reasignará a la acción elegida.
       </p>
+      <p className="text-xs text-muted">
+        Los atajos actúan sobre la tarea, rutina o evento bajo el cursor o con
+        foco de teclado. En eventos repetibles, editar, renombrar y borrar
+        permiten elegir el alcance.
+      </p>
       {actions.length ? (
         <ul className="divide-y divide-line">
           {actions.map(({ id, label }) => {

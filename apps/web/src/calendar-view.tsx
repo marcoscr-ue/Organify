@@ -1,4 +1,5 @@
 import FullCalendar from "@fullcalendar/react";
+import { useRef } from "react";
 import type { EventInput } from "@fullcalendar/core";
 import { taskEvents } from "./task-calendar";
 import es from "@fullcalendar/core/locales/es";
@@ -18,7 +19,12 @@ import {
   type Project,
 } from "@organify/core";
 import { localStamp, scheduleChanges, shiftSeries } from "./calendar-schedule";
-import { calendarZone } from "./events";
+import { calendarZone, type EventShortcutAction } from "./events";
+import {
+  useWorkspaceShortcuts,
+  shortcutTarget,
+  type ShortcutBindings,
+} from "./workspace-shortcuts";
 
 const plugins = [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin];
 const views = {
@@ -41,12 +47,17 @@ export function CalendarView({
   position,
   onPositionChange,
   expanded = false,
+  bindings,
 }: {
   items: Item[];
   events: CalendarEvent[];
   projects: ReadonlyMap<Id, Project>;
   open: (id: Id) => void;
-  openEvent: (occurrence: EventOccurrence) => void;
+  openEvent: (
+    occurrence: EventOccurrence,
+    intent?: EventShortcutAction,
+  ) => void;
+  bindings?: ShortcutBindings;
   reschedule: (id: Id, changes: ItemChanges) => Promise<boolean>;
   rescheduleOccurrence: (
     occurrence: EventOccurrence,
@@ -56,12 +67,26 @@ export function CalendarView({
   onPositionChange?: (position: CalendarPosition) => void;
   expanded?: boolean;
 }) {
+  const calendar = useRef<FullCalendar>(null);
+  useWorkspaceShortcuts(bindings, (action) => {
+    if (action === "sidebar" || action === "create") return;
+    const target = shortcutTarget("event");
+    const id = target?.dataset.eventShortcut;
+    const occurrence = id
+      ? (calendar.current?.getApi().getEventById(id)?.extendedProps
+          .occurrence as EventOccurrence | undefined)
+      : undefined;
+    if (!occurrence) return;
+    openEvent(occurrence, action);
+    return true;
+  });
   return (
     <section
       aria-label="Calendario de tareas y eventos"
       className={`organify-calendar min-w-0 overflow-x-auto rounded-lg border border-line p-2 sm:p-3 ${expanded ? "h-full" : ""}`}
     >
       <FullCalendar
+        ref={calendar}
         plugins={plugins}
         locale={es}
         timeZone="local"
@@ -144,6 +169,8 @@ export function CalendarView({
           const taskId: unknown = event.extendedProps.taskId;
           if (!isMirror && typeof taskId === "string")
             el.dataset.taskShortcut = taskId;
+          if (!isMirror && event.extendedProps.occurrence)
+            el.dataset.eventShortcut = event.id;
         }}
         eventDrop={async ({ event, oldEvent, revert }) => {
           const occurrence = oldEvent.extendedProps.occurrence as

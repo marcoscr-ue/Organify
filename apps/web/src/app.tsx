@@ -10,6 +10,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -45,6 +46,9 @@ import {
   RenameDialog,
 } from "./app-overlays";
 import { BlockNotes } from "./block-notes";
+import { createNoteDraft } from "./note-draft";
+import { BackToTop } from "./back-to-top";
+import { sortTasks, type TaskSort } from "./task-sort";
 import {
   DesktopWindowControls,
   FloatButton,
@@ -95,6 +99,7 @@ import { useTaskSwipe } from "./task-swipe";
 import {
   useWorkspacePreferences,
   useWorkspaceShortcuts,
+  shortcutTarget,
 } from "./workspace-shortcuts";
 import { useCompactNavigation, WorkspaceSidebar } from "./workspace-sidebar";
 import { inboxes, taskLayouts, useViewPreferences } from "./view-preferences";
@@ -148,6 +153,7 @@ function dateLabel(
 function TaskDetail({
   item,
   documents,
+  autoSaveNotes,
   shared,
   projects,
   startEditing,
@@ -160,10 +166,11 @@ function TaskDetail({
 }: {
   item: Item;
   documents: TaskRepositories["documents"];
+  autoSaveNotes: boolean;
   shared: boolean;
   projects: Project[];
   startEditing: boolean;
-  save: (changes: ItemChanges) => Promise<boolean>;
+  save: (changes: ItemChanges, documentUpdate?: Uint8Array) => Promise<boolean>;
   remove: () => void;
   close: () => void;
   feedback: ReactNode;
@@ -184,6 +191,8 @@ function TaskDetail({
   }>(null);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [editing, setEditing] = useState(startEditing);
+  const noteDraft = useMemo(() => createNoteDraft(documents), [documents]);
+  const [noteSession, setNoteSession] = useState(0);
   const [title, setTitle] = useState<string>();
   const [projectId, setProjectId] = useState<string>();
   const selectedTitle = title ?? item.title;
@@ -268,6 +277,8 @@ function TaskDetail({
   }
 
   function changeMode(next: boolean) {
+    noteDraft.reset();
+    setNoteSession((session) => session + 1);
     setTitle(undefined);
     setProjectId(undefined);
     setDate(undefined);
@@ -320,12 +331,17 @@ function TaskDetail({
           durations[field] = value ? Number(value) : undefined;
       }
       if (
-        !(await save({
-          ...(title !== undefined && { title }),
-          ...(projectId !== undefined && { projectId: projectId || undefined }),
-          ...schedule,
-          ...durations,
-        }))
+        !(await save(
+          {
+            ...(title !== undefined && { title }),
+            ...(projectId !== undefined && {
+              projectId: projectId || undefined,
+            }),
+            ...schedule,
+            ...durations,
+          },
+          noteDraft.update(),
+        ))
       )
         return;
       if (reminderChanged) {
@@ -343,8 +359,7 @@ function TaskDetail({
           return;
         }
       }
-      setPosition({ x: 0, y: 0 });
-      setEditing(false);
+      changeMode(false);
     } finally {
       setSaving(false);
     }
@@ -562,10 +577,14 @@ function TaskDetail({
           </form>
         )}
         <BlockNotes
+          key={noteSession}
           id={item.id}
           legacy={item.notes}
-          documents={documents}
-          editable={editing}
+          documents={
+            editing && !autoSaveNotes ? noteDraft.documents : documents
+          }
+          editable={editing && !saving}
+          draft={!autoSaveNotes}
         />
         {!shared &&
           (editing ? (
@@ -702,7 +721,11 @@ export function App() {
   const showRoutines = section === "routines";
   const showEvents = section === "events";
   const [tasksOpen, setTasksOpen] = useState(true);
-  const [deletion, setDeletion] = useState<{ item: Item } | { ids: Id[] }>();
+  const [deletion, setDeletion] = useState<
+    { item: Item } | { ids: Id[]; marked?: boolean }
+  >();
+  const [marked, setMarked] = useState<Set<Id>>(new Set());
+  const [projectDeletion, setProjectDeletion] = useState<Project>();
   const [renameId, setRenameId] = useState<Id>();
   const calendarPosition = useRef<CalendarPosition>(undefined);
   const [personalSnapshot, setPersonalSnapshot] = useState<TaskSnapshot>();
@@ -769,6 +792,8 @@ export function App() {
       setSelectedId(undefined);
       setEventAction(undefined);
       setDeletion(undefined);
+      setMarked(new Set());
+      setProjectDeletion(undefined);
       setRenameId(undefined);
       setTaskSearch("");
       setStatusFilter(undefined);
@@ -980,6 +1005,9 @@ export function App() {
       );
     }
     setSelectedId((id) => (id && ids.includes(id) ? undefined : id));
+    setMarked(
+      (current) => new Set([...current].filter((id) => !ids.includes(id))),
+    );
     setDeletion(undefined);
     if (remindersCancelled && floating?.kind === "task")
       void closeFloatingTask();
@@ -1033,18 +1061,33 @@ export function App() {
     setCapturing(true);
     const created = await write(async () => {
       const task = parseCapture(input);
-      const id = await repositories.items.create({
+      await repositories.items.create({
         ...task,
         projectId,
       });
       if (!floatingTasks) setInbox("all");
-      await openTask(id, true, task.title);
     }, "Tarea creada.");
     if (created) {
       setInput("");
-      setFloatingCaptureOpen(false);
     }
     setCapturing(false);
+    if (created) requestAnimationFrame(() => capture.current?.focus());
+  }
+
+  function toggleMark(id: Id) {
+    setMarked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function duplicateTask(id: Id) {
+    await write(async () => {
+      const copy = await repositories.items.duplicate(id);
+      await openTask(copy, true);
+    }, "Tarea duplicada.");
   }
 
   function openProjectCreation() {
@@ -1088,7 +1131,7 @@ export function App() {
     snapshot?.items.filter((item) => matchesInbox(item, "today", today)) ?? [];
   const doneToday = todayItems.filter((item) => item.status === "done").length;
   const activeInbox = inbox;
-  const visible =
+  const visible = sortTasks(
     snapshot?.items.filter(
       (item) =>
         (!projectId || item.projectId === projectId) &&
@@ -1105,31 +1148,52 @@ export function App() {
             ? latestTaskStart(item, today)
             : item.start,
         ),
-    ) ?? [];
+    ) ?? [],
+    viewPreferences.taskSort,
+    viewPreferences.taskSortDescending,
+  );
+  const markedIds =
+    snapshot?.items
+      .filter((item) => marked.has(item.id))
+      .map((item) => item.id) ?? [];
   const swipeEnabled = preferences.mobile && preferences.swipeToDelete;
   const swipeHandlers = useTaskSwipe(swipeEnabled, (id) => {
     const item = visible.find((item) => item.id === id);
     if (item) setDeletion({ item });
   });
-  useWorkspaceShortcuts(bindings, (action) => {
-    if (!snapshot || floating?.kind === "task" || !showTasks) return;
-    if (action === "create") {
-      if (floatingTasks) setFloatingCaptureOpen(true);
-      requestAnimationFrame(() => capture.current?.focus());
+  useWorkspaceShortcuts(
+    bindings,
+    (action) => {
+      if (action === "sidebar") {
+        if (floating) return;
+        if (compactNavigation) {
+          if (navigation.current?.open) navigation.current.close();
+          else navigation.current?.showModal();
+        } else setSidebarCollapsed((collapsed) => !collapsed);
+        return true;
+      }
+      if (navigation.current?.open) return;
+      if (!snapshot || floating?.kind === "task" || !showTasks) return;
+      if (action === "create") {
+        if (floatingTasks) {
+          setFloatingCaptureOpen(true);
+          requestAnimationFrame(() => capture.current?.focus());
+        } else capture.current?.focus();
+        return true;
+      }
+      const hovered = shortcutTarget("task");
+      const item = visible.find(
+        (item) => item.id === hovered?.dataset.taskShortcut,
+      );
+      if (!item) return;
+      if (action === "edit") openTask(item.id, true);
+      if (action === "rename") setRenameId(item.id);
+      if (action === "delete") setDeletion({ item });
+      if (action === "duplicate") void duplicateTask(item.id);
       return true;
-    }
-    const hovered = document.querySelector<HTMLElement>(
-      "[data-task-shortcut]:hover",
-    );
-    const item = visible.find(
-      (item) => item.id === hovered?.dataset.taskShortcut,
-    );
-    if (!item) return;
-    if (action === "edit") openTask(item.id, true);
-    if (action === "rename") setRenameId(item.id);
-    if (action === "delete") setDeletion({ item });
-    return true;
-  });
+    },
+    navigation,
+  );
   const projectById = new Map(projects.map((project) => [project.id, project]));
   const activeProject = projectId ? projectById.get(projectId) : undefined;
   const heading =
@@ -1177,6 +1241,11 @@ export function App() {
         label: `Abrir proyecto ${name}`,
         run: () => navigate("all", id),
       })),
+      {
+        label: "Borrar tareas marcadas",
+        run: () => setDeletion({ ids: markedIds, marked: true }),
+        disabled: !markedIds.length,
+      },
       {
         label: "Borrar todas las tareas",
         run: () => {
@@ -1237,13 +1306,14 @@ export function App() {
       key={selected.id}
       item={selected}
       documents={repositories.documents}
+      autoSaveNotes={viewPreferences.autoSaveNotes}
       shared={Boolean(space)}
       projects={projects}
       startEditing={startEditing}
       feedback={feedback}
-      save={(changes) =>
+      save={(changes, documentUpdate) =>
         write(
-          () => repositories.items.update(selected.id, changes),
+          () => repositories.items.update(selected.id, changes, documentUpdate),
           "Tarea guardada.",
         )
       }
@@ -1264,17 +1334,25 @@ export function App() {
   const deleteConfirmation = deletion && (
     <DeleteConfirmation
       title={
-        "item" in deletion ? "¿Eliminar tarea?" : "¿Borrar todas las tareas?"
+        "item" in deletion
+          ? "¿Eliminar tarea?"
+          : deletion.marked
+            ? "¿Borrar tareas marcadas?"
+            : "¿Borrar todas las tareas?"
       }
       confirmLabel={
-        "item" in deletion ? "Eliminar tarea" : "Borrar todas las tareas"
+        "item" in deletion
+          ? "Eliminar tarea"
+          : deletion.marked
+            ? "Borrar tareas marcadas"
+            : "Borrar todas las tareas"
       }
       onCancel={() => setDeletion(undefined)}
       onConfirm={() => confirmDeletion(deletion)}
     >
       {"item" in deletion
         ? `Se eliminará «${deletion.item.title}». El cambio se propagará a los dispositivos sincronizados.`
-        : `Se borrarán ${deletion.ids.length === 1 ? "1 tarea" : `${deletion.ids.length} tareas`} de todo el espacio de trabajo, incluidas las de otros proyectos. El cambio se propagará a los dispositivos sincronizados.`}
+        : `Se borrarán ${deletion.ids.length} tareas ${deletion.marked ? "marcadas, incluidas las ocultas por los filtros" : "de todo el espacio de trabajo, incluidas las de otros proyectos"}. El cambio se propagará a los dispositivos sincronizados.`}
     </DeleteConfirmation>
   );
   const renameItem = snapshot?.items.find((item) => item.id === renameId);
@@ -1340,7 +1418,10 @@ export function App() {
           events={scopedEvents}
           projects={projectById}
           open={openTask}
-          openEvent={setEventAction}
+          openEvent={(occurrence, intent) =>
+            setEventAction({ ...occurrence, intent })
+          }
+          bindings={bindings}
           rescheduleOccurrence={(occurrence, timing) =>
             write(
               () =>
@@ -1629,6 +1710,10 @@ export function App() {
                 openSection(section === "home" ? "tasks" : section, id)
               }
               save={(id, changes) => repositories.projects.update(id, changes)}
+              remove={(project) => {
+                navigation.current?.close();
+                setProjectDeletion(project);
+              }}
             />
           </div>
         </WorkspaceSidebar>
@@ -1672,6 +1757,7 @@ export function App() {
               onChangeSpace={(id) => changeWorkspace(id, "home")}
               onSelectProject={(id) => navigate("all", id)}
               onAddProject={openProjectCreation}
+              onDeleteProject={setProjectDeletion}
               onAddWorkspace={() =>
                 workspaceSession
                   ? workspacePicker.current?.open()
@@ -1779,7 +1865,9 @@ export function App() {
                   key={projectId ?? "all"}
                   events={scopedEvents}
                   create={(date) => setEventAction({ date })}
-                  open={setEventAction}
+                  open={(occurrence, intent) =>
+                    setEventAction({ ...occurrence, intent })
+                  }
                   bindings={bindings}
                 />
               ) : (
@@ -1847,7 +1935,7 @@ export function App() {
                     </span>
                   )}
                 </div>
-                <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+                <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
                   {!space && desktopWindow && layout !== "list" && (
                     <FloatButton
                       label={`Abrir ${layout === "board" ? "Tablero" : "Calendario"} en una ventana independiente`}
@@ -1866,6 +1954,45 @@ export function App() {
                       onChange={(event) => setTaskSearch(event.target.value)}
                     />
                   </label>
+                  <Dropdown className="relative shrink-0">
+                    <summary className="topbar-button disclosure-trigger gap-1.5 px-2.5">
+                      <InterfaceIcon name="reorder" />
+                      Ordenar por
+                    </summary>
+                    <div className="action-popover grid gap-2 p-2">
+                      <select
+                        className="field"
+                        aria-label="Ordenar tareas por"
+                        value={viewPreferences.taskSort}
+                        onChange={(event) =>
+                          viewPreferences.save({
+                            taskSort: event.target.value as TaskSort,
+                          })
+                        }
+                      >
+                        <option value="manual">Orden habitual</option>
+                        <option value="date">Fecha</option>
+                        <option value="name">Nombre</option>
+                        <option value="status">Estado</option>
+                      </select>
+                      <select
+                        className="field"
+                        aria-label="Dirección de ordenación"
+                        value={
+                          viewPreferences.taskSortDescending ? "desc" : "asc"
+                        }
+                        disabled={viewPreferences.taskSort === "manual"}
+                        onChange={(event) =>
+                          viewPreferences.save({
+                            taskSortDescending: event.target.value === "desc",
+                          })
+                        }
+                      >
+                        <option value="asc">Ascendente</option>
+                        <option value="desc">Descendente</option>
+                      </select>
+                    </div>
+                  </Dropdown>
                   <Dropdown className="relative shrink-0">
                     <summary className="topbar-button disclosure-trigger gap-1.5 px-2.5">
                       <InterfaceIcon name="filter" />
@@ -1899,6 +2026,31 @@ export function App() {
                 </div>
               </div>
               <div className="mb-3">{quickCapture}</div>
+              {markedIds.length > 0 && (
+                <div
+                  className="mb-3 flex flex-wrap items-center gap-2 text-sm"
+                  role="group"
+                  aria-label="Tareas marcadas"
+                >
+                  <span>{markedIds.length} tareas marcadas</span>
+                  <button
+                    type="button"
+                    className="nav-link text-danger"
+                    onClick={() =>
+                      setDeletion({ ids: markedIds, marked: true })
+                    }
+                  >
+                    Borrar tareas marcadas
+                  </button>
+                  <button
+                    type="button"
+                    className="nav-link"
+                    onClick={() => setMarked(new Set())}
+                  >
+                    Desmarcar todas
+                  </button>
+                </div>
+              )}
 
               {!selected && feedback}
               {viewLoading}
@@ -1924,6 +2076,13 @@ export function App() {
                             data-task-shortcut={item.id}
                             className={`task-row ${swipeEnabled ? "[touch-action:pan-y_pinch-zoom]" : ""}`}
                           >
+                            <input
+                              type="checkbox"
+                              className="size-4 shrink-0 accent-primary"
+                              aria-label={`Marcar tarea: ${item.title}`}
+                              checked={marked.has(item.id)}
+                              onChange={() => toggleMark(item.id)}
+                            />
                             <button
                               type="button"
                               aria-label={`Completar tarea: ${item.title}`}
@@ -1983,6 +2142,17 @@ export function App() {
                                 />
                               </summary>
                               <div className="action-popover p-1">
+                                <button
+                                  type="button"
+                                  className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
+                                  onClick={(event) => {
+                                    closeDisclosure(event.currentTarget);
+                                    void duplicateTask(item.id);
+                                  }}
+                                >
+                                  <InterfaceIcon name="copy" />
+                                  Duplicar tarea
+                                </button>
                                 <button
                                   type="button"
                                   className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
@@ -2071,6 +2241,38 @@ export function App() {
       {renameDialog}
       {deleteConfirmation}
       {eventDialog}
+
+      {viewPreferences.backToTop && <BackToTop />}
+      {projectDeletion && (
+        <DeleteConfirmation
+          title="¿Borrar proyecto y su contenido?"
+          confirmLabel="Borrar proyecto"
+          onCancel={() => setProjectDeletion(undefined)}
+          onConfirm={async () => {
+            const ids = await repositories.projects.remove(projectDeletion.id);
+            setProjectDeletion(undefined);
+            if (projectId === projectDeletion.id) navigate("all");
+            setMarked(
+              (current) =>
+                new Set([...current].filter((id) => !ids.includes(id))),
+            );
+            setNotice("Proyecto y contenido eliminados.");
+            if (!space) {
+              try {
+                await cancelReminders(ids);
+              } catch {
+                setError(
+                  "El proyecto se borró, pero no se pudieron cancelar los recordatorios locales de sus tareas.",
+                );
+              }
+            }
+          }}
+        >
+          Se borrará «{projectDeletion.name}» con todas sus tareas, rutinas y
+          series de eventos asociadas. El cambio se propagará a los dispositivos
+          sincronizados.
+        </DeleteConfirmation>
+      )}
 
       {reminderAlert && (
         <div className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 flex max-w-[calc(100%-2rem)] items-center gap-2 rounded-xl border border-line bg-paper p-3 shadow-lg">

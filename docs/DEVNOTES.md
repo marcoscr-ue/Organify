@@ -155,6 +155,22 @@ No hace falta regenerar el proyecto Android ni reinstalar Rust por cada cambio. 
 
 ## Fase 1 · MVP local
 
+### Verificar la v0.19.0
+
+1. En Todas, añade dos tareas seguidas con Enter y otra con Añadir. La captura queda vacía y enfocada, sin abrir el editor. Desde un botón de la lista, pulsa N y escribe inmediatamente: debe conservar la primera letra. S debe alternar la barra lateral; comprueba también el menú móvil. Ambos atajos se pueden reasignar desde Ajustes y se ignoran mientras se escribe en un campo.
+2. Edita el título y la descripción en bloques de una tarea y pulsa Cancelar, cierra con la X o pulsa Escape. Al reabrir, solo debe aparecer lo guardado. Repite con Guardar y recarga para comprobar persistencia. Activa Guardar notas de tareas al vuelo y verifica que solo la descripción se guarda mientras escribes, como indica el ajuste. Con dos clientes, edita notas concurrentes y comprueba que Guardar conserva ambos cambios y Cancelar conserva solo los cambios remotos.
+3. Marca tareas de distintos proyectos. Filtra para ocultar alguna y abre Comandos → Borrar tareas marcadas: la confirmación debe contar también las ocultas. Cancela y comprueba que no desaparecen. Confirma en un espacio de pruebas, cambia de espacio y verifica que la selección se reinicia.
+4. Ordena por fecha, nombre y estado en ambos sentidos. Las tareas sin fecha van al final; el nombre usa orden español y numérico. Recarga para verificar la preferencia. Prueba los controles a 390 px de ancho.
+5. Duplica una tarea con notas en bloques, propiedades y repetición. Edita la copia y comprueba que el original no cambia. Duplica una rutina con checks y verifica que la copia comienza sin checks ni historial. Duplica un evento desplazado: revisa sus datos y guarda una nueva ocurrencia o añade una repetición independiente.
+6. Crea un proyecto de pruebas con tareas, rutinas y una serie de eventos con varios tramos. Usa Borrar proyecto desde el sidebar y desde Inicio. Cancelar conserva todo; confirmar elimina el proyecto y su contenido, sin afectar a otros proyectos. Sincroniza con otro cliente para comprobar los borrados y la retirada de recordatorios locales.
+7. Activa Mostrar botón flotante para volver arriba, baja en una página larga y pulsa el círculo inferior derecho. Abre Notas de lanzamiento y desplaza el historial derecho hasta versiones antiguas: el índice izquierdo debe mantener visible la versión activa o la cabecera de su grupo, sin expandir grupos cerrados. Los grupos abiertos manualmente deben permanecer abiertos al seguir leyendo.
+8. Comprueba en Ajustes las descripciones de tareas, rutinas y eventos: E edita, R renombra, C pide confirmación de borrado, D duplica y N crea en la sección activa. Prueba D/C sobre tareas en lista/tablero/calendario, rutinas en su panel y eventos en agenda/calendario, bajo el cursor y con foco de teclado. En eventos repetibles, E/R/C deben pedir el alcance. Las vistas previas no muestran Duplicar; los menús de los elementos sí. Cancelar la copia editable de un evento no debe crear un evento nuevo. Los atajos no se ejecutan mientras se escribe ni en ventanas modales.
+9. Simula preferencias antiguas con `delete: "d"` y sin `duplicate`: borrar debe pasar a C y duplicar a D. Las teclas personalizadas y las acciones desactivadas se conservan; si una tecla nueva ya está personalizada para otra acción, la acción nueva queda sin asignar. Una configuración que ya contiene `duplicate` no se migra otra vez.
+
+Los tests de repositorios usan `fake-indexeddb` como dependencia exclusiva de desarrollo; comprueban cascadas, reconstrucción en otro cliente, notas independientes y reversión de la transacción si fallan las notas. No se incluye en web, Windows o Android.
+
+### Verificar captura y edición local
+
 1. Crea un proyecto y captura «Reunión con Ana mañana a las 10:00». Comprueba que el título queda en «Reunión con Ana» y la fecha aparece en **Próximas**. Crea «Comprar pan» y comprueba **Sin fecha**.
 2. Abre la tarea, edita el título o las notas y guarda. Puedes cambiar el proyecto desde el detalle.
 3. Cambia el estado en la lista o marca la tarea como completada con el círculo.

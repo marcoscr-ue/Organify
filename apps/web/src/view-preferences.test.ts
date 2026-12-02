@@ -12,6 +12,10 @@ it("mantiene los controles de tarjetas desactivados y todos los proyectos visibl
     sidebarProjectLimit: 0,
     projectOrder: {},
     showProjectTaskCounts: false,
+    autoSaveNotes: false,
+    backToTop: false,
+    taskSort: "manual",
+    taskSortDescending: false,
   });
 });
 it("recupera las preferencias nuevas por dispositivo y sanea límites y proyectos", () => {

@@ -1,18 +1,28 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { isDeleteSwipe } from "./task-swipe";
-import { letterKey, remapShortcut } from "./workspace-shortcuts";
+import { letterKey, readShortcuts, remapShortcut } from "./workspace-shortcuts";
 
 vi.mock("./desktop-windows", () => ({ desktopWindow: undefined }));
+afterEach(() => vi.unstubAllGlobals());
 
 describe("atajos del espacio de trabajo", () => {
-  const defaults = { edit: "e", rename: "r", delete: "d", create: "n" };
+  const defaults = {
+    edit: "e",
+    rename: "r",
+    delete: "c",
+    duplicate: "d",
+    create: "n",
+    sidebar: "s",
+  };
 
   it("libera la asignación anterior cuando una letra cambia de acción", () => {
     expect(remapShortcut(defaults, "delete", "r")).toEqual({
       edit: "e",
       rename: null,
       delete: "r",
+      duplicate: "d",
       create: "n",
+      sidebar: "s",
     });
   });
 
@@ -26,6 +36,63 @@ describe("atajos del espacio de trabajo", () => {
   it("reconoce letras del teclado español y descarta teclas de navegación", () => {
     expect(letterKey("Ñ")).toBe("ñ");
     expect(letterKey("ArrowRight")).toBeUndefined();
+  });
+
+  it("añade S al actualizar sin quitar una asignación personalizada anterior", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => JSON.stringify({ edit: "s" }),
+    });
+    try {
+      expect(readShortcuts()).toMatchObject({ edit: "s", sidebar: null });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("asigna D a duplicar y C a borrar por defecto y al migrar la antigua D", () => {
+    for (const saved of [
+      null,
+      {},
+      { edit: "e", rename: "r", delete: "d", create: "n", sidebar: "s" },
+    ]) {
+      vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(saved) });
+      expect(readShortcuts()).toEqual(defaults);
+    }
+  });
+
+  it("respeta teclas personalizadas y acciones desactivadas al añadir duplicación", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => JSON.stringify({ edit: "d", delete: "x", rename: null }),
+    });
+    expect(readShortcuts()).toMatchObject({
+      edit: "d",
+      delete: "x",
+      rename: null,
+      duplicate: null,
+    });
+    vi.stubGlobal("localStorage", {
+      getItem: () => JSON.stringify({ create: "c", delete: "d" }),
+    });
+    expect(readShortcuts()).toMatchObject({
+      create: "c",
+      delete: null,
+      duplicate: "d",
+    });
+    vi.stubGlobal("localStorage", {
+      getItem: () => JSON.stringify({ duplicate: "x", delete: "d" }),
+    });
+    expect(readShortcuts()).toMatchObject({ duplicate: "x", delete: "d" });
+  });
+
+  it("reasigna duplicación liberando su tecla anterior y descarta preferencias malformadas", () => {
+    expect(remapShortcut(defaults, "delete", "d")).toMatchObject({
+      delete: "d",
+      duplicate: null,
+    });
+    for (const saved of ["text", 42, true, []]) {
+      vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(saved) });
+      expect(readShortcuts()).toEqual(defaults);
+    }
   });
 });
 
