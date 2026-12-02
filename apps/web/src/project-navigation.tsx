@@ -1,8 +1,14 @@
 import { Dialog } from "@/components/ui/dialog";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { Project, ProjectChanges } from "@organify/core";
+import {
+  appearanceChanges,
+  type Appearance,
+  type Project,
+  type ProjectChanges,
+} from "@organify/core";
 import { Button } from "@/components/ui/button";
 import { CloseDialogButton } from "./app-overlays";
+import { AppearanceFields } from "./appearance-fields";
 
 type ProjectAction = "rename" | "customize";
 
@@ -152,7 +158,7 @@ export function ProjectNavigation({
   );
 }
 
-function ProjectDialog({
+export function ProjectDialog({
   action,
   project,
   save,
@@ -165,8 +171,14 @@ function ProjectDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const [initial] = useState(project);
   const [name, setName] = useState(project.name);
-  const [color, setColor] = useState(project.color ?? "#315abb");
+  const [color, setColor] = useState(project.color);
+  const [appearance, setAppearance] = useState<Appearance>({
+    description: project.description,
+    coverImage: project.coverImage,
+    coverFrame: project.coverFrame,
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const renaming = action === "rename";
@@ -219,7 +231,14 @@ function ProjectDialog({
         className="grid gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          void submit(renaming ? { name } : { color });
+          void submit(
+            renaming
+              ? { name }
+              : {
+                  ...(color !== initial.color ? { color } : {}),
+                  ...appearanceChanges(appearance, initial),
+                },
+          );
         }}
       >
         {renaming ? (
@@ -241,11 +260,19 @@ function ProjectDialog({
               type="color"
               disabled={saving}
               className="h-10 w-14 cursor-pointer rounded-md border border-line p-1"
-              value={color}
+              value={color ?? "#315abb"}
               onChange={(event) => setColor(event.target.value)}
             />
             Color del proyecto
           </label>
+        )}
+        {!renaming && (
+          <AppearanceFields
+            value={appearance}
+            onChange={setAppearance}
+            disabled={saving}
+            fallback="project"
+          />
         )}
         {error && (
           <p role="alert" className="text-sm text-danger">
@@ -253,15 +280,23 @@ function ProjectDialog({
           </p>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" disabled={saving}>
-            Guardar
+          <Button
+            type="button"
+            className="border border-line bg-paper text-foreground hover:bg-panel"
+            disabled={saving}
+            onClick={dismiss}
+          >
+            Cancelar
           </Button>
-          {!renaming && project.color && (
+          <Button type="submit" disabled={saving}>
+            {saving ? "Guardando…" : "Guardar"}
+          </Button>
+          {!renaming && color && (
             <button
               type="button"
               className="nav-link"
               disabled={saving}
-              onClick={() => void submit({ color: undefined })}
+              onClick={() => setColor(undefined)}
             >
               Quitar color
             </button>

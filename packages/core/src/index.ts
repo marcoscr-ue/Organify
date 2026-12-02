@@ -1,3 +1,5 @@
+import type { Appearance } from "./appearance";
+
 export const statuses = ["todo", "doing", "done"] as const;
 export type Status = (typeof statuses)[number];
 export type Id = string;
@@ -19,7 +21,7 @@ export interface Item {
   deletedAt?: string;
 }
 
-export interface Project {
+export interface Project extends Appearance {
   id: Id;
   workspaceId: Id;
   name: string;
@@ -29,7 +31,9 @@ export interface Project {
   deletedAt?: string;
 }
 
-export type ProjectChanges = Partial<Pick<Project, "name" | "color">>;
+export type ProjectChanges = Partial<
+  Pick<Project, "name" | "color" | "description" | "coverImage" | "coverFrame">
+>;
 
 export function isProjectColor(value: unknown): value is string {
   return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
@@ -92,3 +96,4 @@ export function matchesInbox(
 export * from "./operations";
 export * from "./routines";
 export * from "./events";
+export * from "./appearance";

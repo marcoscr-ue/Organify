@@ -19,6 +19,7 @@ import {
   desktopWindow,
 } from "./desktop-windows";
 import { InterfaceIcon } from "./interface-icon";
+import { CardSettings } from "./card-settings";
 import { PwaSettings } from "./pwa-settings";
 import { ShortcutSettings } from "./shortcut-settings";
 import { SyncSettings, type SyncStatus } from "./sync-settings";
@@ -69,6 +70,30 @@ type Release = {
 };
 
 const releases: Release[] = [
+  {
+    version: "0.18.0",
+    date: "2026-12-01",
+    changes: [
+      introduced(
+        "Muestra el total de tareas y las pendientes en una línea propia al pie de las tarjetas de proyectos, también cuando tienen descripción.",
+      ),
+      introduced(
+        "Reordena los proyectos desde el botón junto al + del sidebar: arrastra o usa las flechas y guarda el orden de este espacio para la barra lateral e Inicio.",
+      ),
+      improved(
+        "Las tarjetas reúnen sus acciones en un menú junto al título. Ajusta el encuadre y el zoom de las portadas sin subir imágenes.",
+      ),
+      introduced(
+        "Configura el desplazamiento de descripciones, las portadas sin etiquetas y cuántos proyectos mostrar primero en la barra lateral.",
+      ),
+      introduced(
+        "Personaliza las portadas de tus espacios de trabajo y proyectos con una URL de imagen o elige entre cinco imágenes preestablecidas.",
+      ),
+      introduced(
+        "Edita la descripción de tus espacios de trabajo y proyectos desde Personalizar. Las imágenes y descripciones se sincronizan entre dispositivos y miembros del espacio.",
+      ),
+    ],
+  },
   {
     version: "0.17.1",
     date: "2026-11-30",
@@ -1274,6 +1299,7 @@ export function AppControls({
                     Deslizar hacia la derecha para borrar tareas en la lista
                   </label>
                 )}
+                <CardSettings preferences={viewPreferences} />
                 <PwaSettings />
               </div>
             )}

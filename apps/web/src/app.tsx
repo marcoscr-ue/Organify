@@ -22,6 +22,7 @@ import {
   taskDuration,
   taskDurationFields,
   type Id,
+  type Appearance,
   type Inbox,
   type Item,
   type ItemChanges,
@@ -78,7 +79,9 @@ import {
   TaskStatusIcon,
 } from "./task-controls";
 import { ProjectCreationDialog } from "./project-creation-dialog";
-import { ProjectNavigation } from "./project-navigation";
+import { SidebarProjectList } from "./sidebar-project-list";
+import { ProjectOrderDialog } from "./project-order-dialog";
+import { orderProjects } from "./sidebar-projects";
 import { InterfaceIcon } from "./interface-icon";
 import { RoutinesWorkspace } from "./routines";
 import {
@@ -737,6 +740,7 @@ export function App() {
   const [now, setNow] = useState(Date.now);
   const [input, setInput] = useState("");
   const [projectCreationOpen, setProjectCreationOpen] = useState(false);
+  const [projectOrderingOpen, setProjectOrderingOpen] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [floatingCaptureOpen, setFloatingCaptureOpen] = useState(false);
   const [taskSearch, setTaskSearch] = useState(floatingTasks?.search ?? "");
@@ -770,6 +774,7 @@ export function App() {
       setStatusFilter(undefined);
       setInput("");
       setProjectCreationOpen(false);
+      setProjectOrderingOpen(false);
       setError("");
       setNotice("");
     },
@@ -1047,8 +1052,12 @@ export function App() {
     setProjectCreationOpen(true);
   }
 
-  async function createProject(name: string, color: string) {
-    const id = await repositories.projects.create(name, color);
+  async function createProject(
+    name: string,
+    color: string,
+    appearance: Appearance,
+  ) {
+    const id = await repositories.projects.create(name, color, appearance);
     navigate("all", id);
     setNotice("Proyecto creado.");
   }
@@ -1060,7 +1069,10 @@ export function App() {
     );
   }
 
-  const projects = snapshot?.projects ?? [];
+  const projects = orderProjects(
+    snapshot?.projects ?? [],
+    viewPreferences.projectOrder[selectedSpaceId ?? "personal"] ?? [],
+  );
   const scopedEvents =
     (projectId
       ? snapshot?.events.filter((event) => event.projectId === projectId)
@@ -1582,35 +1594,42 @@ export function App() {
           <div className="grid gap-2">
             <div className="flex items-center justify-between gap-2">
               <h2 className="sidebar-label">Proyectos</h2>
-              <button
-                type="button"
-                className="nav-link grid size-9 place-items-center p-0"
-                aria-label="Crear proyecto"
-                title="Crear proyecto"
-                disabled={!snapshot}
-                onClick={openProjectCreation}
-              >
-                <InterfaceIcon name="plus" />
-              </button>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  className="nav-link grid size-9 place-items-center p-0"
+                  aria-label="Reordenar proyectos"
+                  title="Reordenar proyectos"
+                  disabled={!snapshot || projects.length < 2}
+                  onClick={() => {
+                    navigation.current?.close();
+                    setProjectOrderingOpen(true);
+                  }}
+                >
+                  <InterfaceIcon name="reorder" />
+                </button>
+                <button
+                  type="button"
+                  className="nav-link grid size-9 place-items-center p-0"
+                  aria-label="Crear proyecto"
+                  title="Crear proyecto"
+                  disabled={!snapshot}
+                  onClick={openProjectCreation}
+                >
+                  <InterfaceIcon name="plus" />
+                </button>
+              </div>
             </div>
-            <nav aria-label="Proyectos" className="grid min-w-0 gap-1">
-              {projects.map((project) => (
-                <ProjectNavigation
-                  key={project.id}
-                  project={project}
-                  active={projectId === project.id}
-                  open={() =>
-                    openSection(
-                      section === "home" ? "tasks" : section,
-                      project.id,
-                    )
-                  }
-                  save={(changes) =>
-                    repositories.projects.update(project.id, changes)
-                  }
-                />
-              ))}
-            </nav>
+            <SidebarProjectList
+              key={`${selectedSpaceId ?? "personal"}-${viewPreferences.sidebarProjectLimit}`}
+              projects={projects}
+              limit={viewPreferences.sidebarProjectLimit}
+              activeId={projectId}
+              open={(id) =>
+                openSection(section === "home" ? "tasks" : section, id)
+              }
+              save={(id, changes) => repositories.projects.update(id, changes)}
+            />
           </div>
         </WorkspaceSidebar>
         {!compactNavigation && sidebarCollapsed && (
@@ -1627,6 +1646,11 @@ export function App() {
         <main className="app-content">
           {section === "home" && (
             <HomeDashboard
+              showProjectTaskCounts={viewPreferences.showProjectTaskCounts}
+              autoScrollDescriptions={viewPreferences.autoScrollDescriptions}
+              cleanWorkspaceCovers={viewPreferences.cleanWorkspaceCovers}
+              personalRepositories={personalRepositories}
+              repositories={repositories}
               spaces={sharedWorkspaces.spaces}
               selectedSpaceId={selectedSpaceId}
               projects={projects}
@@ -2026,6 +2050,21 @@ export function App() {
         <ProjectCreationDialog
           save={createProject}
           close={() => setProjectCreationOpen(false)}
+        />
+      )}
+      {projectOrderingOpen && (
+        <ProjectOrderDialog
+          key={selectedSpaceId ?? "personal"}
+          projects={projects}
+          close={() => setProjectOrderingOpen(false)}
+          save={(ids) =>
+            viewPreferences.save({
+              projectOrder: {
+                ...viewPreferences.projectOrder,
+                [selectedSpaceId ?? "personal"]: ids,
+              },
+            })
+          }
         />
       )}
       {taskDetail}

@@ -13,6 +13,15 @@ import { InterfaceIcon } from "./interface-icon";
 import { calendarZone } from "./events";
 import type { ConnectedWorkspace } from "./workspace-connection";
 import type { DashboardWidgetId } from "./view-preferences";
+import type { TaskRepositories } from "@organify/storage";
+import { CoverImage } from "./appearance-fields";
+import { ProjectDialog } from "./project-navigation";
+import { CardMenu } from "./card-menu";
+import { CardDescription } from "./card-description";
+import {
+  useWorkspaceAppearance,
+  WorkspaceAppearanceDialog,
+} from "./workspace-appearance";
 
 function SectionPreferences({
   label,
@@ -129,46 +138,70 @@ function WorkspaceCard({
   description,
   ownerLabel,
   selected,
-  image,
+  repositories,
   coverIndex,
   onClick,
   onSelect,
+  autoScrollDescriptions,
+  cleanWorkspaceCovers,
 }: {
   name: string;
   description: string;
   ownerLabel: string;
   selected: boolean;
-  image: string;
+  repositories: TaskRepositories;
   coverIndex: number;
   onClick: () => void;
   onSelect: () => void;
+  autoScrollDescriptions: boolean;
+  cleanWorkspaceCovers: boolean;
 }) {
+  const read = useWorkspaceAppearance(repositories);
+  const appearance = read?.appearance;
+  const [editing, setEditing] = useState(false);
   return (
     <div
-      className="dashboard-card group workspace-card relative"
+      className={`dashboard-card group workspace-card relative ${cleanWorkspaceCovers ? "workspace-cover-clean" : ""}`}
       data-selected={selected}
     >
       <button
         type="button"
-        className="flex w-full min-w-0 flex-col rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="dashboard-card-open"
         aria-label={`Entrar en ${name}`}
         onClick={onClick}
+      />
+      <div
+        className={`dashboard-cover workspace-cover cover-variant-${coverIndex} pointer-events-none`}
       >
-        <span
-          className={`dashboard-cover workspace-cover cover-variant-${coverIndex}`}
-        >
-          <img src={image} alt="" loading="lazy" />
-          <span className="dashboard-cover-wash" />
+        <CoverImage
+          image={appearance?.coverImage}
+          fallback="workspace"
+          frame={appearance?.coverFrame}
+        />
+        <span className="dashboard-cover-wash" />
+        {!cleanWorkspaceCovers && (
           <span className="dashboard-cover-badge">
             <InterfaceIcon name="board" />
             {ownerLabel}
           </span>
-        </span>
-        <span className="dashboard-card-copy">
-          <span className="dashboard-card-title">{name}</span>
-          <span className="dashboard-card-description">{description}</span>
-        </span>
-      </button>
+        )}
+      </div>
+      <div className="dashboard-card-copy pointer-events-none">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="dashboard-card-title min-w-0 flex-1">{name}</span>
+          <CardMenu
+            name={name}
+            customize={() => setEditing(true)}
+            disabled={!appearance}
+            select={onSelect}
+            selected={selected}
+          />
+        </div>
+        <CardDescription
+          text={appearance?.description ?? description}
+          scroll={autoScrollDescriptions}
+        />
+      </div>
       <button
         type="button"
         className="dashboard-space-select"
@@ -182,8 +215,21 @@ function WorkspaceCard({
         onClick={onSelect}
       >
         <InterfaceIcon name="check" className="size-3.5" />
-        {selected && <span>Activo</span>}
+        {selected && !cleanWorkspaceCovers && <span>Activo</span>}
       </button>
+      {read?.error && (
+        <p role="alert" className="px-4 pb-2 text-xs text-danger">
+          No se pudo cargar la personalización.
+        </p>
+      )}
+      {editing && appearance && (
+        <WorkspaceAppearanceDialog
+          name={name}
+          initial={appearance}
+          save={(changes) => repositories.workspace.update(changes)}
+          close={() => setEditing(false)}
+        />
+      )}
     </div>
   );
 }
@@ -192,36 +238,72 @@ function ProjectCard({
   project,
   items,
   onClick,
+  repositories,
+  autoScrollDescriptions,
+  showTaskCounts,
 }: {
   project: Project;
   items: Item[];
   onClick: () => void;
+  repositories: TaskRepositories;
+  autoScrollDescriptions: boolean;
+  showTaskCounts: boolean;
 }) {
+  const [editing, setEditing] = useState(false);
   const projectItems = items.filter((item) => item.projectId === project.id);
   const openItems = projectItems.filter((item) => item.status !== "done");
-  const description = projectItems.length
-    ? `${projectItems.length} ${projectItems.length === 1 ? "tarea" : "tareas"} · ${openItems.length} pendientes`
-    : "Un espacio para organizar este proyecto";
+  const taskSummary = `${projectItems.length} ${projectItems.length === 1 ? "tarea" : "tareas"} · ${openItems.length} ${openItems.length === 1 ? "pendiente" : "pendientes"}`;
+  const description =
+    !showTaskCounts && projectItems.length
+      ? `${projectItems.length} ${projectItems.length === 1 ? "tarea" : "tareas"} · ${openItems.length} pendientes`
+      : "Un espacio para organizar este proyecto";
 
   return (
-    <button
-      type="button"
-      className="dashboard-card group project-card"
-      onClick={onClick}
-    >
-      <span className="dashboard-cover project-cover">
-        <img src="/project-cover.png" alt="" loading="lazy" />
+    <div className="dashboard-card group project-card relative">
+      <button
+        type="button"
+        className="dashboard-card-open"
+        aria-label={`Entrar en ${project.name}`}
+        onClick={onClick}
+      />
+      <div className="dashboard-cover project-cover pointer-events-none">
+        <CoverImage
+          image={project.coverImage}
+          fallback="project"
+          frame={project.coverFrame}
+        />
         <span className="dashboard-cover-wash" />
         <span
           className="project-cover-mark"
           style={{ backgroundColor: project.color || "var(--primary)" }}
         />
-      </span>
-      <span className="dashboard-card-copy">
-        <span className="dashboard-card-title">{project.name}</span>
-        <span className="dashboard-card-description">{description}</span>
-      </span>
-    </button>
+      </div>
+      <div className="dashboard-card-copy pointer-events-none">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="dashboard-card-title min-w-0 flex-1">
+            {project.name}
+          </span>
+          <CardMenu name={project.name} customize={() => setEditing(true)} />
+        </div>
+        <CardDescription
+          text={project.description ?? description}
+          scroll={autoScrollDescriptions}
+        />
+        {showTaskCounts && (
+          <span className="block text-xs font-medium leading-5 text-muted">
+            {taskSummary}
+          </span>
+        )}
+      </div>
+      {editing && (
+        <ProjectDialog
+          action="customize"
+          project={project}
+          save={(changes) => repositories.projects.update(project.id, changes)}
+          close={() => setEditing(false)}
+        />
+      )}
+    </div>
   );
 }
 
@@ -394,6 +476,11 @@ function CalendarWidget({ now, onOpen }: { now: Date; onOpen: () => void }) {
 }
 
 export function HomeDashboard({
+  showProjectTaskCounts,
+  autoScrollDescriptions,
+  cleanWorkspaceCovers,
+  personalRepositories,
+  repositories,
   spaces,
   selectedSpaceId,
   projects,
@@ -418,6 +505,11 @@ export function HomeDashboard({
   onOpenAgenda,
   onOpenCalendar,
 }: {
+  showProjectTaskCounts: boolean;
+  autoScrollDescriptions: boolean;
+  cleanWorkspaceCovers: boolean;
+  personalRepositories: TaskRepositories;
+  repositories: TaskRepositories;
   spaces: ConnectedWorkspace[];
   selectedSpaceId?: string;
   projects: Project[];
@@ -488,11 +580,13 @@ export function HomeDashboard({
         >
           <div role="listitem">
             <WorkspaceCard
+              autoScrollDescriptions={autoScrollDescriptions}
+              cleanWorkspaceCovers={cleanWorkspaceCovers}
               name="Personal"
               description="Tu espacio privado para las tareas de cada día."
               ownerLabel="Solo para ti"
               selected={!selectedSpaceId}
-              image="/workspace-cover.png"
+              repositories={personalRepositories}
               coverIndex={0}
               onClick={() => onSelectSpace(undefined)}
               onSelect={() => onChangeSpace(undefined)}
@@ -501,6 +595,8 @@ export function HomeDashboard({
           {spaces.map((space, index) => (
             <div role="listitem" key={space.membershipId}>
               <WorkspaceCard
+                autoScrollDescriptions={autoScrollDescriptions}
+                cleanWorkspaceCovers={cleanWorkspaceCovers}
                 name={space.name}
                 description={
                   space.owner
@@ -511,7 +607,7 @@ export function HomeDashboard({
                   space.owner ? "Eres propietario" : "Compartido contigo"
                 }
                 selected={selectedSpaceId === space.id}
-                image="/workspace-cover.png"
+                repositories={space.repositories}
                 coverIndex={(index + 1) % 3}
                 onClick={() => onSelectSpace(space.id)}
                 onSelect={() => onChangeSpace(space.id)}
@@ -564,7 +660,10 @@ export function HomeDashboard({
             {projects.map((project) => (
               <div role="listitem" key={project.id}>
                 <ProjectCard
+                  showTaskCounts={showProjectTaskCounts}
+                  autoScrollDescriptions={autoScrollDescriptions}
                   project={project}
+                  repositories={repositories}
                   items={items}
                   onClick={() => onSelectProject(project.id)}
                 />
