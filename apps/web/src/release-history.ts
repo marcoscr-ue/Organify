@@ -16,6 +16,21 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    version: "0.20.0",
+    date: "2026-12-07",
+    changes: [
+      introduced(
+        "Exporta en JSON un espacio, un proyecto o una selección de tareas, rutinas y eventos desde Ajustes → Importar y exportar.",
+      ),
+      introduced(
+        "Revisa un archivo de Organify e importa copias en un espacio. Conserva los vínculos a proyectos, las notas en bloques, la checklist de las rutinas y las excepciones de los eventos.",
+      ),
+      updated(
+        "Activa Abrir el editor al crear en Ajustes → General para editar directamente las tareas, rutinas y eventos nuevos.",
+      ),
+    ],
+  },
+  {
     version: "0.19.0",
     date: "2026-12-02",
     changes: [

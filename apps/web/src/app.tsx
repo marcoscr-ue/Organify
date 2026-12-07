@@ -115,6 +115,10 @@ import {
   type ActiveAccount,
 } from "./account-databases";
 import { useSyncSettings } from "./sync-settings";
+import {
+  DataTransferSettings,
+  type TransferDestination,
+} from "./data-transfer";
 
 const inboxIcons = {
   all: "inbox",
@@ -759,6 +763,22 @@ function WorkspaceApp({
     ({ id }) => id === selectedSpaceId,
   );
   const repositories = space?.repositories ?? personalRepositories;
+  const personalTransfer = {
+    id: "personal",
+    name: "Personal",
+    repositories: personalRepositories,
+  };
+  const transferDestinations: TransferDestination[] = [
+    personalTransfer,
+    ...sharedWorkspaces.spaces.map(({ id, name, repositories }) => ({
+      id,
+      name,
+      repositories,
+      shared: true,
+    })),
+  ];
+  const transferSource =
+    transferDestinations.find(({ id }) => id === space?.id) ?? personalTransfer;
   const preferences = useWorkspacePreferences();
   const viewPreferences = useViewPreferences();
   const { workspaceView, preserveWorkspaceRoute } = viewPreferences;
@@ -781,7 +801,9 @@ function WorkspaceApp({
         : "home",
   );
 
-  const [eventAction, setEventAction] = useState<EventDialogAction>();
+  const [eventAction, setEventAction] = useState<
+    EventDialogAction | { createdId: Id }
+  >();
   const showRoutines = section === "routines";
   const showEvents = section === "events";
   const [tasksOpen, setTasksOpen] = useState(true);
@@ -1129,17 +1151,19 @@ function WorkspaceApp({
     setCapturing(true);
     const created = await write(async () => {
       const task = parseCapture(input);
-      await repositories.items.create({
+      const id = await repositories.items.create({
         ...task,
         projectId,
       });
       if (!floatingTasks) setInbox("all");
+      if (viewPreferences.editAfterCreate) await openTask(id, true, task.title);
     }, "Tarea creada.");
     if (created) {
       setInput("");
     }
     setCapturing(false);
-    if (created) requestAnimationFrame(() => capture.current?.focus());
+    if (created && !viewPreferences.editAfterCreate)
+      requestAnimationFrame(() => capture.current?.focus());
   }
 
   function toggleMark(id: Id) {
@@ -1526,13 +1550,27 @@ function WorkspaceApp({
     </>
   );
 
-  const eventDialog = eventAction && (
+  const createdEvent =
+    eventAction && "createdId" in eventAction
+      ? snapshot?.events.find(({ id }) => id === eventAction.createdId)
+      : undefined;
+  const currentEventAction =
+    eventAction && "createdId" in eventAction
+      ? createdEvent && { created: createdEvent }
+      : eventAction;
+  const eventDialog = currentEventAction && (
     <EventDialog
-      action={eventAction}
+      key={createdEvent?.id}
+      action={currentEventAction}
       store={repositories.events}
       projects={projects}
       projectId={projectId}
       reminders={!space}
+      onCreate={
+        viewPreferences.editAfterCreate
+          ? (createdId) => setEventAction({ createdId })
+          : undefined
+      }
       close={() => setEventAction(undefined)}
     />
   );
@@ -1661,6 +1699,15 @@ function WorkspaceApp({
               darkMode={darkMode}
               onThemeChange={changeTheme}
               dialogRef={settingsDialog}
+              dataTransfer={
+                <DataTransferSettings
+                  key={transferSource.id}
+                  source={transferSource}
+                  destinations={transferDestinations}
+                  snapshot={snapshot}
+                  activeProject={projectId}
+                />
+              }
             />
           </div>
           {desktopWindow && <DesktopWindowControls />}
@@ -1960,11 +2007,10 @@ function WorkspaceApp({
                 <RoutinesWorkspace
                   key={projectId ?? "all"}
                   mode="routines"
-                  routines={snapshot.routines.filter(
-                    (routine) => !projectId || routine.projectId === projectId,
-                  )}
+                  routines={snapshot.routines}
                   projects={projects}
                   projectId={projectId}
+                  editAfterCreate={viewPreferences.editAfterCreate}
                   now={now}
                   store={repositories.routines}
                   openRoutines={openRoutines}

@@ -20,6 +20,7 @@ import org.json.JSONObject;
 public class UpdateActivity extends MainActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(OrganifyFilesPlugin.class);
         super.onCreate(savedInstanceState);
         if (savedInstanceState == null) {
             new Thread(this::checkForUpdate, "organify-apk-update").start();

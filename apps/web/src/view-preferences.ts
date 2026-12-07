@@ -69,6 +69,7 @@ export function readPreferences() {
 
   return {
     backToTop: saved?.backToTop === true,
+    editAfterCreate: saved?.editAfterCreate === true,
     autoSaveNotes: saved?.autoSaveNotes === true,
     taskSort: (saved?.taskSort === "name" ||
     saved?.taskSort === "status" ||

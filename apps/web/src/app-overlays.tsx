@@ -705,6 +705,7 @@ export function AppControls({
   preferences,
   viewPreferences,
   dialogRef,
+  dataTransfer,
 }: {
   syncStatus: SyncStatus;
   syncSettings: ReactNode;
@@ -714,9 +715,10 @@ export function AppControls({
   preferences: WorkspacePreferences;
   viewPreferences: ViewPreferences;
   dialogRef?: RefObject<HTMLDialogElement | null>;
+  dataTransfer: ReactNode;
 }) {
   const [settings, setSettings] = useState<
-    "general" | "shortcuts" | "advanced"
+    "general" | "shortcuts" | "transfer" | "advanced"
   >("general");
   const sections = [
     { id: "general", label: "General", visible: true },
@@ -725,6 +727,7 @@ export function AppControls({
       label: "Atajos de teclado",
       visible: preferences.keyboardShortcuts,
     },
+    { id: "transfer", label: "Importar y exportar", visible: true },
     { id: "advanced", label: "Avanzado", visible: true },
   ] as const;
   const accountLabel = `Cuenta. ${syncStatusLabel[syncStatus]}`;
@@ -778,6 +781,7 @@ export function AppControls({
               {sections.find(({ id }) => id === settings)?.label}
             </h3>
             {settings === "shortcuts" && <ShortcutSettings {...preferences} />}
+            <div hidden={settings !== "transfer"}>{dataTransfer}</div>
             {settings === "advanced" &&
               (desktopWindow ? (
                 <ExperimentalUpdates />
@@ -799,6 +803,25 @@ export function AppControls({
                     }
                   />
                   Mostrar botón flotante para volver arriba
+                </label>
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 accent-primary"
+                    checked={viewPreferences.editAfterCreate}
+                    onChange={(event) =>
+                      viewPreferences.save({
+                        editAfterCreate: event.currentTarget.checked,
+                      })
+                    }
+                  />
+                  <span>
+                    Abrir el editor al crear
+                    <span className="mt-1 block text-xs text-muted">
+                      Abre la edición después de crear una tarea, rutina o
+                      evento.
+                    </span>
+                  </span>
                 </label>
                 <label className="flex items-start gap-2 text-sm">
                   <input
