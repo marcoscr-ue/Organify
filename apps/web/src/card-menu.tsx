@@ -8,12 +8,14 @@ export function CardMenu({
   disabled,
   select,
   selected,
+  remove,
 }: {
   name: string;
   customize: () => void;
   disabled?: boolean;
   select?: () => void;
   selected?: boolean;
+  remove?: () => void;
 }) {
   function choose(event: MouseEvent<HTMLButtonElement>, action: () => void) {
     const details = event.currentTarget.closest("details");
@@ -53,6 +55,16 @@ export function CardMenu({
           >
             <InterfaceIcon name="check" />
             {selected ? "Espacio activo" : "Marcar como activo"}
+          </button>
+        )}
+        {remove && (
+          <button
+            type="button"
+            className="nav-link flex w-full items-center gap-2 text-sm text-danger"
+            onClick={(event) => choose(event, remove)}
+          >
+            <InterfaceIcon name="trash" />
+            Borrar proyecto
           </button>
         )}
       </div>

@@ -1,12 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { Capacitor } from "@capacitor/core";
 import { desktopWindow } from "./desktop-windows";
 
 export const shortcutActions = [
-  { id: "edit", label: "Editar tarea o rutina", key: "e" },
-  { id: "rename", label: "Renombrar tarea o rutina", key: "r" },
-  { id: "delete", label: "Borrar tarea o rutina", key: "d" },
-  { id: "create", label: "Crear tarea o rutina", key: "n" },
+  { id: "edit", label: "Editar tarea, rutina o evento", key: "e" },
+  { id: "rename", label: "Renombrar tarea, rutina o evento", key: "r" },
+  { id: "delete", label: "Borrar tarea, rutina o evento", key: "c" },
+  { id: "duplicate", label: "Duplicar tarea, rutina o evento", key: "d" },
+  { id: "create", label: "Crear tarea, rutina o evento", key: "n" },
+  { id: "sidebar", label: "Abrir o cerrar barra lateral", key: "s" },
 ] as const;
 
 export type ShortcutAction = (typeof shortcutActions)[number]["id"];
@@ -34,25 +36,41 @@ export function remapShortcut(
   return next;
 }
 
-function readShortcuts(): ShortcutBindings {
+export function readShortcuts(): ShortcutBindings {
   let saved: Partial<ShortcutBindings> | null = null;
   try {
     saved = JSON.parse(localStorage.getItem(shortcutsKey) ?? "null");
   } catch {
     // Fall back to the defaults if the saved preferences cannot be read.
   }
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) saved = null;
+  if (saved && !("duplicate" in saved) && saved.delete === "d") {
+    saved = { ...saved };
+    delete saved.delete;
+  }
   const bindings: ShortcutBindings = {
     edit: null,
     rename: null,
     delete: null,
+    duplicate: null,
     create: null,
+    sidebar: null,
   };
-  for (const { id, key } of shortcutActions) {
+  // Preserve explicit assignments when a release introduces a new default key.
+  const claimed = new Set<string>();
+  const actions = [...shortcutActions].sort(
+    (a, b) =>
+      Number(typeof saved?.[b.id] === "string") -
+      Number(typeof saved?.[a.id] === "string"),
+  );
+  for (const { id, key } of actions) {
     const value = saved?.[id];
-    bindings[id] =
+    const binding =
       value === null
         ? null
         : (typeof value === "string" && letterKey(value)) || key;
+    bindings[id] = binding && !claimed.has(binding) ? binding : null;
+    if (binding) claimed.add(binding);
   }
   return bindings;
 }
@@ -115,9 +133,20 @@ export function useWorkspacePreferences() {
 
 export type WorkspacePreferences = ReturnType<typeof useWorkspacePreferences>;
 
+export function shortcutTarget(attribute: string) {
+  const selector = `[data-${attribute}-shortcut]`;
+  return (
+    document.querySelector<HTMLElement>(`${selector}:hover`) ??
+    (document.activeElement instanceof HTMLElement
+      ? document.activeElement.closest<HTMLElement>(selector)
+      : null)
+  );
+}
+
 export function useWorkspaceShortcuts(
   bindings: ShortcutBindings | undefined,
   run: (action: ShortcutAction) => boolean | void,
+  allowedDialog?: RefObject<HTMLDialogElement | null>,
 ) {
   useEffect(() => {
     if (!bindings) return;
@@ -134,7 +163,9 @@ export function useWorkspaceShortcuts(
         (target instanceof HTMLElement &&
           (target.isContentEditable ||
             target.closest("input, textarea, select, [role='textbox']"))) ||
-        document.querySelector("dialog[open]")
+        Array.from(document.querySelectorAll("dialog[open]")).some(
+          (dialog) => dialog !== allowedDialog?.current,
+        )
       )
         return;
 
@@ -144,5 +175,5 @@ export function useWorkspaceShortcuts(
     }
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [bindings, run]);
+  }, [bindings, run, allowedDialog]);
 }

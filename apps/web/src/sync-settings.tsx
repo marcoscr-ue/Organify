@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { isSyncProtocolError, type SyncEngine } from "@organify/sync";
 import {
-  createDeviceUnlockStore,
-  type TaskRepositories,
-} from "@organify/storage";
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { isSyncProtocolError, type SyncEngine } from "@organify/sync";
+import { createDeviceUnlockStore } from "@organify/storage";
 import { Button } from "@/components/ui/button";
 import { canRememberUnlock, protectDeviceUnlock } from "./device-unlock";
 import { releasePush, setPushAccount } from "./push";
@@ -17,12 +20,29 @@ import {
   type SyncProject,
 } from "./sync-connection";
 import type { WorkspaceSession } from "./workspace-connection";
+import {
+  findBoundAccountDatabase,
+  readKnownAccounts,
+  rememberAccount,
+  type ActiveAccount,
+} from "./account-databases";
 
 const projectStorageKey = "organify:sync-project";
 
+function selectedClient(project: SyncProject) {
+  let slot = "";
+  try {
+    slot =
+      localStorage.getItem(`organify:selected-session:${project.url}`) ?? "";
+  } catch {
+    // The original session remains available when preferences are unavailable.
+  }
+  return createAccountClient(project, slot);
+}
+
 function readInstalledClient() {
   try {
-    return createAccountClient(
+    return selectedClient(
       readSyncProject(
         import.meta.env.VITE_SUPABASE_URL ?? "",
         import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "",
@@ -38,7 +58,7 @@ function readSavedClient() {
     const project: SyncProject = JSON.parse(
       localStorage.getItem(projectStorageKey) ?? "null",
     );
-    return createAccountClient(readSyncProject(project.url, project.publicKey));
+    return selectedClient(readSyncProject(project.url, project.publicKey));
   } catch {
     return undefined;
   }
@@ -52,23 +72,26 @@ const deviceUnlockStore = canRememberUnlock()
 
 export type SyncStatus = "inactive" | "pending" | "synced" | "error";
 
-export function SyncSettings({
-  store,
-  status,
-  onStatus,
+export function useSyncSettings({
+  activeEmail,
+  onAccount,
   onWorkspaceSession,
 }: {
-  store: TaskRepositories["sync"];
-  status: SyncStatus;
-  onStatus: (status: SyncStatus) => void;
+  activeEmail?: string;
+  onAccount: (account: ActiveAccount) => void;
   onWorkspaceSession: (session?: WorkspaceSession) => void;
 }) {
+  const [status, onStatus] = useState<SyncStatus>("inactive");
   const [client, setClient] = useState(initialClient);
+  const [knownAccounts, setKnownAccounts] = useState(() =>
+    initialClient ? readKnownAccounts(initialClient.projectUrl) : [],
+  );
+  const [loginEmail, setLoginEmail] = useState("");
   const [account, setAccount] = useState<{
+    userId: string;
     email: string;
-    rememberSession: boolean;
   }>();
-  const [rememberLogin, setRememberLogin] = useState(false);
+  const [rememberLogin, setRememberLogin] = useState(true);
   const [rememberedUnlock, setRememberedUnlock] = useState(false);
   const [retryRestore, setRetryRestore] = useState(false);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
@@ -77,34 +100,79 @@ export function SyncSettings({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [recovery, setRecovery] = useState("");
+  const stopRef = useRef<(() => void) | undefined>(undefined);
+  const authenticatedUser = useRef<string>(undefined);
+  const clients = useRef(new Map<string, NonNullable<typeof client>>());
+  if (client)
+    clients.current.set(
+      JSON.stringify([client.projectUrl, client.slot]),
+      client,
+    );
+
+  function accountClient(project: SyncProject, slot: string) {
+    const key = JSON.stringify([project.url, slot]);
+    const existing = clients.current.get(key);
+    if (existing) return existing;
+    const next = createAccountClient(project, slot);
+    clients.current.set(key, next);
+    return next;
+  }
+
+  const stopAccountSync = useCallback(() => {
+    stopRef.current?.();
+    stopRef.current = undefined;
+    setStopSync(undefined);
+    onWorkspaceSession(undefined);
+    onStatus("inactive");
+  }, [onWorkspaceSession]);
 
   const startSync = useCallback(
     (engine: SyncEngine) => {
+      stopRef.current?.();
       const stop = engine.start(
         (error) => {
           onStatus("error");
           if (isSyncProtocolError(error)) {
-            stop();
-            setStopSync(undefined);
-            onWorkspaceSession(undefined);
+            stopAccountSync();
+            onStatus("error");
             setMessage(protocolMessage);
           }
         },
         () => onStatus("synced"),
       );
+      stopRef.current = stop;
       setStopSync(() => stop);
     },
-    [onStatus, onWorkspaceSession],
+    [stopAccountSync],
   );
 
-  useEffect(() => stopSync, [stopSync]);
+  useEffect(() => () => stopRef.current?.(), []);
   useEffect(() => {
     if (!client) return;
-    const { data } = client.api.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") onWorkspaceSession(undefined);
+    client.api.auth.startAutoRefresh();
+    const { data } = client.api.auth.onAuthStateChange((event, session) => {
+      const userId = session?.user.id;
+      if (
+        event === "SIGNED_OUT" ||
+        (event === "SIGNED_IN" &&
+          authenticatedUser.current &&
+          authenticatedUser.current !== userId)
+      ) {
+        stopAccountSync();
+        setPushAccount(undefined);
+        setAccount(undefined);
+        setRememberedUnlock(false);
+        setRetryRestore(false);
+        setRecovery("");
+        if (session) setRestoreAttempt((attempt) => attempt + 1);
+      }
+      authenticatedUser.current = userId;
     });
-    return () => data.subscription.unsubscribe();
-  }, [client, onWorkspaceSession]);
+    return () => {
+      data.subscription.unsubscribe();
+      client.api.auth.stopAutoRefresh();
+    };
+  }, [client, stopAccountSync]);
   useEffect(() => {
     if (!client) return;
     let active = true;
@@ -117,22 +185,56 @@ export function SyncSettings({
           setPushAccount(undefined);
           setAccount(undefined);
           setRememberedUnlock(false);
+          setLoginEmail(
+            readKnownAccounts(client.projectUrl).find(
+              (entry) => entry.sessionSlot === client.slot,
+            )?.email ?? "",
+          );
           return;
         }
         const user = data.session.user;
-        setAccount({ email: user.email ?? "", rememberSession: true });
-        setPushAccount({
-          api: client.api,
-          projectUrl: client.projectUrl,
+        const info = {
           userId: user.id,
-        });
-        const saved = await deviceUnlockStore?.read(client.projectUrl);
-        if (!active) return;
-        setRememberedUnlock(saved?.userId === user.id);
-        if (saved?.userId !== user.id) return;
+          email: user.email ?? "",
+          sessionSlot: client.slot,
+        };
+        authenticatedUser.current = user.id;
+        setAccount(info);
+        setKnownAccounts(rememberAccount(client.projectUrl, info));
+        try {
+          localStorage.setItem(
+            `organify:selected-session:${client.projectUrl}`,
+            client.slot,
+          );
+        } catch {
+          setMessage(
+            "La cuenta activa se conservará hasta que cierres la app.",
+          );
+        }
+        const [saved, boundDatabase] = await Promise.all([
+          deviceUnlockStore?.read(client.projectUrl, user.id),
+          findBoundAccountDatabase(client.projectUrl, user.id),
+        ]);
+        if (!active || authenticatedUser.current !== user.id) return;
+        if (boundDatabase)
+          setPushAccount({
+            api: client.api,
+            projectUrl: client.projectUrl,
+            userId: user.id,
+            database: boundDatabase,
+          });
+        setRememberedUnlock(Boolean(saved));
+        if (!saved) return;
         onStatus("pending");
-        const { engine, key } = await resumeSync(client.api, store, saved);
-        if (active) {
+        const { engine, key, database } = await resumeSync(client.api, saved);
+        if (active && authenticatedUser.current === user.id) {
+          onAccount({ database, email: info.email });
+          setPushAccount({
+            api: client.api,
+            projectUrl: client.projectUrl,
+            userId: user.id,
+            database,
+          });
           startSync(engine);
           onWorkspaceSession({ api: client.api, userId: user.id, key });
         }
@@ -149,7 +251,7 @@ export function SyncSettings({
     return () => {
       active = false;
     };
-  }, [client, onStatus, onWorkspaceSession, restoreAttempt, startSync, store]);
+  }, [client, onAccount, onWorkspaceSession, restoreAttempt, startSync]);
 
   const restoreAgain = useCallback(() => {
     setMessage("");
@@ -157,7 +259,7 @@ export function SyncSettings({
     setRestoring(true);
     onStatus("inactive");
     setRestoreAttempt((attempt) => attempt + 1);
-  }, [onStatus]);
+  }, []);
 
   useEffect(() => {
     if (!retryRestore || busy) return;
@@ -174,6 +276,7 @@ export function SyncSettings({
         String(data.get("publicKey")),
       );
       setClient(createAccountClient(project));
+      setKnownAccounts(readKnownAccounts(project.url));
       setRestoring(true);
       setMessage("");
       onStatus("inactive");
@@ -192,7 +295,7 @@ export function SyncSettings({
   }
 
   if (!client) {
-    return (
+    const content = (
       <form className="grid min-w-0 gap-2 text-sm" onSubmit={saveProject}>
         <h3 className="font-semibold">Configurar Supabase</h3>
         <label className="grid gap-1">
@@ -213,31 +316,60 @@ export function SyncSettings({
         {message && <p role="status">{message}</p>}
       </form>
     );
+    return { status, content };
   }
-  const { api, projectUrl, setRememberSession } = client;
+  const { api, projectUrl, project } = client;
 
-  async function connect(event: FormEvent<HTMLFormElement>) {
+  async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || restoring) return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
+    const data = new FormData(event.currentTarget);
     const email = String(data.get("email") ?? "");
     const password = String(data.get("password") ?? "");
-    const secret = String(data.get("secret"));
+    setBusy(true);
+    setMessage("");
+    setRetryRestore(false);
+    onStatus("inactive");
+    try {
+      const normalizedEmail = email.trim().toLowerCase();
+      const known = knownAccounts.find(
+        (entry) => entry.email.toLowerCase() === normalizedEmail,
+      );
+      const next = accountClient(
+        project,
+        known?.sessionSlot ?? normalizedEmail,
+      );
+      await next.api.auth.getSession();
+      next.setRememberSession(rememberLogin);
+      const { error } = await next.api.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (error) throw error;
+      setClient(next);
+      setRestoring(true);
+      setRestoreAttempt((attempt) => attempt + 1);
+    } catch (error) {
+      onStatus("error");
+      setMessage(syncConnectionMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function unlock(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!account || busy || restoring) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const secret = String(data.get("secret") ?? "");
     const method =
       data.get("method") === "recovery" ? "recovery" : "passphrase";
     const initialize = data.get("initialize") === "on";
-    const rememberSession = account?.rememberSession ?? rememberLogin;
-    const rememberUnlock =
-      rememberSession && data.get("rememberUnlock") === "on";
-    if (
-      method === "passphrase" &&
-      (password === secret || secret.trim().length < 12)
-    ) {
+    const rememberUnlock = data.get("rememberUnlock") === "on";
+    if (method === "passphrase" && secret.trim().length < 12) {
       onStatus("error");
-      setMessage(
-        "Usa una frase de cifrado distinta de la contraseña y de al menos 12 caracteres.",
-      );
+      setMessage("Usa una frase de cifrado de al menos 12 caracteres.");
       return;
     }
 
@@ -246,22 +378,14 @@ export function SyncSettings({
     setRetryRestore(false);
     onStatus("pending");
     try {
-      if (!account) setRememberSession(rememberSession);
-      const { data: login, error } = account
-        ? await api.auth.getUser()
-        : await api.auth.signInWithPassword({ email, password });
+      const { data: login, error } = await api.auth.getUser();
       if (error) throw error;
       const userId = login.user.id;
-      setAccount({ email: login.user.email ?? email, rememberSession });
-      setPushAccount({ api, projectUrl, userId });
-      const { engine, recoveryKey, key, envelopeId } = await unlockSync(
-        api,
-        store,
-        userId,
-        secret,
-        method,
-        initialize,
-      );
+      if (userId !== account.userId || authenticatedUser.current !== userId)
+        return;
+      const { engine, recoveryKey, key, envelopeId, database } =
+        await unlockSync(api, projectUrl, userId, secret, method, initialize);
+      if (authenticatedUser.current !== userId) return;
       if (recoveryKey) setRecovery(recoveryKey);
       if (deviceUnlockStore) {
         try {
@@ -272,7 +396,7 @@ export function SyncSettings({
             );
             await deviceUnlockStore.save(saved);
           } else {
-            await deviceUnlockStore.forget(projectUrl);
+            await deviceUnlockStore.forget(projectUrl, userId);
           }
           setRememberedUnlock(rememberUnlock);
         } catch {
@@ -285,6 +409,9 @@ export function SyncSettings({
           }
         }
       }
+      if (authenticatedUser.current !== userId) return;
+      onAccount({ database, email: account.email });
+      setPushAccount({ api, projectUrl, userId, database });
       startSync(engine);
       onWorkspaceSession({ api, userId, key });
       form.reset();
@@ -297,9 +424,10 @@ export function SyncSettings({
   }
 
   async function forgetUnlock() {
+    if (!account) return;
     setBusy(true);
     try {
-      await deviceUnlockStore?.forget(projectUrl);
+      await deviceUnlockStore?.forget(projectUrl, account.userId);
       setRememberedUnlock(false);
       setRetryRestore(false);
       if (!stopSync) onStatus("inactive");
@@ -313,26 +441,57 @@ export function SyncSettings({
     }
   }
 
+  async function endSession() {
+    await releasePush();
+    setPushAccount(undefined);
+    const { error } = await api.auth.signOut({ scope: "local" });
+    if (error) throw error;
+    setAccount(undefined);
+    setRememberLogin(true);
+  }
+
+  async function switchAccount(nextEmail: string, slot?: string) {
+    if (busy || restoring) return;
+    setBusy(true);
+    stopAccountSync();
+    setRecovery("");
+    setMessage("");
+    setRetryRestore(false);
+    try {
+      await releasePush();
+      setPushAccount(undefined);
+      const next = accountClient(
+        project,
+        slot ?? nextEmail.trim().toLowerCase(),
+      );
+      authenticatedUser.current = undefined;
+      setAccount(undefined);
+      setRememberedUnlock(false);
+      setLoginEmail(nextEmail);
+      setRememberLogin(true);
+      setRestoring(true);
+      setClient(next);
+      setRestoreAttempt((attempt) => attempt + 1);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function disconnect() {
-    onWorkspaceSession(undefined);
-    stopSync?.();
-    setStopSync(undefined);
+    stopAccountSync();
     setRecovery("");
     setMessage("");
     setBusy(true);
     setRetryRestore(false);
-    onStatus("inactive");
     try {
-      try {
-        await deviceUnlockStore?.forget(projectUrl);
-        setRememberedUnlock(false);
-      } finally {
-        await releasePush();
-        setPushAccount(undefined);
-        await api.auth.signOut({ scope: "local" });
-        setAccount(undefined);
-        setRememberLogin(false);
-      }
+      const forgetError = account
+        ? await deviceUnlockStore
+            ?.forget(projectUrl, account.userId)
+            .catch((error: unknown) => ({ error }))
+        : undefined;
+      await endSession();
+      setLoginEmail(account?.email ?? "");
+      if (forgetError) throw forgetError.error;
       setMessage("Sesión cerrada. Sincronización pausada.");
     } catch (error) {
       onStatus("error");
@@ -343,21 +502,15 @@ export function SyncSettings({
   }
 
   async function changeProject() {
-    onWorkspaceSession(undefined);
+    stopAccountSync();
     setBusy(true);
     try {
-      try {
-        await deviceUnlockStore?.forget(projectUrl);
-      } finally {
-        await releasePush();
-        setPushAccount(undefined);
-        await api.auth.signOut({ scope: "local" });
-        await api.auth.dispose();
-        setClient(undefined);
-        setRetryRestore(false);
-        setMessage("");
-        onStatus("inactive");
-      }
+      await endSession();
+      await api.auth.dispose();
+      setClient(undefined);
+      setRetryRestore(false);
+      setLoginEmail("");
+      setMessage("");
     } catch (error) {
       onStatus("error");
       setMessage(syncConnectionMessage(error));
@@ -366,9 +519,14 @@ export function SyncSettings({
     }
   }
 
-  return (
+  const content = (
     <section aria-label="Sincronización" className="min-w-0 text-sm">
       <h3 className="font-semibold">Sincronización</h3>
+      {activeEmail && activeEmail !== account?.email && (
+        <p className="mt-2 break-words text-muted">
+          Datos locales abiertos de <strong>{activeEmail}</strong>.
+        </p>
+      )}
       {account && (
         <p className="mt-2 break-words text-muted">
           {account.email ? (
@@ -379,6 +537,52 @@ export function SyncSettings({
             "Sesión iniciada."
           )}
         </p>
+      )}
+      {!restoring && (account || knownAccounts.length > 0) && (
+        <div className="mt-2 grid gap-2">
+          {knownAccounts.some(({ userId }) => userId !== account?.userId) && (
+            <label className="grid gap-1">
+              Cambiar de cuenta
+              <select
+                className="field"
+                value=""
+                disabled={busy}
+                onChange={(event) => {
+                  const next = knownAccounts.find(
+                    ({ userId }) => userId === event.currentTarget.value,
+                  );
+                  if (next) void switchAccount(next.email, next.sessionSlot);
+                }}
+              >
+                <option value="" disabled>
+                  Elige una cuenta
+                </option>
+                {knownAccounts
+                  .filter(({ userId }) => userId !== account?.userId)
+                  .map(({ userId, email }) => (
+                    <option key={userId} value={userId}>
+                      {email}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+          {account && (
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => void switchAccount("", "__login__")}
+            >
+              Añadir otra cuenta
+            </Button>
+          )}
+          {account && (
+            <p className="text-muted">
+              Las cuentas recordadas se abren al seleccionarlas. Guarda también
+              su desbloqueo para entrar directamente.
+            </p>
+          )}
+        </div>
       )}
       {restoring ? (
         <p role="status" className="mt-2 text-muted">
@@ -392,47 +596,50 @@ export function SyncSettings({
               ? "Sincronización al día."
               : "Conectando con la sincronización…"}
         </p>
+      ) : !account ? (
+        <form onSubmit={signIn} className="mt-2 grid min-w-0 gap-2">
+          <label className="grid gap-1">
+            Correo
+            <input
+              className="field min-w-0"
+              name="email"
+              type="email"
+              autoComplete="username"
+              value={loginEmail}
+              onChange={(event) => setLoginEmail(event.currentTarget.value)}
+              required
+            />
+          </label>
+          <label className="grid gap-1">
+            Contraseña de acceso
+            <input
+              className="field min-w-0"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              name="remember"
+              checked={rememberLogin}
+              onChange={(event) =>
+                setRememberLogin(event.currentTarget.checked)
+              }
+            />
+            Mantener sesión iniciada
+          </label>
+          <Button type="submit" disabled={busy}>
+            {busy ? "Iniciando sesión…" : "Iniciar sesión"}
+          </Button>
+        </form>
       ) : (
-        <form onSubmit={connect} className="mt-2 grid min-w-0 gap-2">
-          {account ? (
-            <p className="text-muted">
-              Desbloquea el cifrado para reanudar la sincronización.
-            </p>
-          ) : (
-            <>
-              <label className="grid gap-1">
-                Correo
-                <input
-                  className="field min-w-0"
-                  name="email"
-                  type="email"
-                  autoComplete="username"
-                  required
-                />
-              </label>
-              <label className="grid gap-1">
-                Contraseña de acceso
-                <input
-                  className="field min-w-0"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                />
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  name="remember"
-                  checked={rememberLogin}
-                  onChange={(event) =>
-                    setRememberLogin(event.currentTarget.checked)
-                  }
-                />
-                Mantener sesión iniciada
-              </label>
-            </>
-          )}
+        <form onSubmit={unlock} className="mt-2 grid min-w-0 gap-2">
+          <p className="text-muted">
+            Desbloquea el cifrado para abrir los datos de esta cuenta.
+          </p>
           <label className="grid gap-1">
             Método
             <select className="field" name="method">
@@ -454,24 +661,24 @@ export function SyncSettings({
             <input type="checkbox" name="initialize" />
             Configurar el primer dispositivo
           </label>
-          {deviceUnlockStore && (account?.rememberSession ?? rememberLogin) && (
+          {deviceUnlockStore && (
             <div className="grid gap-1">
               <label className="flex items-center gap-2">
-                <input type="checkbox" name="rememberUnlock" />
+                <input type="checkbox" name="rememberUnlock" defaultChecked />
                 Recordar el desbloqueo en este dispositivo
               </label>
               <p className="text-muted">
-                Actívalo solo en un perfil de confianza. Cualquiera que pueda
-                abrir Organify en este perfil podrá reanudar la sincronización.
+                Con la sesión y el desbloqueo recordados, puedes entrar en esta
+                cuenta directamente desde el selector.
               </p>
             </div>
           )}
           <p className="text-muted">
-            Guarda la frase y la clave de recuperación. Si pierdes ambas, no
-            podrás recuperar tus datos cifrados.
+            Usa una frase distinta de tu contraseña de acceso. Guarda la frase y
+            la clave de recuperación para poder recuperar tus datos.
           </p>
           <Button type="submit" disabled={busy}>
-            {busy ? "Conectando…" : account ? "Desbloquear" : "Conectar"}
+            {busy ? "Desbloqueando…" : "Desbloquear"}
           </Button>
         </form>
       )}
@@ -502,7 +709,9 @@ export function SyncSettings({
             disabled={busy || restoring}
             onClick={() => void disconnect()}
           >
-            {stopSync ? "Desconectar" : "Cerrar sesión"}
+            {rememberedUnlock
+              ? "Cerrar sesión y olvidar desbloqueo"
+              : "Cerrar sesión"}
           </Button>
         </div>
       )}
@@ -534,4 +743,5 @@ export function SyncSettings({
       )}
     </section>
   );
+  return { status, content };
 }

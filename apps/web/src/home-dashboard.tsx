@@ -241,6 +241,7 @@ function ProjectCard({
   repositories,
   autoScrollDescriptions,
   showTaskCounts,
+  remove,
 }: {
   project: Project;
   items: Item[];
@@ -248,6 +249,7 @@ function ProjectCard({
   repositories: TaskRepositories;
   autoScrollDescriptions: boolean;
   showTaskCounts: boolean;
+  remove: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const projectItems = items.filter((item) => item.projectId === project.id);
@@ -283,7 +285,11 @@ function ProjectCard({
           <span className="dashboard-card-title min-w-0 flex-1">
             {project.name}
           </span>
-          <CardMenu name={project.name} customize={() => setEditing(true)} />
+          <CardMenu
+            name={project.name}
+            customize={() => setEditing(true)}
+            remove={remove}
+          />
         </div>
         <CardDescription
           text={project.description ?? description}
@@ -497,6 +503,7 @@ export function HomeDashboard({
   onSelectProject,
   onAddWorkspace,
   onAddProject,
+  onDeleteProject,
   workspaceRows,
   projectRows,
   onWorkspaceRowsChange,
@@ -526,6 +533,7 @@ export function HomeDashboard({
   onSelectProject: (id: string) => void;
   onAddWorkspace: () => void;
   onAddProject: () => void;
+  onDeleteProject: (project: Project) => void;
   workspaceRows: number;
   projectRows: number;
   onWorkspaceRowsChange: (rows: number) => void;
@@ -666,6 +674,7 @@ export function HomeDashboard({
                   repositories={repositories}
                   items={items}
                   onClick={() => onSelectProject(project.id)}
+                  remove={() => onDeleteProject(project)}
                 />
               </div>
             ))}

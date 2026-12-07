@@ -12,11 +12,13 @@ export function BlockNotes({
   legacy,
   documents,
   editable = true,
+  draft = false,
 }: {
   id: string;
   legacy: string;
   documents: TaskRepositories["documents"];
   editable?: boolean;
+  draft?: boolean;
 }) {
   const [session, setSession] = useState<{ doc: Y.Doc; retry: () => void }>();
   const [status, setStatus] = useState("");
@@ -30,10 +32,13 @@ export function BlockNotes({
       saving = true;
       const batch = pending;
       pending = [];
-      if (mounted) setStatus("Guardando…");
+      if (mounted) setStatus(draft ? "Cambios sin guardar." : "Guardando…");
       try {
         await documents.append(id, Y.mergeUpdates(batch));
-        if (mounted) setStatus("Guardado en este dispositivo.");
+        if (mounted)
+          setStatus(
+            draft ? "Cambios sin guardar." : "Guardado en este dispositivo.",
+          );
       } catch {
         pending = [...batch, ...pending];
         if (mounted)
@@ -67,7 +72,7 @@ export function BlockNotes({
       stop();
       doc.destroy();
     };
-  }, [documents, id]);
+  }, [documents, id, draft]);
 
   return (
     <section className="mt-4 grid gap-2">

@@ -669,12 +669,28 @@ export function createTaskRepositories(
       remove: (id) => db.views.delete(id),
     },
     sync: {
-      bind(userId) {
+      async account() {
+        const [account, project] = await db.settings.bulkGet([
+          "account",
+          "accountProject",
+        ]);
+        if (account)
+          return { userId: account.value, projectUrl: project?.value };
+      },
+      tryBind(userId, projectUrl) {
         return db.transaction("rw", db.settings, async () => {
           const account = await db.settings.get("account");
-          if (account && account.value !== userId)
-            throw new Error("Esta base local pertenece a otra cuenta.");
-          await db.settings.put({ key: "account", value: userId });
+          const project = await db.settings.get("accountProject");
+          if (
+            (account && account.value !== userId) ||
+            (project && project.value !== projectUrl)
+          )
+            return false;
+          await db.settings.bulkPut([
+            { key: "account", value: userId },
+            { key: "accountProject", value: projectUrl },
+          ]);
+          return true;
         });
       },
       pending: (limit) => db.outbox.limit(limit).toArray(),
@@ -741,6 +757,32 @@ export function createTaskRepositories(
       return () => subscription.unsubscribe();
     },
     items: {
+      duplicate(id) {
+        return db.transaction("rw", writeTables, async () => {
+          const original = await getItem(id);
+          if (original.projectId) await getProject(original.projectId);
+          const copy: Item = {
+            ...original,
+            id: v7(),
+            title: original.title + " (copia)",
+            order: await nextOrder(original.status),
+          };
+          await db.items.add(copy);
+          await record(db, "item", copy);
+          const document = await db.documents.get(id);
+          if (document) {
+            // A full Yjs state belongs to the new document from here onwards.
+            const encoded = btoa(
+              Array.from(document.state, (byte) =>
+                String.fromCharCode(byte),
+              ).join(""),
+            );
+            await applyDocument(copy.id, encoded);
+            await recordField(db, copy.id, documentPrefix + v7(), encoded);
+          }
+          return copy.id;
+        });
+      },
       create(input) {
         const title = requiredText(
           input.title,
@@ -765,7 +807,7 @@ export function createTaskRepositories(
           return id;
         });
       },
-      update(id, changes) {
+      update(id, changes, documentUpdate) {
         return db.transaction("rw", writeTables, async () => {
           const previous = await getItem(id);
           const item = { ...previous };
@@ -798,6 +840,15 @@ export function createTaskRepositories(
             );
             await materialize(db, op, await mergeReplica(db, op));
           }
+          if (documentUpdate) {
+            const encoded = btoa(
+              Array.from(documentUpdate, (byte) =>
+                String.fromCharCode(byte),
+              ).join(""),
+            );
+            await applyDocument(id, encoded);
+            await recordField(db, id, documentPrefix + v7(), encoded);
+          }
         });
       },
       setProperty(id, name, value) {
@@ -821,6 +872,30 @@ export function createTaskRepositories(
       removeMany: removeItems,
     },
     projects: {
+      remove(id) {
+        return db.transaction("rw", writeTables, async () => {
+          const project = await getProject(id);
+          const items = (await db.items.toArray()).filter(
+            (item) => item.projectId === id && !item.deletedAt,
+          );
+          await removeItems(items.map((item) => item.id));
+          for (const { key, state } of await db.replicas.toArray()) {
+            if (key.startsWith(routineKeyPrefix)) {
+              const routine = readRoutine(key, state);
+              if (routine?.projectId === id)
+                await setRoutineField(routine.id, "removed", true);
+            } else if (key.startsWith(eventKeyPrefix)) {
+              const group = readEventGroup(key, state);
+              if (group?.events.some((event) => event.projectId === id))
+                await setEventField(key.slice("item:".length), "removed", true);
+            }
+          }
+          const removed = { ...project, deletedAt: new Date().toISOString() };
+          await db.projects.put(removed);
+          await record(db, "project", removed, project);
+          return items.map((item) => item.id);
+        });
+      },
       create(input, color, appearance = {}) {
         const name = requiredText(input, "Escribe un nombre para el proyecto.");
         const cleaned = cleanAppearance(appearance);

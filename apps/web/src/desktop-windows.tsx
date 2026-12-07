@@ -33,7 +33,7 @@ declare global {
 
 export const desktopWindow = window.__TAURI__?.window?.getCurrentWindow();
 
-type FloatingView =
+type FloatingView = (
   | { kind: "task"; id: Id; edit: boolean }
   | {
       kind: "board" | "calendar";
@@ -42,15 +42,17 @@ type FloatingView =
       status?: Status;
       search: string;
       position?: CalendarPosition;
-    };
+    }
+) & { database?: string };
 
 export function readFloatingView(): FloatingView | undefined {
   if (!desktopWindow || desktopWindow.label === "main") return;
   const params = new URLSearchParams(location.hash.slice(1));
+  const database = params.get("database") ?? undefined;
   const kind = params.get("floating");
   if (kind === "task") {
     const id = params.get("task");
-    if (id) return { kind, id, edit: params.get("edit") === "true" };
+    if (id) return { kind, id, edit: params.get("edit") === "true", database };
   }
   if (kind === "board" || kind === "calendar") {
     const inbox = params.get("inbox");
@@ -58,6 +60,7 @@ export function readFloatingView(): FloatingView | undefined {
     const date = params.get("date");
     return {
       kind,
+      database,
       inbox:
         inbox === "today" ||
         inbox === "in-progress" ||
@@ -86,6 +89,7 @@ export async function openFloatingView(view: FloatingView, title?: string) {
           date: view.position?.date ?? "",
         };
   const context = new URLSearchParams();
+  if (view.database) context.set("database", view.database);
   for (const [key, value] of Object.entries(params)) context.set(key, value);
   return window.__TAURI__?.core.invoke("open_floating_window", {
     kind: view.kind,
