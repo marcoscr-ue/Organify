@@ -69,7 +69,8 @@ export function CalendarView({
 }) {
   const calendar = useRef<FullCalendar>(null);
   useWorkspaceShortcuts(bindings, (action) => {
-    if (action === "sidebar" || action === "create") return;
+    if (action === "sidebar" || action === "create" || action === "mark")
+      return;
     const target = shortcutTarget("event");
     const id = target?.dataset.eventShortcut;
     const occurrence = id

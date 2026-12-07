@@ -23,9 +23,11 @@ const sources = new URL("java/app/organify/personal/", main);
 const assets = new URL("assets/", main);
 await mkdir(sources, { recursive: true });
 await mkdir(assets, { recursive: true });
-await copyFile(
-  new URL("./android-native/UpdateActivity.java", import.meta.url),
-  new URL("UpdateActivity.java", sources),
-);
+for (const source of ["UpdateActivity.java", "OrganifyFilesPlugin.java"]) {
+  await copyFile(
+    new URL(`./android-native/${source}`, import.meta.url),
+    new URL(source, sources),
+  );
+}
 await writeFile(new URL("organify-update-endpoint.txt", assets), endpoint);
 if (updated !== original) await writeFile(manifest, updated);
