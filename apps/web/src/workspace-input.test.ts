@@ -11,6 +11,7 @@ describe("atajos del espacio de trabajo", () => {
     rename: "r",
     delete: "c",
     duplicate: "d",
+    mark: "m",
     create: "n",
     sidebar: "s",
   };
@@ -21,6 +22,7 @@ describe("atajos del espacio de trabajo", () => {
       rename: null,
       delete: "r",
       duplicate: "d",
+      mark: "m",
       create: "n",
       sidebar: "s",
     });
@@ -47,6 +49,17 @@ describe("atajos del espacio de trabajo", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("añade M para marcar respetando las asignaciones anteriores y permite reasignarla", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => JSON.stringify({ edit: "m" }),
+    });
+    expect(readShortcuts()).toMatchObject({ edit: "m", mark: null });
+    expect(remapShortcut(defaults, "mark", "e")).toMatchObject({
+      edit: null,
+      mark: "e",
+    });
   });
 
   it("asigna D a duplicar y C a borrar por defecto y al migrar la antigua D", () => {

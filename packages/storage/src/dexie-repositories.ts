@@ -11,6 +11,7 @@ import type {
   Replica,
   RoutineSchedule,
   EventInput,
+  EventException,
 } from "@organify/core";
 import {
   cleanAppearance,
@@ -37,8 +38,16 @@ import type {
   EventFutureChanges,
   EventSeriesChanges,
   SavedView,
+  TaskSnapshot,
   TaskRepositories,
 } from "./index";
+import {
+  decodeDocument,
+  encodeDocument,
+  type ExportSelection,
+  type OrganifyTransfer,
+  type TransferEvent,
+} from "./transfer-format";
 import { readRoutine, routineKeyPrefix } from "./routine-journal";
 import {
   eventExceptionPrefix,
@@ -182,10 +191,15 @@ export function createTaskRepositories(
     db.documents,
   ];
   async function applyDocument(id: Id, encoded: string) {
-    const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+    const bytes = decodeDocument(encoded);
     const existing = await db.documents.get(id);
     const state = Y.mergeUpdates(existing ? [existing.state, bytes] : [bytes]);
     await db.documents.put({ id, state });
+  }
+
+  async function writeDocument(id: Id, encoded: string) {
+    await applyDocument(id, encoded);
+    await recordField(db, id, documentPrefix + v7(), encoded);
   }
 
   function removeItems(ids: readonly Id[]) {
@@ -342,7 +356,372 @@ export function createTaskRepositories(
     return planEventSeries(await getEventGroup(id), id, changes, v7());
   }
 
+  async function readProjects(includeArchived = false) {
+    const projects = (await db.projects.orderBy("order").toArray()).filter(
+      (project) => !project.deletedAt && (includeArchived || !project.archived),
+    );
+    return Promise.all(
+      projects.map(async (project) => ({
+        ...project,
+        ...readAppearance(
+          (await db.replicas.get(`project:${project.id}`))?.state,
+        ),
+      })),
+    );
+  }
+
+  async function readTasks() {
+    return (await db.items.orderBy("[status+order]").toArray()).filter(
+      (item) => !item.deletedAt,
+    );
+  }
+
+  async function readRoutines() {
+    const rows = await db.replicas
+      .where(":id")
+      .startsWith(routineKeyPrefix)
+      .toArray();
+    return rows.flatMap(({ key, state }) => readRoutine(key, state) ?? []);
+  }
+
+  async function readEventGroups() {
+    const rows = await db.replicas
+      .where(":id")
+      .startsWith(eventKeyPrefix)
+      .toArray();
+    return rows.flatMap(({ key, state }) => readEventGroup(key, state) ?? []);
+  }
+
+  function writeTransferFile(
+    workspaceName: string,
+    selection: ExportSelection,
+  ) {
+    return db.transaction(
+      "r",
+      db.items,
+      db.projects,
+      db.replicas,
+      db.documents,
+      async (): Promise<OrganifyTransfer> => {
+        const [projects, tasks, routines, groups] = await Promise.all([
+          readProjects(true),
+          readTasks(),
+          readRoutines(),
+          readEventGroups(),
+        ]);
+        const events: TransferEvent[] = groups.flatMap(
+          ({ root, events, revision }) => {
+            const [first] = events;
+            if (!first) return [];
+            const { groupId, ...base } = root;
+            const { projectId } = first;
+            return {
+              ...base,
+              projectId: projectId ?? undefined,
+              ...(groupId && revision
+                ? {
+                    segments: events.map(
+                      ({
+                        title,
+                        notes,
+                        color,
+                        timing,
+                        recurrence,
+                        reminderMinutes,
+                        exceptions,
+                        duration,
+                        from,
+                        before,
+                      }) => ({
+                        title,
+                        notes,
+                        color,
+                        timing,
+                        recurrence,
+                        reminderMinutes,
+                        exceptions,
+                        duration,
+                        from: from ?? null,
+                        before: before ?? null,
+                      }),
+                    ),
+                  }
+                : { exceptions: first.exceptions }),
+            };
+          },
+        );
+
+        const projectIds = new Set(
+          selection.kind === "project" ? [selection.id] : [],
+        );
+        if (
+          selection.kind === "project" &&
+          !projects.some(({ id }) => id === selection.id)
+        )
+          throw new Error("El proyecto seleccionado ya no está disponible.");
+
+        function selected<T extends { id: string; projectId?: string }>(
+          entries: T[],
+          type: "tasks" | "routines" | "events",
+        ) {
+          if (selection.kind === "workspace") return entries;
+          if (selection.kind === "project")
+            return entries.filter(
+              ({ projectId }) => projectId === selection.id,
+            );
+          const ids = new Set(selection[type]);
+          const result = entries.filter(({ id }) => ids.has(id));
+          if (result.length !== ids.size)
+            throw new Error(
+              "Algún elemento seleccionado ya no está disponible.",
+            );
+          for (const { projectId } of result)
+            if (projectId) projectIds.add(projectId);
+          return result;
+        }
+
+        const selectedTasks = selected(tasks, "tasks");
+        const selectedRoutines = selected(routines, "routines");
+        const selectedEvents = selected(events, "events");
+        const selectedProjects =
+          selection.kind === "workspace"
+            ? projects
+            : projects.filter(({ id }) => projectIds.has(id));
+        const includedIds = new Set(selectedProjects.map(({ id }) => id));
+        const includedProject = (id?: string) =>
+          id && includedIds.has(id) ? id : undefined;
+        const documents = await db.documents.bulkGet(
+          selectedTasks.map(({ id }) => id),
+        );
+        return {
+          format: "organify",
+          formatVersion: 1,
+          workspace: {
+            name: workspaceName,
+            ...(selection.kind === "workspace" && {
+              appearance: readAppearance(
+                (await db.replicas.get(workspaceProfileKey))?.state,
+                "workspace:",
+              ),
+            }),
+          },
+          projects: selectedProjects.map(
+            ({
+              id,
+              name,
+              color,
+              description,
+              coverImage,
+              coverFrame,
+              archived,
+            }) => ({
+              id,
+              name,
+              color,
+              description,
+              coverImage,
+              coverFrame,
+              archived,
+            }),
+          ),
+          tasks: selectedTasks.map(
+            (
+              {
+                id,
+                title,
+                status,
+                start,
+                due,
+                recurrence,
+                allDay,
+                tagIds,
+                props,
+                notes,
+                projectId,
+              },
+              index,
+            ) => {
+              const document = documents[index];
+              return {
+                id,
+                title,
+                status,
+                start,
+                due,
+                recurrence,
+                allDay,
+                tagIds,
+                props,
+                notes,
+                projectId: includedProject(projectId),
+                ...(document && { document: encodeDocument(document.state) }),
+              };
+            },
+          ),
+          routines: selectedRoutines.map((routine) => ({
+            ...routine,
+            projectId: includedProject(routine.projectId),
+            checks: Object.fromEntries(
+              Object.entries(routine.checks).map(([date, steps]) => [
+                date,
+                [...steps],
+              ]),
+            ),
+          })),
+          events: selectedEvents.map((event) => ({
+            ...event,
+            projectId: includedProject(event.projectId),
+          })),
+        };
+      },
+    );
+  }
+
+  async function importExceptions(
+    id: string,
+    source: string,
+    exceptions: Record<string, EventException> = {},
+  ) {
+    for (const [start, exception] of Object.entries(exceptions)) {
+      for (const field of [
+        "title",
+        "notes",
+        "color",
+        "timing",
+        "cancelled",
+        "reminderMinutes",
+      ] as const) {
+        const value = exception[field];
+        if (value !== undefined)
+          await setExceptionField(id, source, start, field, value);
+      }
+    }
+  }
+
+  function importTransferFile(file: OrganifyTransfer) {
+    return db.transaction("rw", writeTables, async () => {
+      const destination = await workspaceId();
+      const projectIds = new Map<string, string>();
+      const targetProject = (id?: string) => {
+        if (id === undefined) return undefined;
+        const target = projectIds.get(id);
+        if (!target)
+          throw new Error(
+            "El archivo contiene un vínculo a un proyecto que falta.",
+          );
+        return target;
+      };
+      let projectOrder =
+        (await db.projects.orderBy("order").last())?.order ?? null;
+      for (const {
+        id,
+        name,
+        color,
+        archived,
+        description,
+        coverImage,
+        coverFrame,
+      } of file.projects) {
+        projectOrder = generateKeyBetween(projectOrder, null);
+        const project: Project = {
+          id: v7(),
+          workspaceId: destination,
+          name,
+          color,
+          archived,
+          order: projectOrder,
+          ...cleanAppearance({ description, coverImage, coverFrame }),
+        };
+        projectIds.set(id, project.id);
+        await db.projects.add(project);
+        await record(db, "project", project);
+      }
+      for (const {
+        title,
+        status,
+        start,
+        due,
+        recurrence,
+        allDay,
+        tagIds,
+        props,
+        notes,
+        document,
+        projectId,
+      } of file.tasks) {
+        const item: Item = {
+          id: v7(),
+          workspaceId: destination,
+          title,
+          status,
+          start,
+          due,
+          recurrence,
+          allDay,
+          tagIds,
+          props,
+          notes,
+          projectId: targetProject(projectId),
+          order: await nextOrder(status),
+        };
+        await db.items.add(item);
+        await record(db, "item", item);
+        if (document) await writeDocument(item.id, document);
+      }
+      for (const routine of file.routines) {
+        const id = "routine/" + v7();
+        const projectId = targetProject(routine.projectId);
+        if (projectId) await setRoutineField(id, "projectId", projectId);
+        await setRoutineField(id, "name", routine.name);
+        await setRoutineField(id, "zone", routine.timeZone);
+        await setRoutineField(id, "start", routine.startsOn);
+        for (const [date, schedule] of Object.entries(routine.schedules))
+          await setRoutineField(
+            id,
+            "schedule:" + date,
+            scheduleValue(schedule),
+          );
+        for (const [date, paused] of Object.entries(routine.pauses))
+          await setRoutineField(id, "pause:" + date, paused);
+        for (const [date, steps] of Object.entries(routine.checks))
+          for (const step of steps)
+            await setRoutineField(id, `check:${date}:${step}`, true);
+      }
+      for (const event of file.events) {
+        const id = eventIdPrefix + v7();
+        const projectId = targetProject(event.projectId);
+        if (projectId) await setEventField(id, "projectId", projectId);
+        await saveEvent(id, event);
+        if (event.reminderMinutes === null)
+          await setEventField(id, "reminderMinutes", null);
+        await importExceptions(id, "", event.exceptions);
+        if (event.segments) {
+          const segments = [];
+          for (const [index, segment] of event.segments.entries()) {
+            const source = v7();
+            segments.push({
+              ...cleanEvent(segment),
+              id: index === 0 ? id : `${id}/${v7()}`,
+              source,
+              from: segment.from,
+              before: segment.before,
+              ...(segment.duration !== undefined && {
+                duration: segment.duration,
+              }),
+            });
+            await importExceptions(id, source, segment.exceptions);
+          }
+          await writeEventSegments(id, segments);
+        }
+      }
+    });
+  }
+
   return {
+    transfer: {
+      export: writeTransferFile,
+      import: importTransferFile,
+    },
     workspace: {
       subscribe(next, error) {
         const listener = liveQuery(async () =>
@@ -640,12 +1019,8 @@ export function createTaskRepositories(
       append(id, update) {
         return db.transaction("rw", writeTables, async () => {
           await getItem(id);
-          const encoded = btoa(
-            Array.from(update, (byte) => String.fromCharCode(byte)).join(""),
-          );
-          await applyDocument(id, encoded);
           // A unique field lets existing clients consume the same operation format.
-          await recordField(db, id, documentPrefix + v7(), encoded);
+          await writeDocument(id, encodeDocument(update));
         });
       },
     },
@@ -724,35 +1099,18 @@ export function createTaskRepositories(
     },
     subscribe(next, error) {
       const subscription = liveQuery(() =>
-        db.transaction("r", db.items, db.projects, db.replicas, async () => ({
-          items: (await db.items.orderBy("[status+order]").toArray()).filter(
-            (item) => !item.deletedAt,
-          ),
-          projects: await Promise.all(
-            (await db.projects.orderBy("order").toArray())
-              .filter((project) => !project.deletedAt && !project.archived)
-              .map(async (project) => ({
-                ...project,
-                ...readAppearance(
-                  (await db.replicas.get(`project:${project.id}`))?.state,
-                ),
-              })),
-          ),
-          events: (
-            await db.replicas.where(":id").startsWith(eventKeyPrefix).toArray()
-          ).flatMap(
-            ({ key, state }) => readEventGroup(key, state)?.events ?? [],
-          ),
-          routines: (
-            await db.replicas
-              .where(":id")
-              .startsWith(routineKeyPrefix)
-              .toArray()
-          ).flatMap(({ key, state }) => {
-            const routine = readRoutine(key, state);
-            return routine ? [routine] : [];
+        db.transaction(
+          "r",
+          db.items,
+          db.projects,
+          db.replicas,
+          async (): Promise<TaskSnapshot> => ({
+            items: await readTasks(),
+            projects: await readProjects(),
+            events: (await readEventGroups()).flatMap(({ events }) => events),
+            routines: await readRoutines(),
           }),
-        })),
+        ),
       ).subscribe({ next, error });
       return () => subscription.unsubscribe();
     },
@@ -772,13 +1130,7 @@ export function createTaskRepositories(
           const document = await db.documents.get(id);
           if (document) {
             // A full Yjs state belongs to the new document from here onwards.
-            const encoded = btoa(
-              Array.from(document.state, (byte) =>
-                String.fromCharCode(byte),
-              ).join(""),
-            );
-            await applyDocument(copy.id, encoded);
-            await recordField(db, copy.id, documentPrefix + v7(), encoded);
+            await writeDocument(copy.id, encodeDocument(document.state));
           }
           return copy.id;
         });
@@ -841,13 +1193,7 @@ export function createTaskRepositories(
             await materialize(db, op, await mergeReplica(db, op));
           }
           if (documentUpdate) {
-            const encoded = btoa(
-              Array.from(documentUpdate, (byte) =>
-                String.fromCharCode(byte),
-              ).join(""),
-            );
-            await applyDocument(id, encoded);
-            await recordField(db, id, documentPrefix + v7(), encoded);
+            await writeDocument(id, encodeDocument(documentUpdate));
           }
         });
       },
