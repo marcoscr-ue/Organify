@@ -7,7 +7,6 @@ export const shortcutActions = [
   { id: "rename", label: "Renombrar tarea, rutina o evento", key: "r" },
   { id: "delete", label: "Borrar tarea, rutina o evento", key: "c" },
   { id: "duplicate", label: "Duplicar tarea, rutina o evento", key: "d" },
-  { id: "mark", label: "Marcar o desmarcar tarea", key: "m" },
   { id: "create", label: "Crear tarea, rutina o evento", key: "n" },
   { id: "sidebar", label: "Abrir o cerrar barra lateral", key: "s" },
 ] as const;
@@ -54,7 +53,6 @@ export function readShortcuts(): ShortcutBindings {
     rename: null,
     delete: null,
     duplicate: null,
-    mark: null,
     create: null,
     sidebar: null,
   };

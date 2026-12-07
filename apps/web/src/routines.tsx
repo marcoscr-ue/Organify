@@ -494,7 +494,6 @@ export function RoutinesWorkspace({
   routines,
   projects,
   projectId,
-  editAfterCreate = false,
   now,
   store,
   openRoutines,
@@ -504,7 +503,6 @@ export function RoutinesWorkspace({
   routines: Routine[];
   projects: Project[];
   projectId?: string;
-  editAfterCreate?: boolean;
   now: number;
   store: TaskRepositories["routines"];
   openRoutines: () => void;
@@ -515,9 +513,10 @@ export function RoutinesWorkspace({
   const [expanded, setExpanded] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const entries = routines
-    .filter((routine) => !projectId || routine.projectId === projectId)
-    .map((routine) => ({ routine, ...routineProgress(routine, now) }));
+  const entries = routines.map((routine) => ({
+    routine,
+    ...routineProgress(routine, now),
+  }));
   const active = entries.filter(
     ({ cycle, started }) => started && !cycle.paused,
   );
@@ -528,13 +527,10 @@ export function RoutinesWorkspace({
     (a, b) => Number(a.cycle.complete) - Number(b.cycle.complete),
   );
   const selected = entries.find(({ routine }) => routine.id === selectedId);
-  const actionRoutine =
-    action &&
-    action.type !== "create" &&
-    routines.find(({ id }) => id === action.id);
-  const actionEntry = actionRoutine
-    ? { routine: actionRoutine, ...routineProgress(actionRoutine, now) }
-    : undefined;
+  const actionEntry = entries.find(
+    ({ routine }) =>
+      action && action.type !== "create" && routine.id === action.id,
+  );
 
   function openAction(next: RoutineAction) {
     setError("");
@@ -542,7 +538,7 @@ export function RoutinesWorkspace({
   }
 
   useWorkspaceShortcuts(bindings, (shortcut) => {
-    if (shortcut === "sidebar" || shortcut === "mark") return;
+    if (shortcut === "sidebar") return;
     if (busy) return;
     if (shortcut === "create") {
       if (mode !== "routines") return;
@@ -622,28 +618,22 @@ export function RoutinesWorkspace({
           error={error}
           close={closeAction}
           save={async (input, original) => {
-            if (!actionEntry) {
-              await write(async () => {
-                const id = await store.create(input);
-                if (editAfterCreate) openAction({ type: "edit", id });
-                else closeAction();
-              });
-              return;
-            }
             const { name, projectId, ...schedule } = input;
             const changedSchedule =
               schedule.frequency !== original.frequency ||
               JSON.stringify(schedule.steps) !== JSON.stringify(original.steps);
             if (
               await write(() =>
-                store.update(actionEntry.routine.id, {
-                  name: name === original.name ? undefined : name,
-                  projectId:
-                    (projectId ?? null) === (original.projectId ?? null)
-                      ? undefined
-                      : (projectId ?? null),
-                  schedule: changedSchedule ? schedule : undefined,
-                }),
+                actionEntry
+                  ? store.update(actionEntry.routine.id, {
+                      name: name === original.name ? undefined : name,
+                      projectId:
+                        (projectId ?? null) === (original.projectId ?? null)
+                          ? undefined
+                          : (projectId ?? null),
+                      schedule: changedSchedule ? schedule : undefined,
+                    })
+                  : store.create(input),
               )
             )
               closeAction();

@@ -115,10 +115,6 @@ import {
   type ActiveAccount,
 } from "./account-databases";
 import { useSyncSettings } from "./sync-settings";
-import {
-  DataTransferSettings,
-  type TransferDestination,
-} from "./data-transfer";
 
 const inboxIcons = {
   all: "inbox",
@@ -763,22 +759,6 @@ function WorkspaceApp({
     ({ id }) => id === selectedSpaceId,
   );
   const repositories = space?.repositories ?? personalRepositories;
-  const personalTransfer = {
-    id: "personal",
-    name: "Personal",
-    repositories: personalRepositories,
-  };
-  const transferDestinations: TransferDestination[] = [
-    personalTransfer,
-    ...sharedWorkspaces.spaces.map(({ id, name, repositories }) => ({
-      id,
-      name,
-      repositories,
-      shared: true,
-    })),
-  ];
-  const transferSource =
-    transferDestinations.find(({ id }) => id === space?.id) ?? personalTransfer;
   const preferences = useWorkspacePreferences();
   const viewPreferences = useViewPreferences();
   const { workspaceView, preserveWorkspaceRoute } = viewPreferences;
@@ -801,9 +781,7 @@ function WorkspaceApp({
         : "home",
   );
 
-  const [eventAction, setEventAction] = useState<
-    EventDialogAction | { createdId: Id }
-  >();
+  const [eventAction, setEventAction] = useState<EventDialogAction>();
   const showRoutines = section === "routines";
   const showEvents = section === "events";
   const [tasksOpen, setTasksOpen] = useState(true);
@@ -1151,19 +1129,17 @@ function WorkspaceApp({
     setCapturing(true);
     const created = await write(async () => {
       const task = parseCapture(input);
-      const id = await repositories.items.create({
+      await repositories.items.create({
         ...task,
         projectId,
       });
       if (!floatingTasks) setInbox("all");
-      if (viewPreferences.editAfterCreate) await openTask(id, true, task.title);
     }, "Tarea creada.");
     if (created) {
       setInput("");
     }
     setCapturing(false);
-    if (created && !viewPreferences.editAfterCreate)
-      requestAnimationFrame(() => capture.current?.focus());
+    if (created) requestAnimationFrame(() => capture.current?.focus());
   }
 
   function toggleMark(id: Id) {
@@ -1280,11 +1256,6 @@ function WorkspaceApp({
         (item) => item.id === hovered?.dataset.taskShortcut,
       );
       if (!item) return;
-      if (action === "mark") {
-        if (layout !== "list") return;
-        toggleMark(item.id);
-        return true;
-      }
       if (action === "edit") openTask(item.id, true);
       if (action === "rename") setRenameId(item.id);
       if (action === "delete") setDeletion({ item });
@@ -1550,27 +1521,13 @@ function WorkspaceApp({
     </>
   );
 
-  const createdEvent =
-    eventAction && "createdId" in eventAction
-      ? snapshot?.events.find(({ id }) => id === eventAction.createdId)
-      : undefined;
-  const currentEventAction =
-    eventAction && "createdId" in eventAction
-      ? createdEvent && { created: createdEvent }
-      : eventAction;
-  const eventDialog = currentEventAction && (
+  const eventDialog = eventAction && (
     <EventDialog
-      key={createdEvent?.id}
-      action={currentEventAction}
+      action={eventAction}
       store={repositories.events}
       projects={projects}
       projectId={projectId}
       reminders={!space}
-      onCreate={
-        viewPreferences.editAfterCreate
-          ? (createdId) => setEventAction({ createdId })
-          : undefined
-      }
       close={() => setEventAction(undefined)}
     />
   );
@@ -1699,15 +1656,6 @@ function WorkspaceApp({
               darkMode={darkMode}
               onThemeChange={changeTheme}
               dialogRef={settingsDialog}
-              dataTransfer={
-                <DataTransferSettings
-                  key={transferSource.id}
-                  source={transferSource}
-                  destinations={transferDestinations}
-                  snapshot={snapshot}
-                  activeProject={projectId}
-                />
-              }
             />
           </div>
           {desktopWindow && <DesktopWindowControls />}
@@ -2007,10 +1955,11 @@ function WorkspaceApp({
                 <RoutinesWorkspace
                   key={projectId ?? "all"}
                   mode="routines"
-                  routines={snapshot.routines}
+                  routines={snapshot.routines.filter(
+                    (routine) => !projectId || routine.projectId === projectId,
+                  )}
                   projects={projects}
                   projectId={projectId}
-                  editAfterCreate={viewPreferences.editAfterCreate}
                   now={now}
                   store={repositories.routines}
                   openRoutines={openRoutines}
@@ -2150,6 +2099,31 @@ function WorkspaceApp({
                 </div>
               </div>
               <div className="mb-3">{quickCapture}</div>
+              {markedIds.length > 0 && (
+                <div
+                  className="mb-3 flex flex-wrap items-center gap-2 text-sm"
+                  role="group"
+                  aria-label="Tareas marcadas"
+                >
+                  <span>{markedIds.length} tareas marcadas</span>
+                  <button
+                    type="button"
+                    className="nav-link text-danger"
+                    onClick={() =>
+                      setDeletion({ ids: markedIds, marked: true })
+                    }
+                  >
+                    Borrar tareas marcadas
+                  </button>
+                  <button
+                    type="button"
+                    className="nav-link"
+                    onClick={() => setMarked(new Set())}
+                  >
+                    Desmarcar todas
+                  </button>
+                </div>
+              )}
 
               {!selected && feedback}
               {viewLoading}
@@ -2175,6 +2149,13 @@ function WorkspaceApp({
                             data-task-shortcut={item.id}
                             className={`task-row ${swipeEnabled ? "[touch-action:pan-y_pinch-zoom]" : ""}`}
                           >
+                            <input
+                              type="checkbox"
+                              className="size-4 shrink-0 accent-primary"
+                              aria-label={`Marcar tarea: ${item.title}`}
+                              checked={marked.has(item.id)}
+                              onChange={() => toggleMark(item.id)}
+                            />
                             <button
                               type="button"
                               aria-label={`Completar tarea: ${item.title}`}
@@ -2218,11 +2199,6 @@ function WorkspaceApp({
                             )}
                             <div className="flex items-center gap-2">
                               <TaskStatusIcon item={item} now={now} />
-                              {marked.has(item.id) && (
-                                <span className="rounded-full bg-tint px-2 py-0.5 text-xs italic text-muted">
-                                  Marcada
-                                </span>
-                              )}
                               <StatusSelect
                                 value={item.status}
                                 onChange={(status) => move(item.id, status)}
@@ -2239,19 +2215,6 @@ function WorkspaceApp({
                                 />
                               </summary>
                               <div className="action-popover p-1">
-                                <button
-                                  type="button"
-                                  className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
-                                  onClick={(event) => {
-                                    closeDisclosure(event.currentTarget);
-                                    toggleMark(item.id);
-                                  }}
-                                >
-                                  <InterfaceIcon name="check" />
-                                  {marked.has(item.id)
-                                    ? "Desmarcar tarea"
-                                    : "Marcar tarea"}
-                                </button>
                                 <button
                                   type="button"
                                   className="nav-link flex w-full items-center gap-2 whitespace-nowrap"

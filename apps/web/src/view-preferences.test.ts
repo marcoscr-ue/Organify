@@ -12,7 +12,6 @@ it("mantiene los controles de tarjetas desactivados y todos los proyectos visibl
     sidebarProjectLimit: 0,
     projectOrder: {},
     showProjectTaskCounts: false,
-    editAfterCreate: false,
     autoSaveNotes: false,
     backToTop: false,
     taskSort: "manual",
@@ -25,7 +24,6 @@ it("recupera las preferencias nuevas por dispositivo y sanea límites y proyecto
     cleanWorkspaceCovers: true,
     sidebarProjectLimit: 3,
     showProjectTaskCounts: true,
-    editAfterCreate: true,
     sidebarFeaturedProjects: {
       personal: ["p2", "p2", 4, "p1"],
       shared: ["p3"],
@@ -38,7 +36,6 @@ it("recupera las preferencias nuevas por dispositivo y sanea límites y proyecto
     sidebarProjectLimit: 3,
     projectOrder: { personal: ["p2", "p1"], shared: ["p3"] },
     showProjectTaskCounts: true,
-    editAfterCreate: true,
   });
   for (const sidebarProjectLimit of [-1, 1.5, 51, "3", null]) {
     saved({ sidebarProjectLimit });

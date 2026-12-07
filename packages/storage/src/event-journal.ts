@@ -237,7 +237,7 @@ export function readEventGroup(key: string, state: Replica) {
       };
     },
   );
-  return { root, segments, events, revision: revision?.id ?? "" };
+  return { segments, events, revision: revision?.id ?? "" };
 }
 
 function eventExceptionSources(segment: EventSegment, start: string) {

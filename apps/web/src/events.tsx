@@ -127,9 +127,7 @@ const timeLabel = new Intl.DateTimeFormat("es", {
 });
 
 export type EventShortcutAction = "edit" | "rename" | "delete" | "duplicate";
-export type EventDialogAction = (
-  { date?: string } | EventOccurrence | { created: CalendarEvent }
-) & {
+export type EventDialogAction = ({ date?: string } | EventOccurrence) & {
   intent?: EventShortcutAction;
 };
 
@@ -200,7 +198,7 @@ export function EventsAgenda({
   const defaultDate = today >= month && today < end ? today : month;
   const createForMonth = () => create(localStamp(defaultDate).slice(0, 10));
   useWorkspaceShortcuts(bindings, (action) => {
-    if (action === "sidebar" || action === "mark") return;
+    if (action === "sidebar") return;
     if (action === "create") {
       createForMonth();
       return true;
@@ -308,7 +306,6 @@ export function EventDialog({
   projects,
   projectId,
   reminders,
-  onCreate,
   close,
 }: {
   action: EventDialogAction;
@@ -316,22 +313,16 @@ export function EventDialog({
   projects: Project[];
   projectId?: string;
   reminders: boolean;
-  onCreate?: (id: string) => void;
   close: () => void;
 }) {
   const occurrence = "event" in action ? action : undefined;
-  const [created] = useState(() =>
-    "created" in action ? action.created : undefined,
-  );
   const date = "date" in action ? action.date : undefined;
-  const original = occurrence?.event ?? created;
+  const original = occurrence?.event;
   const projectName = projects.find(
     ({ id }) => id === original?.projectId,
   )?.name;
   const recurring = Boolean(original?.recurrence);
-  const [scope, setScope] = useState<EventScope>(
-    created?.recurrence ? "series" : "single",
-  );
+  const [scope, setScope] = useState<EventScope>("single");
   const [mode, setMode] = useState<
     | "detail"
     | "editor"
@@ -462,8 +453,8 @@ export function EventDialog({
   }
 
   function previewSeries(changes: EventSeriesChanges | null) {
-    const id = occurrence?.segment.id ?? created?.id;
-    if (!id) return Promise.resolve();
+    if (!occurrence) return Promise.resolve();
+    const { id } = occurrence.segment;
     return previewScope(
       changes !== null,
       () => store.previewSeries(id, changes),
@@ -473,12 +464,7 @@ export function EventDialog({
 
   function save(input: EventInput) {
     if (copy) return write(() => store.create(input));
-    if (!editorEvent)
-      return act(async () => {
-        const id = await store.create(input);
-        if (onCreate) onCreate(id);
-        else close();
-      });
+    if (!editorEvent) return write(() => store.create(input));
     const { title, notes, color, timing, reminderMinutes } = input;
     const projectChange =
       input.projectId !== undefined &&
