@@ -17,6 +17,7 @@ import type {
   EventChanges,
   EventRecurrence,
 } from "@organify/core";
+import type { ExportSelection, OrganifyTransfer } from "./transfer-format";
 
 export type EventFutureChanges = EventChanges & {
   recurrence?: EventRecurrence | null;
@@ -59,6 +60,13 @@ export interface SavedView {
 }
 
 export interface TaskRepositories {
+  transfer: {
+    export(
+      workspaceName: string,
+      selection: ExportSelection,
+    ): Promise<OrganifyTransfer>;
+    import(file: OrganifyTransfer): Promise<void>;
+  };
   workspace: {
     subscribe(
       next: (appearance: Appearance) => void,
@@ -165,6 +173,11 @@ export interface TaskRepositories {
 }
 
 export { createTaskRepositories } from "./dexie-repositories";
+export {
+  parseOrganifyTransfer,
+  type ExportSelection,
+  type OrganifyTransfer,
+} from "./transfer-format";
 export {
   createDeviceUnlockStore,
   type SavedDeviceUnlock,
