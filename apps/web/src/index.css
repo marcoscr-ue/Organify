@@ -1,6 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 @import "./routines.css";
+@import "./board.css";
 
 :root {
   color-scheme: light;
@@ -130,12 +131,21 @@ summary {
   cursor: pointer;
 }
 
+button.board-card-body:active {
+  cursor: grabbing;
+}
+
 [data-theme="dark"] .sidebar-logo {
   filter: invert(1) hue-rotate(180deg);
 }
 
 dialog::backdrop {
   backdrop-filter: blur(3px);
+}
+
+dialog.quick-tags::backdrop {
+  backdrop-filter: none;
+  background: transparent;
 }
 
 .organify-calendar .calendar-commitment {
@@ -886,19 +896,24 @@ dialog::backdrop {
     gap: 0.5rem;
   }
 
-  .dashboard-section[aria-labelledby="projects-section-title"]
-    .dashboard-actions {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
+  .dashboard-actions > button {
+    height: auto;
   }
 
-  .dashboard-section[aria-labelledby="projects-section-title"]
-    .dashboard-actions
-    > button {
-    grid-column: 1 / -1;
-    width: 100%;
-    min-height: 2.75rem;
+  .dashboard-actions .dashboard-customizer-popover {
+    inset-inline: 0 auto;
+  }
+
+  @media (width < 24rem) {
+    .dashboard-actions {
+      flex-wrap: nowrap;
+      gap: 0.375rem;
+    }
+    .dashboard-actions > button,
+    .dashboard-actions .dashboard-customizer > summary {
+      padding-inline: clamp(0.25rem, 10vw - 1.4rem, 0.5rem);
+      gap: clamp(0.1rem, 10vw - 1.5rem, 0.25rem);
+    }
   }
 
   .dashboard-actions > button,

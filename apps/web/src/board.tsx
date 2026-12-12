@@ -1,8 +1,10 @@
 import {
   closestCenter,
   DndContext,
+  DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   pointerWithin,
   useDraggable,
   useDroppable,
@@ -10,201 +12,923 @@ import {
   useSensors,
   type CollisionDetection,
   type KeyboardCoordinateGetter,
+  type DragEndEvent,
 } from "@dnd-kit/core";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import * as Y from "yjs";
 import {
-  statuses,
+  boardColumns,
+  taskColumn,
+  taskDuration,
+  type BoardColumn,
   type Id,
   type Item,
   type Project,
-  type Status,
 } from "@organify/core";
-import { statusLabels, TaskStatusIcon } from "./task-controls";
+import type { TaskRepositories, TaskSnapshot } from "@organify/storage";
+import { TaskStatusIcon } from "./task-controls";
+import { InterfaceIcon } from "./interface-icon";
+import { BoardDialog, Tags } from "./task-tags";
+import { ColumnEditor, ColumnIcon, CardActions } from "./board-dialogs";
+import { parseCapture } from "./quick-capture";
+import { sortTasks } from "./task-sort";
+import { isOverdue } from "./task-deadline";
+import { Button } from "./components/ui/button";
 
-const collisionDetection: CollisionDetection = (args) =>
-  args.pointerCoordinates ? pointerWithin(args) : closestCenter(args);
+type Settings = {
+  closed: Id[];
+  focus?: Id;
+  single: boolean;
+  density: "compact" | "normal" | "detailed";
+  dots: boolean;
+};
+function preferences(key: string): Settings {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (
+      saved &&
+      Array.isArray(saved.closed) &&
+      ["compact", "normal", "detailed"].includes(saved.density)
+    )
+      return saved;
+  } catch {
+    /* Local settings are optional. */
+  }
+  return { closed: [], single: false, density: "normal", dots: false };
+}
 
-const columnCoordinates: KeyboardCoordinateGetter = (
-  event,
-  { context, currentCoordinates },
-) => {
-  if (event.code !== "ArrowLeft" && event.code !== "ArrowRight") return;
-  event.preventDefault();
-  const status = context.over?.id ?? context.active?.data.current?.status;
-  const index = statuses.findIndex((value) => value === status);
-  const next = statuses[index + (event.code === "ArrowLeft" ? -1 : 1)];
-  const target = context.droppableRects.get(next);
-  const current = context.collisionRect;
-  if (index < 0 || !target || !current) return;
-
-  return {
-    x:
-      currentCoordinates.x +
-      target.left +
-      (target.width - current.width) / 2 -
-      current.left,
-    y:
-      currentCoordinates.y +
-      target.top +
-      (target.height - current.height) / 2 -
-      current.top,
-  };
+const collision: CollisionDetection = (args) => {
+  const columns = args.droppableContainers.filter(
+    (c) => c.data.current?.kind === "column",
+  );
+  if (!args.pointerCoordinates)
+    return closestCenter({ ...args, droppableContainers: columns });
+  const hits = pointerWithin(args);
+  if (args.active.data.current?.kind === "column")
+    return hits.filter(
+      (hit) => hit.data?.droppableContainer.data.current?.kind === "column",
+    );
+  return hits.sort(
+    (a, b) =>
+      Number(a.data?.droppableContainer.data.current?.kind === "column") -
+      Number(b.data?.droppableContainer.data.current?.kind === "column"),
+  );
 };
 
-function Card({
+const shortDate = new Intl.DateTimeFormat("es", {
+  day: "numeric",
+  month: "short",
+});
+const time = new Intl.DateTimeFormat("es", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
+// Decode only visible detailed cards. Never store a second copy of the note.
+function NotePreview({
   item,
-  project,
-  now,
-  open,
+  documents,
 }: {
   item: Item;
+  documents: TaskRepositories["documents"];
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [text, setText] = useState("");
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) {
+        stop?.();
+        stop = undefined;
+        return;
+      }
+      if (stop) return;
+      stop = documents.subscribe(
+        item.id,
+        (state) => {
+          if (!state) return;
+          const doc = new Y.Doc();
+          try {
+            Y.applyUpdate(doc, state);
+            const parts: string[] = [];
+            for (const node of doc
+              .getXmlFragment("default")
+              .createTreeWalker(() => true)) {
+              if (node instanceof Y.XmlText) {
+                for (const part of node.toDelta())
+                  if (typeof part.insert === "string") parts.push(part.insert);
+                if (parts.join(" ").length >= 160) break;
+              }
+            }
+            setText(parts.join(" ").trim().slice(0, 160));
+          } finally {
+            doc.destroy();
+          }
+        },
+        () => setText(""),
+      );
+    });
+    observer.observe(ref.current!);
+    return () => {
+      observer.disconnect();
+      stop?.();
+    };
+  }, [documents, item.id]);
+  return (
+    <span
+      ref={ref}
+      className={
+        "text-xs wrap-anywhere text-muted " +
+        (text || item.notes ? "line-clamp-3" : "absolute size-px")
+      }
+    >
+      {text || item.notes || " "}
+    </span>
+  );
+}
+function Card({
+  item,
+  column,
+  project,
+  now,
+  snapshot,
+  documents,
+  open,
+  options,
+  settings,
+  manual,
+}: {
+  item: Item;
+  column: BoardColumn;
   project?: Project;
   now: number;
-  open: (id: Id) => void;
+  snapshot: TaskSnapshot;
+  documents: TaskRepositories["documents"];
+  open: () => void;
+  options: () => void;
+  settings: Settings;
+  manual: boolean;
 }) {
-  const {
-    setNodeRef,
-    setActivatorNodeRef,
-    attributes,
-    listeners,
-    transform,
-    isDragging,
-  } = useDraggable({ id: item.id, data: { status: item.status } });
-
+  const drag = useDraggable({
+    id: item.id,
+    data: { kind: "task", column: column.id, title: item.title },
+  });
+  const drop = useDroppable({
+    id: "target/" + item.id,
+    data: { kind: "task", column: column.id, id: item.id, label: column.name },
+    disabled: !manual || !!column.sort,
+  });
+  const date = item.due ?? item.start;
+  const minutes = taskDuration(item, "estimatedMinutes");
+  const spent = taskDuration(item, "spentMinutes");
+  const details = settings.density === "detailed";
+  const compact = settings.density === "compact";
+  const target = drop.isOver && !drag.isDragging;
+  const rect = drop.rect.current;
+  const moving = drop.active?.rect.current.translated;
+  const below =
+    rect &&
+    moving &&
+    moving.top + moving.height / 2 > rect.top + rect.height / 2;
   return (
     <li
-      ref={setNodeRef}
-      data-task-shortcut={isDragging ? undefined : item.id}
-      className={`relative flex flex-wrap items-start gap-2 rounded-lg border border-line bg-paper p-3 shadow-xs ${isDragging ? "z-10" : ""}`}
-      style={{
-        transform: transform
-          ? `translate3d(${transform.x}px, ${transform.y}px, 0)`
-          : undefined,
-      }}
+      ref={drop.setNodeRef}
+      className={target ? (below ? "board-after" : "board-before") : ""}
     >
-      <div className="min-w-0 flex-1">
+      <div
+        ref={drag.setNodeRef}
+        data-task-shortcut={drag.isDragging ? undefined : item.id}
+        className={"board-card " + (drag.isDragging ? "opacity-40" : "")}
+      >
         <button
           type="button"
-          className="block w-full wrap-anywhere text-left text-sm font-semibold hover:underline"
-          onClick={() => open(item.id)}
+          ref={drag.setActivatorNodeRef}
+          className="board-card-body"
+          {...drag.attributes}
+          {...drag.listeners}
+          onKeyDown={(event) => {
+            // Enter opens the task. Space picks it up for keyboard dragging.
+            if (event.key !== "Enter") drag.listeners?.onKeyDown?.(event);
+          }}
+          onClick={open}
         >
-          {item.title}
-        </button>
-        {project && (
-          <span className="mt-2 flex items-center gap-1.5 text-xs text-muted">
+          <Tags
+            tags={snapshot.tags}
+            ids={item.tagIds}
+            dots={settings.dots || compact}
+          />
+          <span className="flex items-start gap-1.5">
             <span
-              aria-hidden="true"
-              className="project-dot"
-              style={{ backgroundColor: project.color }}
-            />
-            <span className="min-w-0 wrap-anywhere">{project.name}</span>
+              className={
+                "min-w-0 flex-1 text-sm font-semibold wrap-anywhere " +
+                (item.status === "done" ? "text-muted line-through" : "")
+              }
+            >
+              {item.title}
+            </span>
+            <TaskStatusIcon item={item} now={now} />
           </span>
-        )}
+          {project && (
+            <span className="flex items-center gap-1.5 text-xs text-muted">
+              <span
+                className="project-dot"
+                style={{ backgroundColor: project.color }}
+              />
+              <span className="min-w-0 wrap-anywhere">{project.name}</span>
+            </span>
+          )}
+          {details && <NotePreview item={item} documents={documents} />}
+          {(!compact || date) && (
+            <span className="board-card-meta">
+              {date && (
+                <span className={isOverdue(item, now) ? "text-danger" : ""}>
+                  <InterfaceIcon name="calendar" className="size-3.5" />
+                  {shortDate.format(new Date(date))}
+                  {!item.allDay && " · " + time.format(new Date(date))}
+                </span>
+              )}
+              {!compact && minutes !== undefined && (
+                <span>
+                  <InterfaceIcon name="clock" className="size-3.5" />
+                  {minutes} min
+                </span>
+              )}
+              {details && spent !== undefined && (
+                <span>Invertidos · {spent} min</span>
+              )}
+              {!compact && item.recurrence && (
+                <span>
+                  <InterfaceIcon name="reset" className="size-3.5" />
+                  Recurrente
+                </span>
+              )}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          aria-label={"Opciones de " + item.title}
+          className="board-icon absolute top-1 right-1"
+          onClick={options}
+        >
+          <InterfaceIcon name="more" className="size-5 stroke-[3]" />
+        </button>
       </div>
-      <TaskStatusIcon item={item} now={now} />
-      <button
-        type="button"
-        ref={setActivatorNodeRef}
-        className="touch-none cursor-grab rounded px-2 text-muted active:cursor-grabbing"
-        {...attributes}
-        {...listeners}
-        aria-label={`Mover ${item.title}`}
-      >
-        <span aria-hidden="true">⠿</span>
-      </button>
     </li>
   );
 }
 
 function Column({
-  status,
-  items,
-  projects,
-  now,
-  open,
+  column,
+  count,
+  total,
+  closed,
+  single,
+  toggle,
+  edit,
+  children,
 }: {
-  status: Status;
-  items: Item[];
-  projects: ReadonlyMap<Id, Project>;
-  now: number;
-  open: (id: Id) => void;
+  column: BoardColumn;
+  count: number;
+  total: number;
+  closed: boolean;
+  single: boolean;
+  toggle: () => void;
+  edit: () => void;
+  children: ReactNode;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: status });
+  const { setNodeRef, isOver } = useDroppable({
+    id: "lane/" + column.id,
+    data: { kind: "column", column: column.id, label: column.name },
+  });
+  const drag = useDraggable({
+    id: "column/" + column.id,
+    data: { kind: "column", column: column.id, title: column.name },
+    disabled: single,
+  });
+  const exceeded = column.limit && total > column.limit;
   return (
     <section
       ref={setNodeRef}
-      className={`min-h-44 min-w-48 flex-1 rounded-lg border p-2.5 ${isOver ? "border-primary bg-tint" : "border-line bg-panel"}`}
+      className={
+        "board-column " +
+        (closed ? "is-closed " : "") +
+        (isOver ? "is-over " : "") +
+        (drag.isDragging ? "opacity-50" : "")
+      }
+      aria-label={column.name}
+      data-column={column.id}
     >
-      <h2 className="mb-2 flex items-center justify-between gap-2 px-1 text-xs font-semibold text-muted">
-        {statusLabels[status]}
-        <span className="task-count">{items.length}</span>
-      </h2>
-      <ul className="grid gap-2">
-        {items.map((item) => (
-          <Card
-            key={item.id}
-            item={item}
-            now={now}
-            project={item.projectId ? projects.get(item.projectId) : undefined}
-            open={open}
-          />
-        ))}
-      </ul>
-      {!items.length && (
-        <p className="px-1 py-2 text-xs text-muted">Sin tareas</p>
-      )}
+      <div className="board-column-head" ref={drag.setNodeRef}>
+        {!closed && !single && (
+          <button
+            type="button"
+            ref={drag.setActivatorNodeRef}
+            className="board-icon touch-none cursor-grab active:cursor-grabbing"
+            {...drag.attributes}
+            {...drag.listeners}
+            aria-label={"Mover columna " + column.name}
+          >
+            <InterfaceIcon name="grip" className="size-4 stroke-[3]" />
+          </button>
+        )}
+        <h3 className="min-w-0 flex-1">
+          <button
+            type="button"
+            className="board-heading"
+            onClick={single ? edit : toggle}
+            aria-expanded={single ? undefined : !closed}
+            aria-label={
+              (single ? "Configurar " : closed ? "Expandir " : "Contraer ") +
+              column.name
+            }
+          >
+            <ColumnIcon column={column} />
+            <span className="min-w-0 wrap-anywhere">{column.name}</span>
+            <span
+              className={
+                "task-count shrink-0 " +
+                (exceeded ? "bg-danger/10 text-danger" : "")
+              }
+              title={
+                exceeded
+                  ? "Límite superado · " + total + " tareas"
+                  : total + " tareas"
+              }
+            >
+              {count}
+              {column.limit ? " / " + column.limit : ""}
+            </span>
+            {!single && (
+              <InterfaceIcon
+                name="chevron"
+                className={
+                  "size-3.5 shrink-0 text-muted " + (closed ? "-rotate-90" : "")
+                }
+              />
+            )}
+          </button>
+        </h3>
+        {!closed && (
+          <button
+            type="button"
+            aria-label={"Opciones de columna " + column.name}
+            onClick={edit}
+            className="board-icon"
+          >
+            <InterfaceIcon name="more" className="size-5 stroke-[3]" />
+          </button>
+        )}
+      </div>
+      {!closed && children}
     </section>
+  );
+}
+
+function QuickCard({
+  column,
+  create,
+}: {
+  column: BoardColumn;
+  create: (title: string) => Promise<boolean>;
+}) {
+  const [title, setTitle] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  if (title === undefined)
+    return (
+      <button
+        type="button"
+        className="nav-link flex w-full items-center gap-2 text-sm"
+        onClick={() => setTitle("")}
+      >
+        <InterfaceIcon name="plus" />
+        Añadir tarea
+      </button>
+    );
+  return (
+    <form
+      className="grid gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!title.trim() || busy) return;
+        setBusy(true);
+        if (await create(title)) setTitle(undefined);
+        setBusy(false);
+      }}
+    >
+      <input
+        autoFocus
+        className="field min-w-0"
+        aria-label={"Nueva tarea en " + column.name}
+        placeholder="Título de la tarea"
+        required
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setTitle(undefined);
+        }}
+      />
+      <div className="flex gap-2">
+        <Button disabled={busy || !title.trim()}>Añadir</Button>
+        <button
+          type="button"
+          className="nav-link"
+          onClick={() => setTitle(undefined)}
+        >
+          Cancelar
+        </button>
+      </div>
+    </form>
   );
 }
 
 export function Board({
   items,
+  snapshot,
+  projectId,
   projects,
   now,
   open,
-  move,
+  repositories,
+  activeTags,
+  preferenceKey,
+  quickCapture,
+  manual,
+  write,
+  remove,
+  duplicate,
+  editAfterCreate,
   expanded = false,
 }: {
   items: Item[];
+  snapshot: TaskSnapshot;
+  projectId?: Id;
   projects: ReadonlyMap<Id, Project>;
   now: number;
-  open: (id: Id) => void;
-  move: (id: Id, status: Status) => void;
+  open: (id: Id, edit?: boolean, title?: string) => void;
+  repositories: TaskRepositories;
+  activeTags: Id[];
+  preferenceKey: string;
+  quickCapture?: ReactNode;
+  manual: boolean;
+  write: (fn: () => Promise<unknown>, message: string) => Promise<boolean>;
+  remove: (item: Item) => void;
+  duplicate: (id: Id) => void;
+  editAfterCreate: boolean;
   expanded?: boolean;
 }) {
+  const key = "organify.board." + preferenceKey;
+  const [prefs, setPrefs] = useState(() => preferences(key));
+  function change(patch: Partial<Settings>) {
+    const next = { ...prefs, ...patch };
+    setPrefs(next);
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      /* Still works in memory. */
+    }
+  }
+  const container = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) =>
+      setNarrow(entry.contentRect.width < 640),
+    );
+    observer.observe(container.current!);
+    return () => observer.disconnect();
+  }, []);
+  const single = narrow && prefs.single;
+  const reveal = useRef<Id>(null);
+  useEffect(() => {
+    if (!reveal.current) return;
+    const lane = Array.from(
+      container.current?.querySelectorAll<HTMLElement>("[data-column]") ?? [],
+    ).find((el) => el.dataset.column === reveal.current);
+    if (lane) {
+      lane.scrollIntoView({ block: "nearest", inline: "nearest" });
+      reveal.current = null;
+    }
+  }, [snapshot.boards, prefs.focus]);
+  const [editing, setEditing] = useState<Id>();
+  const [options, setOptions] = useState(false);
+  const [action, setAction] = useState<Id>();
+  const [dragging, setDragging] = useState<string>();
+  const start = useRef<{ x: number; y: number }>(null);
+  const columns = boardColumns(snapshot, projectId);
+  const visible = columns.filter((c) => !c.archived);
+  const selected = visible.find((c) => c.id === prefs.focus) ?? visible[0];
+  const index = visible.indexOf(selected);
+  const store = repositories.board;
+  const current = items.find((t) => t.id === action);
+  const grouped = new Map(visible.map((c) => [c.id, [] as Item[]]));
+  const totals = new Map<Id, number>();
+  for (const t of snapshot.items) {
+    if (projectId && t.projectId !== projectId) continue;
+    const id = taskColumn(t, columns, projectId);
+    totals.set(id, (totals.get(id) ?? 0) + 1);
+  }
+  for (const t of items)
+    grouped.get(taskColumn(t, columns, projectId))?.push(t);
+  const coordinateGetter: KeyboardCoordinateGetter = (
+    e,
+    { context, currentCoordinates },
+  ) => {
+    const dir =
+      e.code === "ArrowLeft" || e.code === "ArrowUp"
+        ? -1
+        : e.code === "ArrowRight" || e.code === "ArrowDown"
+          ? 1
+          : 0;
+    if (!dir) return;
+    e.preventDefault();
+    const id =
+      context.over?.data.current?.column ??
+      context.active?.data.current?.column;
+    const next = visible[visible.findIndex((c) => c.id === id) + dir];
+    const target = next && context.droppableRects.get("lane/" + next.id);
+    const rect = context.collisionRect;
+    if (!target || !rect) return;
+    return {
+      x:
+        currentCoordinates.x +
+        target.left +
+        (target.width - rect.width) / 2 -
+        rect.left,
+      y:
+        currentCoordinates.y +
+        target.top +
+        (target.height - rect.height) / 2 -
+        rect.top,
+    };
+  };
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: columnCoordinates }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 250, tolerance: 7 },
+    }),
+    useSensor(KeyboardSensor, { coordinateGetter }),
   );
-
+  function place(id: Id, to: Id, relative?: { id: Id; after: boolean }) {
+    return write(
+      () => store.place(id, projectId, to, relative),
+      "Tarea movida.",
+    );
+  }
+  function finish({ active, over }: DragEndEvent) {
+    setDragging(undefined);
+    const to = over?.data.current?.column;
+    if (!over || !to) return;
+    if (active.data.current?.kind === "column") {
+      const from = columns.find((c) => c.id === active.data.current?.column);
+      if (from && to !== from.id)
+        void write(
+          () =>
+            store.saveColumn(
+              projectId,
+              from,
+              columns.findIndex((c) => c.id === to),
+            ),
+          "Columna movida.",
+        );
+      return;
+    }
+    const rect = active.rect.current.translated;
+    const anchor = over.data.current?.id;
+    if (anchor === active.id) return;
+    void place(
+      String(active.id),
+      to,
+      anchor && rect
+        ? {
+            id: anchor,
+            after:
+              rect.top + rect.height / 2 > over.rect.top + over.rect.height / 2,
+          }
+        : undefined,
+    );
+  }
+  function step(delta: number) {
+    const c = visible[index + delta];
+    if (c) change({ focus: c.id });
+  }
+  const editColumn = columns.find((c) => c.id === editing);
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={collisionDetection}
-      accessibility={{
-        screenReaderInstructions: {
-          draggable:
-            "Pulsa Espacio para coger la tarjeta. Usa las flechas izquierda y derecha para cambiar de columna. Pulsa Espacio para soltar o Escape para cancelar.",
-        },
-      }}
-      onDragEnd={({ active, over }) => {
-        const status = statuses.find((value) => value === over?.id);
-        if (status && typeof active.id === "string") move(active.id, status);
-      }}
+    <div
+      ref={container}
+      className={"organify-board " + (expanded ? "min-h-full" : "")}
+      data-density={prefs.density}
+      data-mobile={narrow}
+      data-single={single}
     >
-      <div
-        className={`flex items-stretch gap-3 overflow-x-auto pb-3 ${expanded ? "min-h-full" : ""}`}
-      >
-        {statuses.map((status) => (
-          <Column
-            key={status}
-            status={status}
-            items={items.filter((item) => item.status === status)}
-            projects={projects}
-            now={now}
-            open={open}
-          />
-        ))}
+      <div className="board-tools mb-3 flex flex-wrap items-center justify-between gap-2">
+        {quickCapture}
+        <button
+          type="button"
+          className="topbar-button gap-1.5 px-3"
+          onClick={() => setOptions(true)}
+        >
+          <InterfaceIcon name="settings" />
+          Vista
+        </button>
+        <Button
+          type="button"
+          className="gap-1.5 px-3 text-xs"
+          onClick={() => setEditing("new")}
+        >
+          <InterfaceIcon name="plus" />
+          Añadir columna
+        </Button>
       </div>
-    </DndContext>
+      {single && (
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <button
+            className="board-icon"
+            disabled={!index}
+            aria-label="Columna anterior"
+            onClick={() => step(-1)}
+          >
+            <InterfaceIcon name="chevron" className="size-4 rotate-90" />
+          </button>
+          <select
+            aria-label="Columna visible"
+            className="field min-w-0 flex-1"
+            value={selected.id}
+            onChange={(e) => change({ focus: e.target.value })}
+          >
+            {visible.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} · {grouped.get(c.id)?.length}
+              </option>
+            ))}
+          </select>
+          <button
+            className="board-icon"
+            disabled={index === visible.length - 1}
+            aria-label="Siguiente columna"
+            onClick={() => step(1)}
+          >
+            <InterfaceIcon name="chevron" className="size-4 -rotate-90" />
+          </button>
+        </div>
+      )}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={collision}
+        accessibility={{
+          announcements: {
+            onDragStart: ({ active }) =>
+              "Moviendo " + active.data.current?.title,
+            onDragOver: ({ over }) =>
+              over
+                ? "Destino, " + over.data.current?.label
+                : "Fuera del tablero",
+            onDragEnd: ({ over }) =>
+              over
+                ? "Soltado en " + over.data.current?.label
+                : "Movimiento cancelado",
+            onDragCancel: () => "Movimiento cancelado",
+          },
+          screenReaderInstructions: {
+            draggable:
+              "Pulsa Espacio para coger. Usa las flechas para cambiar de columna. Pulsa Espacio para soltar o Escape para cancelar.",
+          },
+        }}
+        onDragStart={(e) => {
+          start.current = null;
+          setDragging(e.active.data.current?.title);
+        }}
+        onDragCancel={() => setDragging(undefined)}
+        onDragEnd={finish}
+      >
+        <div
+          className="board-lanes"
+          onTouchStart={(e) => {
+            if (
+              single &&
+              !(e.target as Element).closest(
+                "button.board-icon,input,select",
+              ) &&
+              e.touches.length === 1
+            )
+              start.current = {
+                x: e.touches[0].clientX,
+                y: e.touches[0].clientY,
+              };
+          }}
+          onTouchCancel={() => {
+            start.current = null;
+          }}
+          onTouchEnd={(e) => {
+            const origin = start.current;
+            start.current = null;
+            if (!origin || !single || dragging) return;
+            const dx = e.changedTouches[0].clientX - origin.x,
+              dy = e.changedTouches[0].clientY - origin.y;
+            if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.6)
+              step(dx < 0 ? 1 : -1);
+          }}
+        >
+          {(single ? [selected] : visible).map((column) => {
+            const list = grouped.get(column.id)!;
+            const closed = !single && prefs.closed.includes(column.id);
+            const ordered = column.sort
+              ? sortTasks(list, column.sort, false)
+              : list;
+            return (
+              <Column
+                key={column.id}
+                column={column}
+                closed={closed}
+                single={single}
+                count={list.length}
+                total={totals.get(column.id) ?? 0}
+                toggle={() =>
+                  change({
+                    closed: closed
+                      ? prefs.closed.filter((id) => id !== column.id)
+                      : [...prefs.closed, column.id],
+                  })
+                }
+                edit={() => setEditing(column.id)}
+              >
+                <ul className="grid gap-2">
+                  {ordered.map((item) => (
+                    <Card
+                      key={item.id}
+                      item={item}
+                      column={column}
+                      snapshot={snapshot}
+                      documents={repositories.documents}
+                      project={
+                        !projectId && item.projectId
+                          ? projects.get(item.projectId)
+                          : undefined
+                      }
+                      now={now}
+                      open={() => open(item.id)}
+                      options={() => setAction(item.id)}
+                      settings={prefs}
+                      manual={manual}
+                    />
+                  ))}
+                </ul>
+                {!list.length && (
+                  <p className="px-2 py-1 text-xs text-muted">
+                    {totals.get(column.id) ? "Sin coincidencias" : "Sin tareas"}
+                  </p>
+                )}
+                <QuickCard
+                  column={column}
+                  create={(title) =>
+                    write(async () => {
+                      const task = parseCapture(title);
+                      const id = await repositories.items.create({
+                        ...task,
+                        projectId,
+                        columnId: column.id,
+                        tagIds: activeTags,
+                      });
+                      if (editAfterCreate) open(id, true, task.title);
+                    }, "Tarea creada.")
+                  }
+                />
+              </Column>
+            );
+          })}
+        </div>
+        <DragOverlay dropAnimation={null}>
+          {dragging && (
+            <div className="rounded-lg border border-primary bg-paper p-3 text-sm font-semibold wrap-anywhere shadow-lg">
+              {dragging}
+            </div>
+          )}
+        </DragOverlay>
+      </DndContext>
+      {options && (
+        <BoardDialog title="Vista del tablero" close={() => setOptions(false)}>
+          <div className="grid gap-4 text-sm">
+            <label className="grid gap-1">
+              En móvil
+              <select
+                className="field"
+                value={prefs.single ? "single" : "list"}
+                onChange={(e) =>
+                  change({ single: e.target.value === "single" })
+                }
+              >
+                <option value="list">Columnas desplegables</option>
+                <option value="single">Una columna por pantalla</option>
+              </select>
+            </label>
+            <label className="grid gap-1">
+              Tarjetas
+              <select
+                className="field"
+                value={prefs.density}
+                onChange={(e) =>
+                  change({ density: e.target.value as Settings["density"] })
+                }
+              >
+                <option value="compact">Compactas</option>
+                <option value="normal">Normales</option>
+                <option value="detailed">Detalladas</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={prefs.dots}
+                onChange={(e) => change({ dots: e.target.checked })}
+              />
+              Mostrar etiquetas solo con color
+            </label>
+            {!single && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  className="nav-link"
+                  onClick={() => change({ closed: [] })}
+                >
+                  Expandir todas
+                </button>
+                <button
+                  className="nav-link"
+                  onClick={() => change({ closed: visible.map((c) => c.id) })}
+                >
+                  Contraer todas
+                </button>
+              </div>
+            )}
+            {columns.some((c) => c.archived) && (
+              <div className="grid gap-1">
+                <span className="font-semibold">Columnas archivadas</span>
+                {columns
+                  .filter((c) => c.archived)
+                  .map((c) => (
+                    <button
+                      key={c.id}
+                      className="nav-link flex items-center gap-2"
+                      onClick={() => {
+                        setOptions(false);
+                        setEditing(c.id);
+                      }}
+                    >
+                      <ColumnIcon column={c} />
+                      {c.name}
+                    </button>
+                  ))}
+              </div>
+            )}
+            <Button
+              className="justify-self-end"
+              onClick={() => setOptions(false)}
+            >
+              Listo
+            </Button>
+          </div>
+        </BoardDialog>
+      )}
+      {editing && (editing === "new" || editColumn) && (
+        <ColumnEditor
+          store={store}
+          projectId={projectId}
+          column={editColumn}
+          columns={columns}
+          close={() => setEditing(undefined)}
+          saved={(id) => {
+            reveal.current = id;
+            change({ focus: id, closed: prefs.closed.filter((c) => c !== id) });
+          }}
+        />
+      )}
+      {current && (
+        <CardActions
+          item={current}
+          tags={snapshot.tags}
+          store={store}
+          current={taskColumn(current, columns, projectId)}
+          columns={visible}
+          close={() => setAction(undefined)}
+          update={(to, tagIds) =>
+            !to && !tagIds
+              ? Promise.resolve(true)
+              : write(
+                  () =>
+                    to
+                      ? store.place(
+                          current.id,
+                          projectId,
+                          to,
+                          undefined,
+                          tagIds,
+                        )
+                      : repositories.items.update(current.id, { tagIds }),
+                  to ? "Tarea movida." : "Etiquetas actualizadas.",
+                )
+          }
+          edit={() => open(current.id, true)}
+          duplicate={() => duplicate(current.id)}
+          remove={() => remove(current)}
+        />
+      )}
+    </div>
   );
 }

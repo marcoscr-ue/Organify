@@ -16,6 +16,39 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    version: "0.21.0",
+    date: "2026-12-12",
+    changes: [
+      introduced(
+        "Crea columnas en el tablero del espacio y en cada proyecto. Elige nombre, color, icono, orden y límite de tareas. Vincula cada columna a Pendiente, En curso o Hecha para mantener el estado al día en todas las vistas.",
+      ),
+      introduced(
+        "Asigna etiquetas de colores desde la tarjeta o el editor de tareas. Combina varias etiquetas al filtrar en Tareas, Tablero y Calendario.",
+      ),
+      introduced(
+        "Pulsa T sobre una tarea en Tareas, Tablero o Calendario para buscar, crear y asignar etiquetas. Cambia la tecla en Ajustes → Atajos de teclado.",
+      ),
+      improved(
+        "En Inicio, el número de proyectos aparece junto al título en móvil. Preferencias y Añadir proyecto comparten la fila siguiente.",
+      ),
+      updated(
+        "Añade tareas directamente a cada columna. Haz clic en una tarjeta para abrirla o arrástrala desde cualquier parte para moverla. También puedes reordenar y plegar columnas o archivar las personalizadas sin perder sus tareas.",
+      ),
+      updated(
+        "En Tablero → Vista, elige tarjetas compactas, normales o detalladas. Las detalladas muestran una vista previa de la descripción y el tiempo empleado.",
+      ),
+      improved(
+        "En móvil, elige entre columnas desplegables o una columna por pantalla con deslizamiento lateral. Para mover una tarea, mantén pulsada la tarjeta y arrástrala o usa «Mover a» en su menú.",
+      ),
+      updated(
+        "Los archivos de Organify conservan las columnas personalizadas y las etiquetas al exportar e importar tareas.",
+      ),
+      improved(
+        "Organify envía menos datos al sincronizar tareas nuevas y recuerda en cada dispositivo cómo prefieres ver el tablero.",
+      ),
+    ],
+  },
+  {
     version: "0.20.0",
     date: "2026-12-07",
     changes: [

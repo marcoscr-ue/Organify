@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
+import { version } from "../package.json";
 import { releaseNotes, releases } from "./release-history";
+
+it("incluye notas para la versión común de la PWA y Android", () => {
+  expect(releases.find((entry) => !entry.windowsOnly)?.version).toBe(version);
+  for (const platform of ["pwa", "android"])
+    expect(releaseNotes(version, platform)).toContain("- ");
+});
 
 it("genera las notas con los textos del historial y sin las etiquetas de categoría", () => {
   const release = releases.find(({ version }) => version === "0.19.0")!;

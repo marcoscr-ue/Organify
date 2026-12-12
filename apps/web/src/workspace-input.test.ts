@@ -12,6 +12,7 @@ describe("atajos del espacio de trabajo", () => {
     delete: "c",
     duplicate: "d",
     mark: "m",
+    tag: "t",
     create: "n",
     sidebar: "s",
   };
@@ -23,6 +24,7 @@ describe("atajos del espacio de trabajo", () => {
       delete: "r",
       duplicate: "d",
       mark: "m",
+      tag: "t",
       create: "n",
       sidebar: "s",
     });
@@ -49,6 +51,21 @@ describe("atajos del espacio de trabajo", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("añade T para etiquetar sin desplazar otra asignación y respeta su desactivación", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => JSON.stringify({ rename: "t" }),
+    });
+    expect(readShortcuts()).toMatchObject({ rename: "t", tag: null });
+    expect(remapShortcut(defaults, "tag", "m")).toMatchObject({
+      tag: "m",
+      mark: null,
+    });
+    vi.stubGlobal("localStorage", {
+      getItem: () => JSON.stringify({ tag: null }),
+    });
+    expect(readShortcuts().tag).toBeNull();
   });
 
   it("añade M para marcar respetando las asignaciones anteriores y permite reasignarla", () => {

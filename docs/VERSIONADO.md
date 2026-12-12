@@ -6,6 +6,19 @@ Los parches exclusivos de Windows pueden avanzar la versión técnica de escrito
 
 ## Cambios de sincronización
 
+### 0.21.0
+
+Web, Windows y Android usan la versión `0.21.0`. El APK de distribución genera `versionName` 0.21.0 y `versionCode` 21000.
+
+- El atajo local `tag` usa T por defecto si está libre. Las asignaciones anteriores y las acciones desactivadas se conservan. Los clientes anteriores desconocen el atajo y pueden omitirlo al volver a guardar sus preferencias.
+
+- El Tablero mantiene el protocolo 1, el cifrado, el esquema de IndexedDB y las RPC. No requiere migraciones de Supabase ni despliegue simultáneo. Usa réplicas reservadas de tipo `item` con los identificadores `board/tags`, `board/all` y `board/<proyecto>`. Cada etiqueta o columna se guarda en un campo `b:<id>`, con `null` para su retirada. Dos ediciones simultáneas de la misma definición se resuelven por el orden de operaciones existente. Las tres columnas de estado no generan operaciones hasta personalizarlas.
+- La tarea conserva `status`, `order` y `tagIds` (el conjunto completo de etiquetas se resuelve como un campo). Las referencias opcionales `boardColumn` y `projectColumn` viajan en `props` al crear la tarea y como campos `prop:*` en ediciones posteriores. Los clientes anteriores conservan estas operaciones y muestran las tareas por estado. Si una definición falta, está archivada o no coincide con el estado, la tarjeta se muestra en su columna de estado. Una etiqueta eliminada deja de mostrarse sin reescribir cada tarea. Los cambios de estado de una columna y los traslados explícitos afectan a las tareas conocidas al confirmar en ese dispositivo.
+- En las altas se omiten los valores indefinidos y los valores iniciales vacíos de notas, propiedades y etiquetas que ya reconstruye el lector anterior. Los borrados explícitos posteriores siguen viajando. No se compacta ni modifica el historial cifrado existente. Los pliegues, la densidad, el formato de etiquetas y la navegación móvil son preferencias locales por cuenta, espacio y tablero.
+- Los archivos de intercambio mantienen `formatVersion: 1` y aceptan `boardData` opcional. Al importar se reasignan los identificadores de columnas personalizadas, proyectos y etiquetas. Los clientes anteriores pueden importar las tareas por estado, pero no restauran las definiciones del tablero desde el archivo. Usar un cliente actualizado para conservarlas.
+
+### Versiones anteriores
+
 - La 0.20.0 introduce el archivo local `.organify.json` con `formatVersion: 1`, independiente del protocolo de sincronización. El archivo describe contenidos actuales y usa identificadores propios para referenciar los proyectos. La importación crea identificadores nuevos y registra altas y campos que ya se enviaban por el protocolo 1, incluidos `doc:*`, `routine:*` y `event:*`. Los clientes anteriores conservan y reconstruyen los campos según la compatibilidad de cada tipo. Se mantienen los esquemas de IndexedDB, el cifrado y las RPC. No requiere migraciones de Supabase ni despliegue coordinado. El APK de distribución genera `versionCode` 20000.
 
 - Las sesiones adicionales usan claves locales propias por proyecto y cuenta, con la última sesión seleccionada en una preferencia del dispositivo. La sesión anterior por URL sigue disponible para su cuenta y se reconoce desde el selector. Al volver a un cliente anterior, este recupera únicamente la sesión del formato anterior. Las sesiones por cuenta quedan disponibles al actualizar de nuevo. Los tokens renovables se guardan al marcar mantener sesión y cambiar de cuenta conserva las otras sesiones. Cerrar sesión retira únicamente la elegida. Se mantienen el protocolo 1, los formatos de operaciones y cifrado, las bases de datos y las RPC. No requiere migraciones de Supabase ni despliegue coordinado.
