@@ -643,11 +643,10 @@ export function HomeDashboard({
           <div>
             <h2 id="projects-section-title">Proyectos</h2>
           </div>
+          <span className="dashboard-section-meta ml-auto self-center">
+            {projects.length} {projects.length === 1 ? "proyecto" : "proyectos"}
+          </span>
           <div className="dashboard-actions">
-            <span className="dashboard-section-meta">
-              {projects.length}{" "}
-              {projects.length === 1 ? "proyecto" : "proyectos"}
-            </span>
             <SectionPreferences
               label="Proyectos"
               rows={projectRows}

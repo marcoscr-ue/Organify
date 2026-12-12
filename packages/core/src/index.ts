@@ -39,7 +39,10 @@ export function isProjectColor(value: unknown): value is string {
   return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 }
 
-export type NewItem = Pick<Item, "title" | "projectId" | "start" | "allDay">;
+export type NewItem = Pick<Item, "title" | "projectId" | "start" | "allDay"> & {
+  columnId?: Id;
+  tagIds?: Id[];
+};
 export const taskDurationFields = ["estimatedMinutes", "spentMinutes"] as const;
 type TaskDurationField = (typeof taskDurationFields)[number];
 
@@ -58,7 +61,14 @@ export function taskDuration(
 export type ItemChanges = Partial<
   Pick<
     Item,
-    "title" | "notes" | "projectId" | "start" | "due" | "allDay" | "recurrence"
+    | "title"
+    | "notes"
+    | "tagIds"
+    | "projectId"
+    | "start"
+    | "due"
+    | "allDay"
+    | "recurrence"
   >
 > &
   Partial<Record<TaskDurationField, number | undefined>>;
@@ -97,3 +107,4 @@ export * from "./operations";
 export * from "./routines";
 export * from "./events";
 export * from "./appearance";
+export * from "./board";

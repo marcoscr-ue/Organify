@@ -17,6 +17,7 @@ import {
   type Item,
   type ItemChanges,
   type Project,
+  type TaskTag,
 } from "@organify/core";
 import { localStamp, scheduleChanges, shiftSeries } from "./calendar-schedule";
 import { calendarZone, type EventShortcutAction } from "./events";
@@ -38,6 +39,7 @@ export type CalendarPosition = { view: string; date: string };
 
 export function CalendarView({
   items,
+  tags,
   events,
   projects,
   open,
@@ -50,6 +52,7 @@ export function CalendarView({
   bindings,
 }: {
   items: Item[];
+  tags: TaskTag[];
   events: CalendarEvent[];
   projects: ReadonlyMap<Id, Project>;
   open: (id: Id) => void;
@@ -69,7 +72,12 @@ export function CalendarView({
 }) {
   const calendar = useRef<FullCalendar>(null);
   useWorkspaceShortcuts(bindings, (action) => {
-    if (action === "sidebar" || action === "create" || action === "mark")
+    if (
+      action === "sidebar" ||
+      action === "create" ||
+      action === "mark" ||
+      action === "tag"
+    )
       return;
     const target = shortcutTarget("event");
     const id = target?.dataset.eventShortcut;
@@ -148,7 +156,7 @@ export function CalendarView({
               };
             });
             complete([
-              ...taskEvents(items, projects, start, end),
+              ...taskEvents(items, projects, start, end, tags),
               ...commitments,
             ]);
           } catch (error) {

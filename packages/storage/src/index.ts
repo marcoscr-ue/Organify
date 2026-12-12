@@ -2,6 +2,9 @@ import type {
   Appearance,
   Id,
   Item,
+  BoardData,
+  BoardColumn,
+  TaskTag,
   ItemChanges,
   NewItem,
   Inbox,
@@ -42,7 +45,7 @@ export interface EventFutureImpact {
   revision: string;
 }
 
-export interface TaskSnapshot {
+export interface TaskSnapshot extends BoardData {
   items: Item[];
   projects: Project[];
   routines: Routine[];
@@ -60,6 +63,27 @@ export interface SavedView {
 }
 
 export interface TaskRepositories {
+  board: {
+    saveTag(tag: Omit<TaskTag, "id"> & { id?: Id }): Promise<Id>;
+    removeTag(id: Id): Promise<void>;
+    saveColumn(
+      projectId: Id | undefined,
+      column: Omit<BoardColumn, "id" | "order"> & { id?: Id },
+      position: number,
+    ): Promise<Id>;
+    removeColumn(
+      projectId: Id | undefined,
+      id: Id,
+      destination?: Id,
+    ): Promise<void>;
+    place(
+      id: Id,
+      projectId: Id | undefined,
+      columnId: Id,
+      relative?: { id: Id; after: boolean },
+      tagIds?: Id[],
+    ): Promise<void>;
+  };
   transfer: {
     export(
       workspaceName: string,

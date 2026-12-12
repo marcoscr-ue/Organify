@@ -63,6 +63,15 @@ export async function record(
       if (
         field === "id" ||
         field === "deletedAt" ||
+        // Only omit defaults on creation. A later clear must reach every replica.
+        (!previous &&
+          (value === undefined ||
+            (entity === "item" &&
+              ((field === "notes" && value === "") ||
+                (field === "tagIds" && Array.isArray(value) && !value.length) ||
+                (field === "props" &&
+                  value &&
+                  !Object.keys(value).length))))) ||
         (previous && Object.is(oldFields.get(field), value))
       )
         continue;
