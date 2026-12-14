@@ -22,6 +22,7 @@ import { CardSettings } from "./card-settings";
 import { PwaSettings } from "./pwa-settings";
 import { ShortcutSettings } from "./shortcut-settings";
 import type { SyncStatus } from "./sync-settings";
+import { quotaMessages } from "./sync-connection";
 import type { WorkspacePreferences } from "./workspace-shortcuts";
 import {
   fontSizes,
@@ -284,6 +285,7 @@ function AppDialog({
   triggerClass,
   wide = false,
   dialogRef,
+  onClose,
   children,
 }: {
   title: string;
@@ -293,6 +295,7 @@ function AppDialog({
   triggerClass: string;
   wide?: boolean;
   dialogRef?: RefObject<HTMLDialogElement | null>;
+  onClose?: () => void;
   children: ReactNode;
 }) {
   const internalDialog = useRef<HTMLDialogElement>(null);
@@ -312,6 +315,7 @@ function AppDialog({
       </button>
       <Dialog
         ref={dialog}
+        onClose={onClose}
         aria-labelledby={titleId}
         className={`${dialogClass} ${wide ? "w-[min(60rem,calc(100%-1.5rem))]" : "w-[min(32rem,calc(100%-2rem))]"}`}
       >
@@ -661,6 +665,7 @@ export function ReleaseNotes() {
 }
 
 const syncStatusLabel: Record<SyncStatus, string> = {
+  ...quotaMessages,
   inactive: "Sincronización inactiva",
   pending: "Conectando con la sincronización",
   synced: "Sincronización al día",
@@ -674,7 +679,7 @@ function SyncBadge({ status }: { status: SyncStatus }) {
       className={`absolute -bottom-1 -right-1 size-3.5 rounded-full ring-1 ring-paper ${
         status === "synced"
           ? "bg-emerald-700 text-white"
-          : status === "error"
+          : status === "error" || status in quotaMessages
             ? "bg-red-700 text-white"
             : "bg-paper text-muted"
       }`}
@@ -687,7 +692,7 @@ function SyncBadge({ status }: { status: SyncStatus }) {
     >
       {status === "synced" ? (
         <path d="m4 8 2.5 2.5L12 5" />
-      ) : status === "error" ? (
+      ) : status === "error" || status in quotaMessages ? (
         <path d="M8 4.5v4m0 2.8h.01" />
       ) : (
         <path d="m3 3 10 10M7 4.5a9 9 0 0 1 7 2m-12 0 2-1.2M4 9a6 6 0 0 1 2.3-1.2m3.7 0L12 9m-6 2.4a3 3 0 0 1 3.5-.4M8 13h.01" />
@@ -696,7 +701,13 @@ function SyncBadge({ status }: { status: SyncStatus }) {
   );
 }
 
+export type SettingsSection =
+  "general" | "shortcuts" | "transfer" | "advanced" | "cloud";
+
 export function AppControls({
+  settings,
+  setSettings,
+  cloudPanel,
   syncStatus,
   syncSettings,
   accountDialog,
@@ -707,6 +718,9 @@ export function AppControls({
   dialogRef,
   dataTransfer,
 }: {
+  settings: SettingsSection;
+  setSettings: (section: SettingsSection) => void;
+  cloudPanel: ReactNode;
   syncStatus: SyncStatus;
   syncSettings: ReactNode;
   accountDialog?: RefObject<HTMLDialogElement | null>;
@@ -717,9 +731,10 @@ export function AppControls({
   dialogRef?: RefObject<HTMLDialogElement | null>;
   dataTransfer: ReactNode;
 }) {
-  const [settings, setSettings] = useState<
-    "general" | "shortcuts" | "transfer" | "advanced"
-  >("general");
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    panel.current?.scrollTo(0, 0);
+  }, [settings]);
   const sections = [
     { id: "general", label: "General", visible: true },
     {
@@ -727,6 +742,7 @@ export function AppControls({
       label: "Atajos de teclado",
       visible: preferences.keyboardShortcuts,
     },
+    { id: "cloud", label: "Nube y sincronización", visible: true },
     { id: "transfer", label: "Importar y exportar", visible: true },
     { id: "advanced", label: "Avanzado", visible: true },
   ] as const;
@@ -735,6 +751,9 @@ export function AppControls({
     <>
       <AppDialog
         title="Ajustes"
+        onClose={() => {
+          if (settings === "cloud") setSettings("general");
+        }}
         wide
         triggerClass={iconButtonClass}
         dialogRef={dialogRef}
@@ -757,10 +776,10 @@ export function AppControls({
           </svg>
         }
       >
-        <div className="grid h-[min(27rem,calc(100dvh-6rem))] min-h-0 grid-cols-[minmax(5rem,26%)_minmax(0,1fr)]">
+        <div className="grid h-[min(40rem,calc(100dvh-6rem))] min-h-0 grid-rows-[auto_minmax(0,1fr)] sm:h-[min(32rem,calc(100dvh-6rem))] sm:grid-cols-[minmax(5rem,26%)_minmax(0,1fr)] sm:grid-rows-1">
           <nav
             aria-label="Secciones de ajustes"
-            className="space-y-1 overflow-y-auto border-r border-line bg-panel px-2 py-3 sm:p-4"
+            className="flex flex-wrap gap-1 overflow-y-auto border-b border-line bg-panel p-2 sm:block sm:space-y-1 sm:border-r sm:border-b-0 sm:p-4"
           >
             {sections
               .filter(({ visible }) => visible)
@@ -768,7 +787,7 @@ export function AppControls({
                 <button
                   key={id}
                   type="button"
-                  className="nav-link w-full text-xs sm:text-sm"
+                  className="nav-link px-2 text-xs sm:w-full sm:px-3 sm:text-sm"
                   aria-current={settings === id || undefined}
                   onClick={() => setSettings(id)}
                 >
@@ -776,11 +795,15 @@ export function AppControls({
                 </button>
               ))}
           </nav>
-          <div className="overflow-y-auto overscroll-contain p-4 sm:p-6">
+          <div
+            ref={panel}
+            className="min-w-0 overflow-y-auto overscroll-contain p-4 sm:p-6"
+          >
             <h3 className="mb-4 text-lg font-semibold">
               {sections.find(({ id }) => id === settings)?.label}
             </h3>
             {settings === "shortcuts" && <ShortcutSettings {...preferences} />}
+            {settings === "cloud" && cloudPanel}
             <div hidden={settings !== "transfer"}>{dataTransfer}</div>
             {settings === "advanced" &&
               (desktopWindow ? (
@@ -977,6 +1000,9 @@ export function AppControls({
       </AppDialog>
       <AppDialog
         title="Cuenta"
+        onClose={() => {
+          if (settings === "cloud") panel.current?.scrollTo(0, 0);
+        }}
         dialogRef={accountDialog}
         label={accountLabel}
         tooltip={accountLabel}

@@ -39,6 +39,7 @@ import { QuickTags, type QuickTagTarget } from "./quick-tags";
 import { CalendarView, type CalendarPosition } from "./calendar-view";
 import {
   AppControls,
+  type SettingsSection,
   AutomaticReleaseNotes,
   CloseDialogButton,
   DeleteConfirmation,
@@ -117,6 +118,8 @@ import {
   type ActiveAccount,
 } from "./account-databases";
 import { useSyncSettings } from "./sync-settings";
+import { CloudIntro, CloudPanel, CloudShortcut } from "./cloud-panel";
+import { useCloudUsage } from "./cloud-usage";
 import {
   DataTransferSettings,
   type TransferDestination,
@@ -809,6 +812,13 @@ function WorkspaceApp({
   const navigation = useRef<HTMLDialogElement>(null);
   const workspacePicker = useRef<WorkspacePickerHandle>(null);
   const settingsDialog = useRef<HTMLDialogElement>(null);
+  const [settings, setSettings] = useState<SettingsSection>("general");
+  const cloud = useCloudUsage(workspaceSession);
+  function openCloud() {
+    navigation.current?.close();
+    setSettings("cloud");
+    settingsDialog.current?.showModal();
+  }
   const [openingView, setOpeningView] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [darkMode, setDarkMode] = useState(readDarkMode);
@@ -1760,9 +1770,31 @@ function WorkspaceApp({
               <kbd className="shortcut-key hidden lg:inline">Ctrl+K</kbd>
             </button>
             <AppControls
+              settings={settings}
+              setSettings={setSettings}
+              cloudPanel={
+                sync && (
+                  <CloudPanel
+                    cloud={cloud}
+                    sync={sync}
+                    shared={sharedWorkspaces}
+                    personal={personalRepositories}
+                    preferences={viewPreferences}
+                    onAccount={() => accountDialog?.current?.showModal()}
+                    onSpaces={() => {
+                      settingsDialog.current?.close();
+                      workspacePicker.current?.open();
+                    }}
+                  />
+                )
+              }
               preferences={preferences}
               viewPreferences={viewPreferences}
-              syncStatus={sync?.status ?? "inactive"}
+              syncStatus={
+                (space && sharedWorkspaces.statuses[space.membershipId]) ??
+                sync?.status ??
+                "inactive"
+              }
               syncSettings={sync?.content}
               accountDialog={accountDialog}
               darkMode={darkMode}
@@ -1782,6 +1814,16 @@ function WorkspaceApp({
           {desktopWindow && <DesktopWindowControls />}
         </header>
         <WorkspaceSidebar
+          cloud={
+            !viewPreferences.hideCloudUsage && (
+              <CloudShortcut
+                cloud={cloud}
+                preferences={viewPreferences}
+                configured={Boolean(sync?.projectUrl)}
+                open={openCloud}
+              />
+            )
+          }
           compact={compactNavigation}
           drawer={navigation}
           onHome={openHome}
@@ -1927,6 +1969,17 @@ function WorkspaceApp({
         >
           {section === "home" && (
             <HomeDashboard
+              cloudIntro={
+                !sync?.projectUrl &&
+                !viewPreferences.dismissedCloudIntro && (
+                  <CloudIntro
+                    open={openCloud}
+                    dismiss={() =>
+                      viewPreferences.save({ dismissedCloudIntro: true })
+                    }
+                  />
+                )
+              }
               showProjectTaskCounts={viewPreferences.showProjectTaskCounts}
               autoScrollDescriptions={viewPreferences.autoScrollDescriptions}
               cleanWorkspaceCovers={viewPreferences.cleanWorkspaceCovers}
@@ -1938,11 +1991,7 @@ function WorkspaceApp({
               items={snapshot?.items ?? []}
               events={snapshot?.events ?? []}
               now={today}
-              loading={
-                Boolean(workspaceSession) &&
-                !sharedWorkspaces.spaces.length &&
-                !sharedWorkspaces.error
-              }
+              loading={sharedWorkspaces.loading}
               error={Boolean(sharedWorkspaces.error)}
               widgets={viewPreferences.dashboardWidgets}
               onWidgetsChange={(widgets) =>
@@ -1955,9 +2004,7 @@ function WorkspaceApp({
               onAddProject={openProjectCreation}
               onDeleteProject={setProjectDeletion}
               onAddWorkspace={() =>
-                workspaceSession
-                  ? workspacePicker.current?.open()
-                  : settingsDialog.current?.showModal()
+                workspaceSession ? workspacePicker.current?.open() : openCloud()
               }
               workspaceRows={viewPreferences.dashboardWorkspaceRows}
               projectRows={viewPreferences.dashboardProjectRows}

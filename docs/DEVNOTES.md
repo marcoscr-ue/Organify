@@ -38,6 +38,28 @@ La app funciona sin una cuenta de Supabase. Para incluir un proyecto en la compi
 
 Si la instalación no incluye un proyecto, abre **Cuenta → Configurar Supabase** e introduce la URL base del proyecto y su clave pública `sb_publishable_…` o `anon`. Usa **Cambiar configuración de Supabase** si necesitas corregir esos datos. El correo y la contraseña se introducen después en el formulario de acceso. Configura la base de datos según la sección **Fase 3**. Reserva `sb_secret_…` y `service_role` para el servidor.
 
+### Nube y sincronización (0.22.0)
+
+En un proyecto nuevo y vacío, abre **Inicio → Configurar mi nube → Crear un proyecto**. Copia el SQL y ejecútalo una sola vez en SQL Editor. Crea usuarios con correo confirmado en Authentication → Users. En Organify, abre **Configurar Supabase**, guarda la URL y la clave pública e inicia sesión. Guarda la clave de recuperación al configurar el primer dispositivo.
+
+**Si ya aplicaste la corrección del guardado**, ejecuta solo [202612130004_cloud_limit.sql](../supabase/migrations/202612130004_cloud_limit.sql) en SQL Editor y pulsa **Actualizar**. La migración convierte el importe global configurado en un límite real. Si no había importe, aplica 500 MB. Antes de ejecutarla, actualiza los dispositivos y comprueba que el importe deja margen para nuevas subidas.
+
+Si aún no la aplicaste, ejecuta [la corrección de guardado](../supabase/migrations/202612130003_cloud_settings_save.sql) antes de la cuarta migración. Si solo ves las estadísticas, empieza por [la migración de cuotas](../supabase/migrations/202612130002_cloud_quotas.sql). El botón **Ajustes → Nube y sincronización → Copiar migración de cuotas** incluye las tres.
+
+Si todavía no hay estadísticas, aplica primero las migraciones de sincronización, [espacios compartidos](../supabase/migrations/202611250001_shared_workspaces.sql) y [estadísticas](../supabase/migrations/202612130001_cloud_usage.sql), seguidas de las de cuotas, corrección de guardado y límite global. Aplica únicamente las que falten. Los avisos push son independientes.
+
+Cada cuenta ve inicialmente su consumo individual. Para habilitar la administración de almacenamiento, entra con la cuenta elegida y abre **¿Administras este proyecto?**. Copia el SQL generado para esa cuenta y ejecútalo en SQL Editor con permisos de administración. Para retirar el permiso, sustituye el UUID en `delete from public.organify_cloud_admins where user_id = 'UUID';`. La propiedad de un espacio compartido no concede este permiso.
+
+En **Configurar cuotas y región → Límite de espacio de la nube (MB)** indica un entero positivo en MB decimales (1 MB = 1 000 000 bytes). El límite global es obligatorio. La cuota predeterminada por cuenta puede dejarse vacía. Consulta tu plan antes de elegir las cifras. La región es una etiqueta manual. En **Gestionar almacenamiento → Cuentas** puedes personalizar una cuenta, eximirla de la cuota por cuenta o restaurar la predeterminada. En **Espacios** se configura Personal y cada espacio compartido. Solo se ven nombres de espacios que la cuenta puede descifrar. Otras cuentas acceden a **Gestionar cuotas de mis espacios** y pueden fijar límites dentro de su cuota, salvo los que fije administración.
+
+Solo las cuotas de espacio y cuenta admiten **Solo avisar** o **Límite real**. Miden los bytes del historial cifrado y se aplican al propietario, incluso cuando escribe un invitado. El servidor comprueba todos los límites reales aplicables. La admisión global usa el tamaño actual de PostgreSQL más el contenido cifrado nuevo. No garantiza un máximo físico de disco, ya que las páginas, los índices y otros servicios también consumen capacidad. Un lote rechazado permanece en la cola y puede superar el espacio restante aunque el indicador aún esté por debajo del 100 %. Para reanudar las subidas, amplía el límite. El borrado lógico conserva el historial.
+
+Para verificar la instalación en un proyecto de prueba, ejecuta [cloud_usage.sql](../supabase/tests/cloud_usage.sql) y [cloud_quotas.sql](../supabase/tests/cloud_quotas.sql) en SQL Editor. Las pruebas usan transacciones con reversión. Comprueba también estos casos en la aplicación.
+
+1. Sin proyecto, descarta la tarjeta de Inicio y recarga. Abre el panel desde el pie de la barra lateral en escritorio y desde el menú móvil. Comprueba que se puede ocultar y volver a mostrar desde Ajustes.
+2. Con una cuenta administradora y sin límite global previo, comprueba que aparecen 500 MB globales y que puedes definir 50 MB por cuenta. Dejar vacío el límite global debe impedir guardar. Alterna entre **Mi cuenta** y **Nube global** con la flecha y recarga. Verifica que **Resumen de la barra lateral** en Ajustes conserva la selección. Prueba una cuenta normal invitada a un espacio. Solo debe ver su consumo y los espacios de su propiedad cuentan para su cuota. Comprueba los avisos al 80 % y 95 %. Retira el acceso del miembro desde Gestionar acceso y actualiza las estadísticas.
+3. Sin la migración de estadísticas, intercambia cambios entre 0.21.0 y 0.22.0. Genera cambios sin conexión en ambas, aplica la migración y reconecta en distinto orden. Comprueba que se conservan los datos, que las colas se vacían y que se muestran las estadísticas al actualizar.
+
 ## Comprobar cambios
 
 Desde la raíz:

@@ -1,5 +1,24 @@
 import type { Op } from "@organify/core";
 
+export function quotaError(error: unknown) {
+  if (
+    !error ||
+    typeof error !== "object" ||
+    !("code" in error) ||
+    error.code !== "PT413" ||
+    !("message" in error)
+  )
+    return;
+  switch (error.message) {
+    case "organify_quota_space":
+      return "spaceQuota";
+    case "organify_quota_account":
+      return "accountQuota";
+    case "organify_quota_project":
+      return "projectQuota";
+  }
+}
+
 export interface Change {
   opId: string;
   deviceId: string;
@@ -26,6 +45,11 @@ export interface OpCodec {
 
 export class SyncEngine {
   private running?: Promise<void>;
+  private lastSuccess?: number;
+
+  get lastSyncedAt() {
+    return this.lastSuccess;
+  }
   constructor(
     private readonly store: SyncStore,
     private readonly adapter: SyncAdapter,
@@ -54,7 +78,10 @@ export class SyncEngine {
       try {
         await this.sync();
         delay = 1000;
-        if (!stopped) reportSuccess?.();
+        if (!stopped) {
+          this.lastSuccess = Date.now();
+          reportSuccess?.();
+        }
       } catch (error) {
         delay = Math.min(delay * 2, 60_000);
         if (!stopped) reportError(error);
@@ -77,18 +104,25 @@ export class SyncEngine {
 
   private async run(): Promise<void> {
     const limit = 100;
+    let blocked: unknown;
     for (;;) {
       const ops = await this.store.pending(limit);
       if (!ops.length) break;
-      await this.adapter.push(
-        await Promise.all(
-          ops.map(async (op) => ({
-            opId: op.id,
-            deviceId: op.deviceId,
-            ciphertext: await this.codec.seal(op),
-          })),
-        ),
+      const changes = await Promise.all(
+        ops.map(async (op) => ({
+          opId: op.id,
+          deviceId: op.deviceId,
+          ciphertext: await this.codec.seal(op),
+        })),
       );
+      try {
+        await this.adapter.push(changes);
+      } catch (error) {
+        if (!quotaError(error)) throw error;
+        // Keep this batch queued. Pull remote changes before reporting the quota.
+        blocked = error;
+        break;
+      }
       await this.store.acknowledge(ops.map((op) => op.id));
     }
 
@@ -103,6 +137,7 @@ export class SyncEngine {
       await this.store.apply(operations, cursor);
       if (entries.length < limit) break;
     }
+    if (blocked) throw blocked;
   }
 }
 

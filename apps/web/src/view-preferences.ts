@@ -40,6 +40,7 @@ export const taskLayouts = [
 ] as const;
 
 export const fontSizes = [100, 110, 125] as const;
+export type CloudScope = "project" | "account";
 
 const storageKey = "organify.view-preferences";
 
@@ -67,8 +68,15 @@ export function readPreferences() {
       ? saved.taskLayout
       : savedView;
 
+  const cloudScope: CloudScope | undefined =
+    saved?.cloudScope === "project" || saved?.cloudScope === "account"
+      ? saved.cloudScope
+      : undefined;
   return {
     backToTop: saved?.backToTop === true,
+    hideCloudUsage: saved?.hideCloudUsage === true,
+    cloudScope,
+    dismissedCloudIntro: saved?.dismissedCloudIntro === true,
     editAfterCreate: saved?.editAfterCreate === true,
     autoSaveNotes: saved?.autoSaveNotes === true,
     taskSort: (saved?.taskSort === "name" ||

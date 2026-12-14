@@ -5,13 +5,19 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { isSyncProtocolError, type SyncEngine } from "@organify/sync";
+import {
+  isSyncProtocolError,
+  quotaError,
+  type SyncEngine,
+} from "@organify/sync";
 import { createDeviceUnlockStore } from "@organify/storage";
 import { Button } from "@/components/ui/button";
 import { canRememberUnlock, protectDeviceUnlock } from "./device-unlock";
 import { releasePush, setPushAccount } from "./push";
 import {
   createAccountClient,
+  quotaNotice,
+  type QuotaStatus,
   protocolMessage,
   readSyncProject,
   resumeSync,
@@ -70,7 +76,8 @@ const deviceUnlockStore = canRememberUnlock()
   ? createDeviceUnlockStore()
   : undefined;
 
-export type SyncStatus = "inactive" | "pending" | "synced" | "error";
+export type SyncStatus =
+  "inactive" | "pending" | "synced" | "error" | QuotaStatus;
 
 export function useSyncSettings({
   activeEmail,
@@ -95,7 +102,7 @@ export function useSyncSettings({
   const [rememberedUnlock, setRememberedUnlock] = useState(false);
   const [retryRestore, setRetryRestore] = useState(false);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
-  const [stopSync, setStopSync] = useState<() => void>();
+  const [activeEngine, setActiveEngine] = useState<SyncEngine>();
   const [restoring, setRestoring] = useState(Boolean(initialClient));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -121,7 +128,7 @@ export function useSyncSettings({
   const stopAccountSync = useCallback(() => {
     stopRef.current?.();
     stopRef.current = undefined;
-    setStopSync(undefined);
+    setActiveEngine(undefined);
     onWorkspaceSession(undefined);
     onStatus("inactive");
   }, [onWorkspaceSession]);
@@ -131,7 +138,7 @@ export function useSyncSettings({
       stopRef.current?.();
       const stop = engine.start(
         (error) => {
-          onStatus("error");
+          onStatus(quotaError(error) ?? "error");
           if (isSyncProtocolError(error)) {
             stopAccountSync();
             onStatus("error");
@@ -141,7 +148,7 @@ export function useSyncSettings({
         () => onStatus("synced"),
       );
       stopRef.current = stop;
-      setStopSync(() => stop);
+      setActiveEngine(engine);
     },
     [stopAccountSync],
   );
@@ -316,7 +323,13 @@ export function useSyncSettings({
         {message && <p role="status">{message}</p>}
       </form>
     );
-    return { status, content };
+    return {
+      status,
+      content,
+      projectUrl: undefined,
+      email: undefined,
+      activeEngine,
+    };
   }
   const { api, projectUrl, project } = client;
 
@@ -430,7 +443,7 @@ export function useSyncSettings({
       await deviceUnlockStore?.forget(projectUrl, account.userId);
       setRememberedUnlock(false);
       setRetryRestore(false);
-      if (!stopSync) onStatus("inactive");
+      if (!activeEngine) onStatus("inactive");
       setMessage("El desbloqueo guardado se ha borrado.");
     } catch {
       setMessage(
@@ -588,13 +601,14 @@ export function useSyncSettings({
         <p role="status" className="mt-2 text-muted">
           Comprobando la sesión…
         </p>
-      ) : stopSync ? (
+      ) : activeEngine ? (
         <p role="status" className="mt-2 text-muted">
-          {status === "error"
-            ? "Sincronización interrumpida. Se volverá a intentar automáticamente."
-            : status === "synced"
-              ? "Sincronización al día."
-              : "Conectando con la sincronización…"}
+          {quotaNotice(status) ??
+            (status === "error"
+              ? "Sincronización interrumpida. Se volverá a intentar automáticamente."
+              : status === "synced"
+                ? "Sincronización al día."
+                : "Conectando con la sincronización…")}
         </p>
       ) : !account ? (
         <form onSubmit={signIn} className="mt-2 grid min-w-0 gap-2">
@@ -705,7 +719,7 @@ export function useSyncSettings({
           )}
           <Button
             type="button"
-            className={`bg-red-700 text-white hover:bg-red-800 ${stopSync ? "" : "w-full"}`}
+            className={`bg-red-700 text-white hover:bg-red-800 ${activeEngine ? "" : "w-full"}`}
             disabled={busy || restoring}
             onClick={() => void disconnect()}
           >
@@ -743,5 +757,5 @@ export function useSyncSettings({
       )}
     </section>
   );
-  return { status, content };
+  return { status, content, projectUrl, email: account?.email, activeEngine };
 }

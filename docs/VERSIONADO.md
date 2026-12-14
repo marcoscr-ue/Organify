@@ -6,6 +6,22 @@ Los parches exclusivos de Windows pueden avanzar la versión técnica de escrito
 
 ## Cambios de sincronización
 
+### 0.22.0
+
+Web, Windows y Android usan `0.22.0`. La compilación de distribución de Android genera `versionName` 0.22.0 y `versionCode` 22000.
+
+La migración opcional `202612130001_cloud_usage.sql` requiere las tablas de sincronización personal y espacios compartidos. Añade dos tablas protegidas y las RPC `organify_cloud_usage` y `organify_cloud_configure` para estadísticas y configuración. Puede aplicarse antes o después de distribuir los clientes. Si falta, el panel ofrece la migración y el cliente conserva la sincronización. La guía para proyectos nuevos incluye las migraciones de sincronización, protocolo, espacios y estadísticas. Los avisos push siguen siendo opcionales y se instalan por separado.
+
+La segunda migración [202612130002_cloud_quotas.sql](../supabase/migrations/202612130002_cloud_quotas.sql) se aplica después de la primera. Conserva los administradores y deja las cuotas anteriores en modo de aviso. Amplía la respuesta de estadísticas y sustituye los cuerpos de `organify_push` y `organify_workspace_push` sin cambiar sus firmas. Las RPC de descarga se mantienen. Si solo se aplicó la primera, el cliente conserva las estadísticas y el administrador puede copiar el SQL pendiente. Los proyectos nuevos pueden ejecutar el script completo de la guía.
+
+La tercera migración [202612130003_cloud_settings_save.sql](../supabase/migrations/202612130003_cloud_settings_save.sql) se aplica después de las cuotas. Limita los dos `UPDATE` de configuración a la fila única del proyecto para admitir sesiones con `safeupdate`. Conserva las firmas, permisos y valores anteriores. Puede desplegarse sin actualizar los clientes.
+
+La cuarta migración [202612130004_cloud_limit.sql](../supabase/migrations/202612130004_cloud_limit.sql) activa el límite global real. Conserva el importe global existente y fija 500 MB si estaba vacío. Ambas RPC de configuración conservan sus firmas. En clientes antiguos, enviar un importe global nulo conserva el vigente y solicitar el modo de aviso global no desactiva el límite. Las cuotas por cuenta y espacio mantienen sus importes y modos.
+
+Se conservan el protocolo 1, los formatos de operaciones y claves e IndexedDB. Los clientes antiguos y los nuevos intercambian operaciones guardadas, pendientes y nuevas mientras haya capacidad. **Actualiza web, Windows y Android antes de aplicar la cuarta migración o activar límites reales.** Si un lote supera un límite, el servidor devuelve `PT413`. Un cliente antiguo conserva la cola pero puede interrumpir también las descargas hasta que la subida tenga éxito. El cliente actualizado descarga aunque se rechace su subida y reintenta automáticamente. Una operación ya aceptada puede reenviarse sin coste adicional. Para desbloquear un cliente antiguo, amplía la cuota afectada. Si es una cuota de cuenta o espacio, también puedes cambiarla a solo avisos.
+
+El recuento local solo lee la cola y la última sincronización corresponde a la sesión actual. Las preferencias `hideCloudUsage`, `cloudScope` (resumen de cuenta o proyecto) y `dismissedCloudIntro` se guardan por dispositivo en `organify.view-preferences`. Los clientes antiguos pueden omitirlas al guardar sus preferencias. Cambiar el resumen no genera operaciones ni requiere otra migración.
+
 ### 0.21.0
 
 Web, Windows y Android usan la versión `0.21.0`. El APK de distribución genera `versionName` 0.21.0 y `versionCode` 21000.

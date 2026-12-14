@@ -10,7 +10,12 @@ import {
 } from "react";
 import { Button } from "@/components/ui/button";
 import { CloseDialogButton } from "./app-overlays";
-import { syncConnectionMessage } from "./sync-connection";
+import {
+  syncConnectionMessage,
+  quotaNotice,
+  type QuotaStatus,
+} from "./sync-connection";
+import { quotaError } from "@organify/sync";
 import {
   acceptWorkspace,
   connectWorkspace,
@@ -24,7 +29,7 @@ import {
   type WorkspaceSession,
 } from "./workspace-connection";
 
-type WorkspaceSyncState = "pending" | "synced" | "error";
+type WorkspaceSyncState = "pending" | "synced" | "error" | QuotaStatus;
 
 export function useSharedWorkspaces(session: WorkspaceSession | undefined) {
   const [result, setResult] = useState<{
@@ -78,7 +83,7 @@ export function useSharedWorkspaces(session: WorkspaceSession | undefined) {
           updateStatus("pending");
           const stop = space.engine.start(
             (error) => {
-              updateStatus("error");
+              updateStatus(quotaError(error) ?? "error");
               if (
                 typeof error === "object" &&
                 error &&
@@ -130,6 +135,7 @@ export function useSharedWorkspaces(session: WorkspaceSession | undefined) {
   }, [session]);
 
   return {
+    loading: Boolean(session && result?.session !== session),
     spaces: result?.session === session ? (result?.spaces ?? []) : [],
     error: result?.session === session ? result?.error : undefined,
     statuses,
@@ -299,11 +305,12 @@ export const WorkspacePicker = forwardRef<
           role="status"
           className={compact ? "sr-only" : "px-2 text-xs text-muted"}
         >
-          {status === "error"
-            ? "Sincronización interrumpida. Los cambios se guardan en este dispositivo."
-            : status === "synced"
-              ? "Espacio sincronizado."
-              : "Sincronizando espacio."}
+          {quotaNotice(status ?? "") ??
+            (status === "error"
+              ? "Sincronización interrumpida. Los cambios se guardan en este dispositivo."
+              : status === "synced"
+                ? "Espacio sincronizado."
+                : "Sincronizando espacio.")}
         </p>
       )}
       <Dialog
