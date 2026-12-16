@@ -378,6 +378,17 @@ Supabase de la Fase 3.
 - Con dos dispositivos, edita sin conexión la descripción en uno y la portada en el otro. Al reconectar deben conservarse ambos cambios, tanto en Personal como en un proyecto y en un espacio compartido. Los cambios de un espacio no deben aparecer en otro. Todos los miembros pueden personalizar la portada y descripción compartidas.
 - Sincroniza con un cliente 0.17.1, cambia allí el nombre o color del proyecto y vuelve a sincronizar con 0.18.0. Deben conservarse la descripción y la portada. Actualiza también ese cliente después de haber recibido las operaciones nuevas: las tarjetas deben recuperar ambos campos sin volver a descargar el historial. No se necesitan migraciones nuevas de Supabase.
 
+## Probar el tablero y las etiquetas
+
+- Pulsa T sobre una tarea bajo el cursor o con foco en Tareas, Tablero y Calendario. Busca una etiqueta, usa las flechas y pulsa Intro para alternarla. Prueba también crear una etiqueta desde el desplegable. Listo, Escape o un clic fuera guardan la selección en una sola actualización de tarea. Comprueba que escribir en un campo no abre el menú y que la T se puede reasignar desde Ajustes.
+- En Inicio en móvil, comprueba que el número de proyectos queda a la derecha del título y que Preferencias y Añadir proyecto comparten la siguiente fila. Abre Preferencias en ambos apartados y comprueba que el selector de filas queda dentro de la pantalla.
+
+1. En un espacio de prueba, personaliza el tablero general y el de un proyecto. Crea una columna «En revisión» asociada a «En curso». Añade una tarea con fecha en la columna y comprueba su estado en Tareas y Calendario.
+2. Haz clic en una tarjeta para abrirla. Arrástrala desde el título, las etiquetas o el espacio libre para reordenarla o cambiarla de columna. Al soltar o cancelar no debe abrirse el detalle. El botón de tres puntos abre únicamente las opciones. Con foco en la tarjeta, Intro abre la tarea y Espacio inicia el arrastre con flechas. Arrastra una columna y cambia la posición desde sus opciones. Comprueba los límites de tareas, el orden por fecha y el cambio de estado de una columna personalizada.
+3. Crea una etiqueta desde el editor. Asígnala también a otra tarea desde su tarjeta. Filtra por varias etiquetas en las tres vistas. Renombra una etiqueta y comprueba que la ven ambas tareas. Archiva, restaura y elimina una columna personalizada eligiendo destino.
+4. En móvil, prueba los pliegues y cambia en Vista a una columna por pantalla. Desliza lateralmente, usa el selector y mueve una tarea desde el menú de tarjeta. Toca una tarjeta para abrirla y mantenla pulsada para arrastrarla. Comprueba que deslizar el dedo sin esperar permite desplazarte. Recarga y comprueba las preferencias del dispositivo.
+5. Con dos bases locales, intercambia cambios sin conexión y reproduce operaciones en distinto orden. Comprueba la exportación e importación en otro espacio. Ejecuta `corepack pnpm test packages/storage/test/board.test.ts` para los casos de sincronización y recuento de operaciones.
+
 ## Calendario y navegación (0.17.1)
 
 - En **Espacio de trabajo**, abre **Tareas / Todas**: solo debe aparecer la lista, sin selector Lista/Tablero/Calendario. Comprueba también Hoy, En curso, Próximas y Sin fecha.

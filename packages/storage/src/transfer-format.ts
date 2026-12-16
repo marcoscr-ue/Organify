@@ -9,6 +9,7 @@ import {
   routineDate,
   statuses,
   type Appearance,
+  type BoardData,
   type EventException,
   type EventInput,
   type Item,
@@ -16,6 +17,7 @@ import {
   type Routine,
 } from "@organify/core";
 import * as Y from "yjs";
+import { validColumn, validTag } from "./board-journal";
 
 export type ExportSelection =
   | { kind: "workspace" }
@@ -54,6 +56,7 @@ export type TransferEvent = TransferEventData & {
 export interface OrganifyTransfer {
   format: "organify";
   formatVersion: 1;
+  boardData?: BoardData;
   workspace: { name: string; appearance?: Appearance };
   projects: TransferProject[];
   tasks: TransferTask[];
@@ -273,6 +276,17 @@ export function parseOrganifyTransfer(text: string): OrganifyTransfer {
       projectId === undefined || projectIds.has(projectId),
       "un vínculo a un proyecto que falta",
     );
+  }
+  if (file.boardData !== undefined) {
+    const data = object(file.boardData, "un tablero inválido");
+    for (const tag of collection(data.tags, "etiquetas inválidas"))
+      check(validTag(tag), "una etiqueta inválida");
+    for (const entry of array(data.boards, "tableros inválidos")) {
+      const board = object(entry, "un tablero inválido");
+      checkProjectId(board);
+      for (const column of collection(board.columns, "columnas inválidas"))
+        check(validColumn(column), "una columna inválida");
+    }
   }
   for (const project of projects) {
     check(

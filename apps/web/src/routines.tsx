@@ -542,7 +542,8 @@ export function RoutinesWorkspace({
   }
 
   useWorkspaceShortcuts(bindings, (shortcut) => {
-    if (shortcut === "sidebar" || shortcut === "mark") return;
+    if (shortcut === "sidebar" || shortcut === "mark" || shortcut === "tag")
+      return;
     if (busy) return;
     if (shortcut === "create") {
       if (mode !== "routines") return;

@@ -34,6 +34,8 @@ import {
 import type { TaskRepositories, TaskSnapshot } from "@organify/storage";
 import { Button } from "@/components/ui/button";
 import { Board } from "./board";
+import { BoardDialog, Tags, TagPicker, type TagProps } from "./task-tags";
+import { QuickTags, type QuickTagTarget } from "./quick-tags";
 import { CalendarView, type CalendarPosition } from "./calendar-view";
 import {
   AppControls,
@@ -159,6 +161,7 @@ function dateLabel(
 }
 
 function TaskDetail({
+  tagProps,
   item,
   documents,
   autoSaveNotes,
@@ -174,6 +177,7 @@ function TaskDetail({
   floating = false,
 }: {
   item: Item;
+  tagProps: TagProps;
   documents: TaskRepositories["documents"];
   autoSaveNotes: boolean;
   shared: boolean;
@@ -205,6 +209,7 @@ function TaskDetail({
   const [noteSession, setNoteSession] = useState(0);
   const [title, setTitle] = useState<string>();
   const [projectId, setProjectId] = useState<string>();
+  const [tagIds, setTagIds] = useState<Id[]>();
   const selectedTitle = title ?? item.title;
   const selectedProject = projectId ?? item.projectId ?? "";
   const scheduled = item.start ?? item.due;
@@ -291,6 +296,7 @@ function TaskDetail({
     setNoteSession((session) => session + 1);
     setTitle(undefined);
     setProjectId(undefined);
+    setTagIds(undefined);
     setDate(undefined);
     setTime(undefined);
     setRecurrence(undefined);
@@ -349,6 +355,7 @@ function TaskDetail({
             }),
             ...schedule,
             ...durations,
+            ...(tagIds && { tagIds }),
           },
           noteDraft.update(),
         ))
@@ -469,6 +476,11 @@ function TaskDetail({
       </div>
       <div className="p-5">
         {feedback}
+        {!editing && item.tagIds.length > 0 && (
+          <div className="mb-3">
+            <Tags tags={tagProps.tags} ids={item.tagIds} />
+          </div>
+        )}
         {editing && (
           <form
             id={formId}
@@ -584,6 +596,13 @@ function TaskDetail({
                 </TaskField>
               );
             })}
+            <div className="sm:col-span-2">
+              <TagPicker
+                {...tagProps}
+                ids={tagIds ?? item.tagIds}
+                change={setTagIds}
+              />
+            </div>
           </form>
         )}
         <BlockNotes
@@ -813,6 +832,7 @@ function WorkspaceApp({
   const [marked, setMarked] = useState<Set<Id>>(new Set());
   const [projectDeletion, setProjectDeletion] = useState<Project>();
   const [renameId, setRenameId] = useState<Id>();
+  const [tagTarget, setTagTarget] = useState<QuickTagTarget>();
   const calendarPosition = useRef<CalendarPosition>(undefined);
   const [personalSnapshot, setPersonalSnapshot] = useState<TaskSnapshot>();
   const [personalReadError, setPersonalReadError] = useState(false);
@@ -856,6 +876,12 @@ function WorkspaceApp({
   const [statusFilter, setStatusFilter] = useState<Status | undefined>(
     floatingTasks?.status,
   );
+  const [tagFilter, setTagFilter] = useState<Id[]>(floatingTasks?.tags ?? []);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const tagProps = { tags: snapshot?.tags ?? [], store: repositories.board };
+  const activeTags = tagFilter.filter((id) =>
+    tagProps.tags.some((tag) => tag.id === id),
+  );
   const [query, setQuery] = useState("");
   const [reminderAlert, setReminderAlert] = useState<Id>();
   const [eventReminderToOpen, setEventReminderToOpen] = useState<Id>();
@@ -881,8 +907,11 @@ function WorkspaceApp({
       setMarked(new Set());
       setProjectDeletion(undefined);
       setRenameId(undefined);
+      setTagTarget(undefined);
       setTaskSearch("");
       setStatusFilter(undefined);
+      setTagFilter([]);
+      setFiltersOpen(false);
       setInput("");
       setProjectCreationOpen(false);
       setProjectOrderingOpen(false);
@@ -1018,6 +1047,7 @@ function WorkspaceApp({
     setInbox(nextInbox);
     setTaskSearch("");
     setStatusFilter(undefined);
+    setTagFilter([]);
     setProjectId(nextProject);
     setSelectedId(undefined);
   }
@@ -1031,6 +1061,7 @@ function WorkspaceApp({
     setEventAction(undefined);
     setTaskSearch("");
     setStatusFilter(undefined);
+    setTagFilter([]);
   }
 
   function openRoutines() {
@@ -1153,6 +1184,7 @@ function WorkspaceApp({
       const task = parseCapture(input);
       const id = await repositories.items.create({
         ...task,
+        tagIds: activeTags,
         projectId,
       });
       if (!floatingTasks) setInbox("all");
@@ -1206,6 +1238,7 @@ function WorkspaceApp({
 
   const projectOrderKey =
     selectedSpaceId ?? (database === legacyDatabase ? "personal" : database);
+  const boardKey = JSON.stringify([database, projectOrderKey, projectId]);
   const projects = orderProjects(
     snapshot?.projects ?? [],
     viewPreferences.projectOrder[projectOrderKey] ?? [],
@@ -1230,6 +1263,7 @@ function WorkspaceApp({
       (item) =>
         (!projectId || item.projectId === projectId) &&
         (!statusFilter || item.status === statusFilter) &&
+        activeTags.every((id) => item.tagIds.includes(id)) &&
         item.title
           .toLocaleLowerCase("es")
           .includes(taskSearch.trim().toLocaleLowerCase("es")) &&
@@ -1280,6 +1314,10 @@ function WorkspaceApp({
         (item) => item.id === hovered?.dataset.taskShortcut,
       );
       if (!item) return;
+      if (action === "tag" && hovered) {
+        setTagTarget({ id: item.id, anchor: hovered.getBoundingClientRect() });
+        return true;
+      }
       if (action === "mark") {
         if (layout !== "list") return;
         toggleMark(item.id);
@@ -1390,6 +1428,7 @@ function WorkspaceApp({
             inbox: activeInbox,
             projectId,
             status: statusFilter,
+            tags: activeTags,
             search: taskSearch,
             position:
               layout === "calendar" ? calendarPosition.current : undefined,
@@ -1405,6 +1444,7 @@ function WorkspaceApp({
     <TaskDetail
       key={selected.id}
       item={selected}
+      tagProps={tagProps}
       documents={repositories.documents}
       autoSaveNotes={viewPreferences.autoSaveNotes}
       shared={Boolean(space)}
@@ -1456,6 +1496,18 @@ function WorkspaceApp({
         : `Se borrarán ${deletion.ids.length} tareas ${deletion.marked ? "marcadas, incluidas las ocultas por los filtros" : "de todo el espacio de trabajo, incluidas las de otros proyectos"}. El cambio se propagará a los dispositivos sincronizados.`}
     </DeleteConfirmation>
   );
+  const tagItem =
+    tagTarget && snapshot?.items.find((item) => item.id === tagTarget.id);
+  const quickTags = tagItem && tagTarget && (
+    <QuickTags
+      key={tagItem.id}
+      item={tagItem}
+      anchor={tagTarget.anchor}
+      {...tagProps}
+      save={(tagIds) => repositories.items.update(tagItem.id, { tagIds })}
+      close={() => setTagTarget(undefined)}
+    />
+  );
   const renameItem = snapshot?.items.find((item) => item.id === renameId);
   const renameDialog = renameItem && (
     <RenameDialog
@@ -1479,7 +1531,11 @@ function WorkspaceApp({
         className="min-w-0 flex-1 text-sm text-foreground outline-none placeholder:text-muted"
         value={input}
         onChange={(event) => setInput(event.target.value)}
-        placeholder="Ejemplo: Reunión con Ana mañana a las 10:00"
+        placeholder={
+          layout === "board"
+            ? "Añadir tarea rápida"
+            : "Ejemplo: Reunión con Ana mañana a las 10:00"
+        }
         aria-label="Captura rápida"
         required
       />
@@ -1505,17 +1561,29 @@ function WorkspaceApp({
     <>
       {layout === "board" && (
         <Board
+          key={boardKey}
+          preferenceKey={boardKey}
+          quickCapture={!floatingTasks ? quickCapture : undefined}
           items={visible}
+          snapshot={snapshot}
+          projectId={projectId}
           projects={projectById}
           now={now}
           open={openTask}
-          move={move}
+          repositories={repositories}
+          activeTags={activeTags}
+          manual={viewPreferences.taskSort === "manual"}
+          write={write}
+          duplicate={duplicateTask}
+          remove={(item) => setDeletion({ item })}
+          editAfterCreate={viewPreferences.editAfterCreate}
           expanded={expanded}
         />
       )}
       {layout === "calendar" && (
         <CalendarView
           items={visible}
+          tags={tagProps.tags}
           events={scopedEvents}
           projects={projectById}
           open={openTask}
@@ -1621,6 +1689,7 @@ function WorkspaceApp({
         </div>
         {taskDetail}
         {renameDialog}
+        {quickTags}
         {deleteConfirmation}
         {eventDialog}
       </main>
@@ -1853,7 +1922,9 @@ function WorkspaceApp({
           </button>
         )}
 
-        <main className="app-content">
+        <main
+          className={"app-content " + (layout === "board" ? "board-page" : "")}
+        >
           {section === "home" && (
             <HomeDashboard
               showProjectTaskCounts={viewPreferences.showProjectTaskCounts}
@@ -1902,7 +1973,7 @@ function WorkspaceApp({
             />
           )}
           <div hidden={section === "home"}>
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+            <div className="page-title mb-6 flex flex-wrap items-end justify-between gap-3">
               <h1 className="min-w-0 break-words text-[clamp(1.55rem,3vw,1.95rem)] font-semibold tracking-tight">
                 {heading ?? "Tareas"}
               </h1>
@@ -2039,11 +2110,13 @@ function WorkspaceApp({
               className="task-panel"
               aria-labelledby="task-panel-title"
             >
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+              <div className="task-toolbar mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="task-toolbar-title flex items-center gap-2">
                   <h2 id="task-panel-title" className="font-semibold">
                     {section === "board"
-                      ? "Tablero"
+                      ? activeProject
+                        ? "Tablero"
+                        : "Tareas abiertas"
                       : section === "calendar"
                         ? "Calendario"
                         : isToday
@@ -2072,7 +2145,11 @@ function WorkspaceApp({
                     <input
                       className="min-w-0 flex-1 text-foreground outline-none placeholder:text-muted"
                       type="search"
-                      placeholder="Buscar por título"
+                      placeholder={
+                        layout === "board"
+                          ? "Buscar tareas"
+                          : "Buscar por título"
+                      }
                       aria-label="Buscar por título"
                       value={taskSearch}
                       onChange={(event) => setTaskSearch(event.target.value)}
@@ -2081,7 +2158,11 @@ function WorkspaceApp({
                   <Dropdown className="relative shrink-0">
                     <summary className="topbar-button disclosure-trigger gap-1.5 px-2.5">
                       <InterfaceIcon name="reorder" />
-                      Ordenar por
+                      <span
+                        className={layout === "board" ? "max-sm:sr-only" : ""}
+                      >
+                        Ordenar por
+                      </span>
                     </summary>
                     <div className="action-popover grid gap-2 p-2">
                       <select
@@ -2117,39 +2198,92 @@ function WorkspaceApp({
                       </select>
                     </div>
                   </Dropdown>
-                  <Dropdown className="relative shrink-0">
-                    <summary className="topbar-button disclosure-trigger gap-1.5 px-2.5">
-                      <InterfaceIcon name="filter" />
-                      Filtrar
-                      {statusFilter && ` · ${statusLabels[statusFilter]}`}
-                    </summary>
-                    <div className="action-popover p-2">
-                      <select
-                        className="field"
-                        aria-label="Filtrar por estado"
-                        value={statusFilter ?? ""}
-                        onChange={(event) => {
-                          const value = event.target.value;
-                          setStatusFilter(
-                            value === "todo" ||
-                              value === "doing" ||
-                              value === "done"
-                              ? value
-                              : undefined,
-                          );
-                          closeDisclosure(event.currentTarget);
-                        }}
+                  <button
+                    type="button"
+                    className="topbar-button gap-1.5 px-2.5"
+                    onClick={() => setFiltersOpen(true)}
+                  >
+                    <InterfaceIcon name="filter" />
+                    Filtrar
+                    {statusFilter && (
+                      <span
+                        className={layout === "board" ? "max-sm:sr-only" : ""}
                       >
-                        <option value="">Todos los estados</option>
-                        <option value="todo">Pendiente</option>
-                        <option value="doing">En curso</option>
-                        <option value="done">Hecha</option>
-                      </select>
-                    </div>
-                  </Dropdown>
+                        {" · " + statusLabels[statusFilter]}
+                      </span>
+                    )}
+                    {activeTags.length > 0 && " · " + activeTags.length}
+                  </button>
+                  {filtersOpen && (
+                    <BoardDialog
+                      title="Filtrar tareas"
+                      close={() => setFiltersOpen(false)}
+                    >
+                      <div className="grid gap-4">
+                        <label className="grid gap-1 text-sm">
+                          Estado
+                          <select
+                            className="field"
+                            aria-label="Filtrar por estado"
+                            value={statusFilter ?? ""}
+                            onChange={(e) =>
+                              setStatusFilter(
+                                (e.target.value as Status) || undefined,
+                              )
+                            }
+                          >
+                            <option value="">Todos los estados</option>
+                            <option value="todo">Pendiente</option>
+                            <option value="doing">En curso</option>
+                            <option value="done">Hecha</option>
+                          </select>
+                        </label>
+                        <TagPicker
+                          {...tagProps}
+                          ids={activeTags}
+                          change={setTagFilter}
+                          filter
+                        />
+                        {activeTags.length > 1 && (
+                          <p className="text-xs text-muted">
+                            Las tareas deben tener todas las etiquetas
+                            seleccionadas.
+                          </p>
+                        )}
+                        <div className="flex justify-between gap-2">
+                          <button
+                            type="button"
+                            className="nav-link"
+                            onClick={() => {
+                              setTagFilter([]);
+                              setStatusFilter(undefined);
+                            }}
+                          >
+                            Limpiar filtros
+                          </button>
+                          <Button onClick={() => setFiltersOpen(false)}>
+                            Ver tareas
+                          </Button>
+                        </div>
+                      </div>
+                    </BoardDialog>
+                  )}
                 </div>
               </div>
-              <div className="mb-3">{quickCapture}</div>
+              {activeTags.length > 0 && (
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <Tags tags={tagProps.tags} ids={activeTags} />
+                  <button
+                    type="button"
+                    className="nav-link p-1"
+                    aria-label="Quitar filtro de etiquetas"
+                    onClick={() => setTagFilter([])}
+                  >
+                    <InterfaceIcon name="close" />
+                  </button>
+                </div>
+              )}
+              {layout !== "board" && <div className="mb-3">{quickCapture}</div>}
 
               {!selected && feedback}
               {viewLoading}
@@ -2202,6 +2336,7 @@ function WorkspaceApp({
                               >
                                 {item.title}
                               </span>
+                              <Tags tags={tagProps.tags} ids={item.tagIds} />
                               {project && (
                                 <span className="project-tag">
                                   <span
@@ -2239,6 +2374,33 @@ function WorkspaceApp({
                                 />
                               </summary>
                               <div className="action-popover p-1">
+                                <button
+                                  type="button"
+                                  className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
+                                  onClick={(event) => {
+                                    const anchor =
+                                      event.currentTarget.closest<HTMLElement>(
+                                        "[data-task-shortcut]",
+                                      );
+                                    closeDisclosure(event.currentTarget);
+                                    if (anchor)
+                                      setTagTarget({
+                                        id: item.id,
+                                        anchor: anchor.getBoundingClientRect(),
+                                      });
+                                  }}
+                                >
+                                  <InterfaceIcon name="tag" />
+                                  Etiquetar tarea
+                                  {bindings?.tag && (
+                                    <kbd
+                                      aria-hidden="true"
+                                      className="shortcut-key ml-auto hidden lg:inline"
+                                    >
+                                      {bindings.tag.toUpperCase()}
+                                    </kbd>
+                                  )}
+                                </button>
                                 <button
                                   type="button"
                                   className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
@@ -2349,6 +2511,7 @@ function WorkspaceApp({
       )}
       {taskDetail}
       {renameDialog}
+      {quickTags}
       {deleteConfirmation}
       {eventDialog}
 

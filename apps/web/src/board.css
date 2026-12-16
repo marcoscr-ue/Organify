@@ -1,0 +1,138 @@
+@layer components {
+  @media (width >= 64rem) {
+    .app-content.board-page {
+      @apply px-8;
+    }
+  }
+  .board-page .task-toolbar {
+    @apply mb-3;
+  }
+  .board-tools .quick-add {
+    @apply min-w-0 flex-1;
+  }
+  @media (width < 40rem) {
+    .board-page .page-title {
+      @apply mb-3;
+    }
+    .board-page .date-card {
+      display: none;
+    }
+    .board-page .task-toolbar-title {
+      @apply sr-only;
+    }
+    .board-page .task-toolbar .topbar-button,
+    .board-page .search-field {
+      @apply h-11;
+    }
+    .board-page .task-toolbar .search-field input {
+      font-size: 1rem;
+    }
+    .board-page .task-toolbar .search-field input::placeholder {
+      font-size: 0.875rem;
+    }
+    .board-page .task-panel {
+      @apply px-2.5 py-3;
+    }
+    .app-content.board-page {
+      @apply py-3;
+    }
+  }
+  .organify-board[data-mobile="true"] .board-tools .quick-add {
+    @apply basis-full;
+  }
+  .organify-board[data-mobile="true"] .board-tools > button {
+    @apply h-11;
+  }
+  .organify-board {
+    @apply flex min-w-0 flex-col;
+  }
+  .board-lanes {
+    @apply flex min-w-0 flex-1 items-stretch gap-3 overflow-x-auto pb-3;
+    scrollbar-color: var(--control-line) transparent;
+  }
+  .board-column {
+    @apply flex min-h-52 flex-col gap-2 rounded-xl border border-line bg-panel p-2;
+    flex: 1 0 15rem;
+    min-width: 0;
+  }
+  .board-column.is-over {
+    @apply border-primary bg-tint;
+  }
+  .board-column-head {
+    @apply flex items-center gap-0.5;
+  }
+  .board-heading {
+    @apply flex w-full items-center gap-2 rounded-lg px-1 py-2 text-left text-sm font-semibold hover:bg-paper/75;
+  }
+  .board-icon {
+    @apply grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-tint hover:text-accent-ink disabled:opacity-40;
+  }
+  .board-card {
+    @apply relative flex min-w-0 items-stretch rounded-lg border border-line bg-paper shadow-xs transition-colors hover:border-primary/40 focus-within:border-primary;
+  }
+  .board-card-body {
+    @apply relative grid min-h-11 min-w-0 flex-1 content-center gap-2 rounded-lg p-3 pr-10 text-left select-none;
+    grid-template-columns: minmax(0, 1fr);
+    -webkit-touch-callout: none;
+  }
+  .board-card-body > span:empty {
+    display: none;
+  }
+  .board-card-meta {
+    @apply flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted;
+  }
+  .board-card-meta > span {
+    @apply inline-flex items-center gap-1;
+  }
+  .board-after {
+    box-shadow: 0 3px var(--primary);
+  }
+  .board-before {
+    box-shadow: 0 -3px var(--primary);
+  }
+  .organify-board[data-density="compact"] .board-card-body {
+    @apply gap-1 py-2;
+  }
+  .organify-board[data-mobile="false"] .board-column.is-closed {
+    @apply items-center px-1;
+    flex: 0 0 3rem;
+  }
+  .organify-board[data-mobile="false"] .is-closed .board-heading {
+    @apply gap-3 px-2 py-3;
+    writing-mode: vertical-rl;
+    max-height: 24rem;
+  }
+  .organify-board[data-mobile="true"] .board-lanes {
+    @apply flex-col gap-2 overflow-visible;
+  }
+  .organify-board[data-mobile="true"] .board-column {
+    @apply min-h-0 flex-none;
+  }
+  .organify-board[data-mobile="true"] .board-icon {
+    @apply size-11;
+  }
+  .organify-board[data-mobile="true"] .board-column-head {
+    @apply gap-0;
+  }
+  .organify-board[data-mobile="true"] .board-heading {
+    @apply min-h-11 flex-wrap gap-1.5;
+  }
+  .organify-board[data-mobile="true"] .board-card-body {
+    @apply min-h-13 pr-13;
+  }
+  .organify-board[data-single="true"] .board-lanes {
+    touch-action: pan-y pinch-zoom;
+  }
+  @media (pointer: coarse) {
+    .organify-board button,
+    .board-dialog button {
+      min-height: 44px;
+    }
+    .board-dialog input,
+    .board-dialog select,
+    .organify-board input,
+    .organify-board select {
+      font-size: 1rem;
+    }
+  }
+}

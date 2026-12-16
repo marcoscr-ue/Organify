@@ -1,4 +1,7 @@
 const paths = {
+  tag: "M3 3h8l10 10-8 8L3 11Z M7 7h.1",
+  grip: "M9 5h.2M15 5h.2M9 12h.2M15 12h.2M9 19h.2M15 19h.2",
+  move: "M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4",
   copy: "M9 9h12v12H9zM5 15H3V3h12v2",
   home: "m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-6h-4v6H4a1 1 0 0 1-1-1V10Z",
   settings:

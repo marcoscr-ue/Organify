@@ -40,6 +40,7 @@ type FloatingView = (
       inbox: Inbox;
       projectId?: Id;
       status?: Status;
+      tags?: Id[];
       search: string;
       position?: CalendarPosition;
     }
@@ -70,6 +71,7 @@ export function readFloatingView(): FloatingView | undefined {
           : "all",
       projectId: params.get("project") || undefined,
       status: statuses.find((status) => status === params.get("status")),
+      tags: params.get("tags")?.split(",").filter(Boolean),
       search: params.get("search") ?? "",
       position: view && date ? { view, date } : undefined,
     };
@@ -84,6 +86,7 @@ export async function openFloatingView(view: FloatingView, title?: string) {
           inbox: view.inbox,
           project: view.projectId ?? "",
           status: view.status ?? "",
+          tags: view.tags?.join(",") ?? "",
           search: view.search,
           view: view.position?.view ?? "",
           date: view.position?.date ?? "",

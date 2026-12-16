@@ -1,5 +1,11 @@
 import type { EventInput } from "@fullcalendar/core";
-import { taskDuration, type Id, type Item, type Project } from "@organify/core";
+import {
+  taskDuration,
+  type Id,
+  type Item,
+  type Project,
+  type TaskTag,
+} from "@organify/core";
 import { localStamp, taskRecurrence } from "./calendar-schedule";
 
 export function taskEvents(
@@ -7,6 +13,7 @@ export function taskEvents(
   projects: ReadonlyMap<Id, Project>,
   start: Date,
   end: Date,
+  tags: TaskTag[] = [],
 ): EventInput[] {
   return items.flatMap((item) => {
     const date = item.start ?? item.due;
@@ -28,7 +35,12 @@ export function taskEvents(
       ? projects.get(item.projectId)?.color
       : undefined;
     const event: EventInput = {
-      title: item.title,
+      title: [
+        item.title,
+        ...tags
+          .filter((tag) => item.tagIds.includes(tag.id))
+          .map((tag) => "#" + tag.name),
+      ].join("  "),
       allDay: item.allDay ?? false,
       extendedProps: { taskId: item.id },
       ...(!item.allDay &&

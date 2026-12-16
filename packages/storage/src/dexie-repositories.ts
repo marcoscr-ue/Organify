@@ -1,4 +1,12 @@
 import * as Y from "yjs";
+import {
+  boardRepository,
+  importBoardData,
+  readBoardData,
+  readColumns,
+  newColumnProps,
+  taskTags,
+} from "./board-journal";
 import Dexie, { liveQuery, type Table } from "dexie";
 import { generateKeyBetween } from "fractional-indexing";
 import { v7 } from "uuid";
@@ -490,12 +498,30 @@ export function createTaskRepositories(
         const includedIds = new Set(selectedProjects.map(({ id }) => id));
         const includedProject = (id?: string) =>
           id && includedIds.has(id) ? id : undefined;
+        const metadata = await readBoardData(db);
+        const usedTags = new Set(selectedTasks.flatMap((t) => t.tagIds));
+        const referenced = new Set(
+          selectedTasks.map((t) => t.props.boardColumn),
+        );
+        const tags = metadata.tags.filter(
+          (t) => selection.kind === "workspace" || usedTags.has(t.id),
+        );
+        const boards = metadata.boards.flatMap((b) => {
+          if (b.projectId) return includedIds.has(b.projectId) ? [b] : [];
+          const columns = b.columns.filter(
+            (c) => selection.kind === "workspace" || referenced.has(c.id),
+          );
+          return columns.length ? [{ columns }] : [];
+        });
         const documents = await db.documents.bulkGet(
           selectedTasks.map(({ id }) => id),
         );
         return {
           format: "organify",
           formatVersion: 1,
+          ...(tags.length || boards.length
+            ? { boardData: { tags, boards } }
+            : {}),
           workspace: {
             name: workspaceName,
             ...(selection.kind === "workspace" && {
@@ -636,6 +662,11 @@ export function createTaskRepositories(
         await db.projects.add(project);
         await record(db, "project", project);
       }
+      const mapping = await importBoardData(
+        db,
+        file.boardData ?? { tags: [], boards: [] },
+        projectIds,
+      );
       for (const {
         title,
         status,
@@ -649,6 +680,15 @@ export function createTaskRepositories(
         document,
         projectId,
       } of file.tasks) {
+        const importedProps = { ...props };
+        for (const key of ["boardColumn", "projectColumn"]) {
+          const ref = importedProps[key];
+          if (typeof ref === "string") {
+            const mapped = mapping.refs.get(ref);
+            if (mapped) importedProps[key] = mapped;
+            else delete importedProps[key];
+          }
+        }
         const item: Item = {
           id: v7(),
           workspaceId: destination,
@@ -658,8 +698,8 @@ export function createTaskRepositories(
           due,
           recurrence,
           allDay,
-          tagIds,
-          props,
+          tagIds: tagIds.map((id) => mapping.tags.get(id) ?? id),
+          props: importedProps,
           notes,
           projectId: targetProject(projectId),
           order: await nextOrder(status),
@@ -718,6 +758,12 @@ export function createTaskRepositories(
   }
 
   return {
+    board: boardRepository(
+      db,
+      (fn) => db.transaction("rw", writeTables, fn),
+      getItem,
+      getProject,
+    ),
     transfer: {
       export: writeTransferFile,
       import: importTransferFile,
@@ -1105,6 +1151,7 @@ export function createTaskRepositories(
           db.projects,
           db.replicas,
           async (): Promise<TaskSnapshot> => ({
+            ...(await readBoardData(db)),
             items: await readTasks(),
             projects: await readProjects(),
             events: (await readEventGroups()).flatMap(({ events }) => events),
@@ -1143,15 +1190,24 @@ export function createTaskRepositories(
         return db.transaction("rw", writeTables, async () => {
           if (input.projectId) await getProject(input.projectId);
           const id = v7();
+          const { columnId, tagIds, ...fields } = input;
+          const column = columnId
+            ? (await readColumns(db, input.projectId)).find(
+                (c) => c.id === columnId && !c.archived,
+              )
+            : undefined;
+          if (columnId && !column)
+            throw new Error("La columna ya no está disponible.");
+          const status = column?.status ?? "todo";
           const item: Item = {
-            ...input,
+            ...fields,
             id,
             workspaceId: await workspaceId(),
             title,
-            status: "todo",
-            order: await nextOrder("todo"),
-            tagIds: [],
-            props: {},
+            status,
+            order: await nextOrder(status),
+            tagIds: [...new Set(tagIds)],
+            props: column ? newColumnProps(column, input.projectId) : {},
             notes: "",
           };
           await db.items.add(item);
@@ -1174,6 +1230,7 @@ export function createTaskRepositories(
             );
           }
           if (changes.notes !== undefined) item.notes = changes.notes;
+          item.tagIds = taskTags(previous, changes.tagIds);
           if ("start" in changes) item.start = changes.start;
           if ("due" in changes) item.due = changes.due;
           if ("allDay" in changes) item.allDay = changes.allDay;

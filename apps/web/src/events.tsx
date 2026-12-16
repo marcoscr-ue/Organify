@@ -200,7 +200,7 @@ export function EventsAgenda({
   const defaultDate = today >= month && today < end ? today : month;
   const createForMonth = () => create(localStamp(defaultDate).slice(0, 10));
   useWorkspaceShortcuts(bindings, (action) => {
-    if (action === "sidebar" || action === "mark") return;
+    if (action === "sidebar" || action === "mark" || action === "tag") return;
     if (action === "create") {
       createForMonth();
       return true;
