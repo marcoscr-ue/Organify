@@ -20,6 +20,20 @@ export interface SyncProject {
   publicKey: string;
 }
 
+export const quotaMessages = {
+  spaceQuota: "Los cambios superan el límite del espacio.",
+  accountQuota: "Los cambios superan el límite de la cuenta propietaria.",
+  projectQuota: "Los cambios superan el límite de espacio de la nube.",
+};
+export type QuotaStatus = keyof typeof quotaMessages;
+export function quotaNotice(status: string) {
+  if (!(status in quotaMessages)) return;
+  return (
+    quotaMessages[status as QuotaStatus] +
+    " Los cambios quedan en este dispositivo. Las descargas continúan y la subida se reintentará automáticamente."
+  );
+}
+
 export function createAccountClient(project: SyncProject, slot = "") {
   const storageKey = slot
     ? `organify:account-session:${JSON.stringify([project.url, slot])}`
@@ -205,6 +219,66 @@ function isAnonKey(key: string) {
 
 export const protocolMessage =
   "Esta versión no es compatible con la sincronización. Actualiza Organify e inténtalo de nuevo. Puedes seguir trabajando en local.";
+
+export function cloudSaveError(error: unknown) {
+  const cause = error && typeof error === "object" ? error : {};
+  const code =
+    "code" in cause && typeof cause.code === "string" ? cause.code : undefined;
+  const message =
+    "message" in cause && typeof cause.message === "string"
+      ? cause.message
+      : "";
+  if (/UPDATE requires a WHERE clause/i.test(message)) {
+    return {
+      repair: true,
+      message:
+        "Supabase ha bloqueado una actualización sin filtro. Aplica la migración del límite global en SQL Editor y vuelve a guardar.",
+    };
+  }
+  if (code === "42501")
+    return {
+      message:
+        "Supabase denegó el cambio (42501). Comprueba que la cuenta activa administra el almacenamiento de este proyecto.",
+    };
+  if (
+    code === "PGRST301" ||
+    code === "PGRST303" ||
+    ("status" in cause && cause.status === 401)
+  )
+    return {
+      message:
+        "Supabase no pudo validar la sesión. Vuelve a iniciar sesión y guarda de nuevo.",
+    };
+  if (
+    code === "PGRST202" ||
+    code === "42883" ||
+    code === "42703" ||
+    code === "42P01"
+  )
+    return {
+      message: `Supabase no encuentra la configuración de cuotas (${code}). Comprueba las migraciones de nube y actualiza el panel.`,
+    };
+  if (code === "P0002" && message === "organify_cloud_settings_missing")
+    return {
+      message:
+        "Falta la fila de configuración del proyecto en organify_cloud_settings (P0002).",
+    };
+  if (code === "23514" || code === "22003" || code === "22P02")
+    return {
+      message: `Revisa las cuotas en MB enteros positivos y la región de hasta 80 caracteres (${code}).`,
+    };
+  if (code === "" || /failed to fetch|networkerror/i.test(message))
+    return {
+      message:
+        "No se pudo contactar con Supabase. Comprueba la conexión e inténtalo de nuevo.",
+    };
+  // Avoid displaying raw responses that can contain URLs or account data.
+  const suffix =
+    code && /^(?:[A-Z0-9]{5}|PGRST\d{3})$/.test(code) ? ` (${code})` : "";
+  return {
+    message: `No se pudieron guardar las cuotas${suffix}. Consulta los registros de Supabase para ver el motivo.`,
+  };
+}
 
 export function syncConnectionMessage(error: unknown) {
   if (isSyncProtocolError(error)) return protocolMessage;

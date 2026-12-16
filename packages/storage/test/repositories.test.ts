@@ -58,9 +58,11 @@ it("reconoce al propietario guardado por versiones anteriores y conserva su cola
   });
   expect((await snapshot(original)).items.map((item) => item.id)).toEqual([id]);
   expect(await original.sync.pending(100)).toEqual(pending);
+  expect(await original.sync.pendingCount()).toBe(pending.length);
   expect(await original.sync.cursor()).toBe("42");
   expect((await snapshot(other)).items).toEqual([]);
   expect(await other.sync.pending(100)).toEqual([]);
+  expect(await other.sync.pendingCount()).toBe(0);
   expect(await other.sync.cursor()).toBe("0");
 });
 

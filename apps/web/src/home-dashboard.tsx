@@ -482,6 +482,7 @@ function CalendarWidget({ now, onOpen }: { now: Date; onOpen: () => void }) {
 }
 
 export function HomeDashboard({
+  cloudIntro,
   showProjectTaskCounts,
   autoScrollDescriptions,
   cleanWorkspaceCovers,
@@ -512,6 +513,7 @@ export function HomeDashboard({
   onOpenAgenda,
   onOpenCalendar,
 }: {
+  cloudIntro?: ReactNode;
   showProjectTaskCounts: boolean;
   autoScrollDescriptions: boolean;
   cleanWorkspaceCovers: boolean;
@@ -551,6 +553,7 @@ export function HomeDashboard({
 
   return (
     <div className="dashboard-page">
+      {cloudIntro}
       <section
         className="dashboard-section"
         aria-labelledby="workspace-section-title"
