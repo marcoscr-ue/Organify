@@ -140,7 +140,7 @@ alter table changes enable row level security;
 - `pull(cursor)`: `select * from changes where seq > cursor order by seq`.
 - `push`: insert idempotente por `op_id`.
 - Realtime de Supabase solo para avisar "hay cambios nuevos".
-- **Compactación (diferida, pero diseñada desde ya)**: ver sección 5.5.
+- **Compactación manual y semanal opcional** desde la 0.23.0. Ver sección 5.5.
 - Metadatos que el servidor sí ve: tamaño, momento y dispositivo de cada cambio. Se asume.
 - Con los avisos push activados en un dispositivo, el servidor también ve su suscripción push y la hora de cada recordatorio, con un identificador aleatorio sin relación con la tarea. Es opcional y se asume.
 
@@ -153,14 +153,23 @@ Cada cuenta conserva también su propia sesión de Supabase. Cambiar desde el se
 ### 5.4 Estados a manejar
 Offline prolongado, reintentos con backoff, ops duplicadas (idempotencia), orden de llegada distinto, dispositivo nuevo (descarga completa + descifrado), y reinstalación.
 
-### 5.5 Estrategia de compactación del log (decisión: diferida, con puertas abiertas)
-A escala personal el log es pequeño (del orden de miles de ops al año), así que **no se implementa hasta después de la Fase 4**. Pero se deja preparado:
-- Cada op lleva un **campo de versión** (`v`) y el servidor tiene `seq` monotónico, de modo que añadir snapshots no requiere migrar nada.
-- **Diseño futuro**: un dispositivo genera un **snapshot cifrado** del estado local completo en un `seq` concreto y lo sube a una tabla `snapshots(seq, user_id, ciphertext)`. Un dispositivo nuevo descarga el último snapshot y luego hace `pull(seq > snapshot.seq)`.
-- Las ops con `seq <= snapshot.seq` solo se borran del servidor cuando todos los dispositivos conocidos han confirmado ese cursor (o tras un periodo de retención, p. ej. 30-60 días).
-- Los docs Yjs se compactan con su propio mecanismo (estado codificado completo en lugar de updates incrementales).
-- Los tombstones (`deletedAt`) pueden purgarse físicamente solo después de un snapshot que ya los incluya.
-- **Disparador para implementarlo**: el pull inicial de un dispositivo nuevo tarda perceptiblemente (p. ej. más de unos segundos) o el log supera ~50.000 ops.
+### 5.5 Compactación del historial cifrado
+
+El propietario descarga por páginas el historial confirmado de Personal y de sus espacios. El cliente descifra y autentica las operaciones en memoria, sin incorporar su cola pendiente. Por entidad y campo conserva la operación ganadora según `compareOps` y la marca de borrado por separado. Una edición posterior de otro dispositivo puede volver a necesitar esos campos.
+
+Cada documento combina sus actualizaciones mediante `Y.mergeUpdates` para preservar dependencias pendientes y borrados. Si reduce bytes, el cliente cifra y verifica una operación `doc:` de protocolo 1. El servidor la añade al final con cursor nuevo. Los clientes que ya habían visto parte del documento pueden volver a aplicarla.
+
+Cada espacio se compacta en una transacción independiente con los bloqueos de subida. La RPC comprueba la identidad, la propiedad y la lista ordenada de secuencias activas hasta el cursor analizado. Si otro cliente modificó ese tramo se rechaza el plan. Las altas posteriores quedan fuera. El servidor confía en el cliente propietario para decidir qué versiones han quedado sustituidas porque no tiene acceso al contenido.
+
+Los registros retirados se marcan `compacted` y se vacía su contenido cifrado. Se conserva la clave de idempotencia para que una subida repetida no los restaure. La cuota lógica disminuye de inmediato. PostgreSQL puede reutilizar páginas sin reducir la ocupación física y siguen ocupando espacio los metadatos e índices.
+
+### 5.6 Dispositivos y purga de proyectos (0.23.0)
+
+El registro identifica una instalación por base local de Personal o alta en un espacio. Incluso un dispositivo que solo descarga registra su identificador. La octava migración incorpora a los autores históricos con versión desconocida. El registro muestra la última versión comunicada por cada instalación. La activación y la ejecución requieren versiones estables desde la 0.23.0 en todas las instalaciones vinculadas y al menos una instalación por miembro. No se puede enumerar a lectores anteriores a la migración que nunca hayan escrito. Un cliente antiguo sin registro queda bloqueado para las subidas protegidas.
+
+Cada instalación confirma el cursor aplicado en IndexedDB y si tiene la cola vacía. La purga exige la confirmación de las instalaciones vinculadas y al menos una por miembro actual. El propietario verifica localmente los proyectos borrados y sus tareas, documentos, rutinas, eventos y tableros. Los cambios posteriores que entren en conflicto bloquean el proyecto. El servidor comprueba de nuevo el plazo y la lista íntegra de secuencias bajo los bloqueos de subida. Como el contenido está cifrado, la decisión sobre qué operaciones corresponden a proyectos borrados depende del cliente propietario.
+
+Cada purga incrementa la generación del espacio. Se conserva un comprobante cifrado de identificadores para detectar referencias antiguas. Antes de subir cambios de otra generación, se verifica la descarga completa y se reconstruye la réplica en una transacción de IndexedDB. Se vuelven a aplicar los cambios pendientes válidos. Si hay conflictos o se desvinculó el dispositivo, la sincronización se pausa hasta que el usuario revise su cola. Los conflictos aprobados se archivan con su contexto en los ajustes de la base local. Desvincular una instalación no revoca las credenciales de Supabase.
 
 ## 6. Cifrado E2EE
 
@@ -242,7 +251,11 @@ A escala personal el log es pequeño (del orden de miles de ops al año), así q
 ## 11. Decisiones tomadas / pendientes
 
 **Tomadas**
+- En la 0.23.0, **Todos los espacios** combina las suscripciones de Personal y los espacios disponibles de la cuenta activa. La identidad de la tarea en pantalla incluye el espacio. Las escrituras vuelven al repositorio de origen. El tablero conjunto agrupa por estado y las columnas propias se gestionan al abrir un espacio.
+- Un traslado crea una tarea en destino con su documento Yjs, propiedades y etiquetas asociadas. Se asigna un identificador nuevo y se eliminan las referencias de columna del origen. Se puede elegir un proyecto existente del destino. Tras confirmar la escritura local se verifica que la tarea, sus etiquetas y sus notas siguen iguales antes de registrar el borrado en la base original. Las bases se sincronizan independientemente. Si se interrumpe el proceso entre ambas transacciones pueden quedar dos copias.
+- La captura rápida usa el título literal por defecto. La detección opcional de fechas, la visibilidad de etiquetas y las confirmaciones emergentes se configuran por dispositivo en **Ajustes → General**.
 - La cuarta migración de nube de la 0.22.0 establece un límite global real de 500 MB por defecto y conserva los importes globales personalizados. Los administradores pueden cambiarlo por otro número entero positivo de MB. La elección entre avisos y límites reales se mantiene para cuentas y espacios.
+- El desglose de la nube mide las tablas, índices y secuencias de Organify, incluidos los avisos push si están instalados. El resto de la base incluye servicios de Supabase y posibles datos ajenos a Organify. Al añadir tablas, actualiza la lista de relaciones de `organify_cloud_usage` mediante una migración.
 - La barra lateral de la 0.22.0 permite alternar entre **Mi cuenta** y **Nube global** si se administra el proyecto. El panel muestra ambos consumos y el espacio restante cuando existe una cuota. Si solo la cuenta tiene cuota, se muestra primero su consumo. La selección se guarda por dispositivo y solo se usa cuando la cuenta tiene acceso a esas estadísticas.
 - La segunda migración de nube de la 0.22.0 permite elegir avisos o bloqueo de subidas por proyecto, cuenta predeterminada, cuenta concreta, Personal o espacio compartido. Las excepciones de cuenta sustituyen a la cuota predeterminada. Se comprueba cada límite real aplicable, sin reservar capacidad. Los administradores pueden ver correos, identificadores, propietarios y consumos globales e individuales. El directorio solo se solicita al abrir la gestión de cuotas. El servidor nunca devuelve el nombre cifrado ni las claves en ese directorio. Un propietario puede configurar sus espacios dentro de su cuota salvo los protegidos por administración. El servidor serializa las subidas por propietario y comprueba solo operaciones nuevas. El rechazo de un lote mantiene la cola local y permite descargar otros cambios.
 - La 0.22.0 añade **Ajustes → Nube y sincronización** y un acceso encima de la versión. El avatar conserva el estado de sincronización. Cada instalación puede conectarse a un proyecto propio con la guía de Inicio. El administrador de almacenamiento se designa desde SQL y ve el tamaño de la base PostgreSQL. Las demás cuentas ven los bytes del historial cifrado personal y de los espacios que poseen. Cada miembro puede consultar el historial de los espacios a los que pertenece. El cliente resuelve sus nombres. Las cuotas en MB y la región se configuran manualmente en el proyecto. La consulta opcional de estadísticas se ejecuta al desbloquear, cada cinco minutos con la app visible, al recuperar la conexión o al actualizar manualmente.
@@ -270,7 +283,7 @@ A escala personal el log es pequeño (del orden de miles de ops al año), así q
 - Sync por log de operaciones cifradas sobre Supabase (servidor tonto).
 - LWW por campo con HLC + Yjs para notas.
 - E2EE con libsodium, clave maestra + passphrase (Argon2id) + clave de recuperación.
-- **Compactación del log**: diferida, diseño en 5.5.
+- **Compactación del historial** compatible con el protocolo 1 (sección 5.5).
 - **SQLite**: no se migra de entrada (criterios abajo).
 
 **Cuándo migrar de Dexie a SQLite (revisar tras la Fase 4, con datos reales)**

@@ -14,6 +14,7 @@ export function taskEvents(
   start: Date,
   end: Date,
   tags: TaskTag[] = [],
+  workspaceName?: (id: Id) => string | undefined,
 ): EventInput[] {
   return items.flatMap((item) => {
     const date = item.start ?? item.due;
@@ -34,9 +35,10 @@ export function taskEvents(
     const color = item.projectId
       ? projects.get(item.projectId)?.color
       : undefined;
+    const space = workspaceName?.(item.id);
     const event: EventInput = {
       title: [
-        item.title,
+        space ? space + " · " + item.title : item.title,
         ...tags
           .filter((tag) => item.tagIds.includes(tag.id))
           .map((tag) => "#" + tag.name),

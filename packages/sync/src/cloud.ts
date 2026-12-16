@@ -30,12 +30,15 @@ export interface HistoryUsage {
 }
 
 export interface CloudUsage extends CloudLimits {
+  compaction?: boolean;
+  purge?: boolean;
   projectHard?: boolean | null;
   defaultMB?: number | null;
   defaultHard?: boolean | null;
   personalMB?: number | null;
   personalHard?: boolean;
   projectBytes: number | null;
+  organifyBytes?: number | null;
   personal: HistoryUsage;
   spaces: (HistoryUsage &
     Partial<Quota> & { membershipId: string; owned: boolean })[];
@@ -93,6 +96,8 @@ export async function readCloudUsage(
         typeof entry.owned === "boolean",
     ) ||
     (data.projectBytes !== null && !count(data.projectBytes)) ||
+    (data.organifyBytes != null &&
+      (!count(data.organifyBytes) || data.projectBytes === null)) ||
     !amount(data.projectMB) ||
     !amount(data.accountMB) ||
     (data.accountHard !== undefined &&

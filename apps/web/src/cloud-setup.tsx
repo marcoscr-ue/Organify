@@ -1,3 +1,5 @@
+import { SettingsSwitch } from "./settings-switch";
+import { InterfaceIcon } from "./interface-icon";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import syncSQL from "../../../supabase/migrations/202611150001_sync.sql?raw";
@@ -7,8 +9,16 @@ import usageSQL from "../../../supabase/migrations/202612130001_cloud_usage.sql?
 import quotasSQL from "../../../supabase/migrations/202612130002_cloud_quotas.sql?raw";
 import saveSQL from "../../../supabase/migrations/202612130003_cloud_settings_save.sql?raw";
 import limitSQL from "../../../supabase/migrations/202612130004_cloud_limit.sql?raw";
+import breakdownSQL from "../../../supabase/migrations/202612130005_cloud_breakdown.sql?raw";
+import compactionSQL from "../../../supabase/migrations/202612130006_cloud_compaction.sql?raw";
+import purgeSQL from "../../../supabase/migrations/202612130007_device_purge.sql?raw";
+import versionsSQL from "../../../supabase/migrations/202612130008_device_versions.sql?raw";
 
-const quotaUpgradeSQL = [quotasSQL, saveSQL, limitSQL].join("\n\n");
+const deviceSQL = [purgeSQL, versionsSQL].join("\n\n");
+const maintenanceSQL = [compactionSQL, deviceSQL].join("\n\n");
+const breakdownUpgradeSQL = [breakdownSQL, maintenanceSQL].join("\n\n");
+const limitUpgradeSQL = [limitSQL, breakdownUpgradeSQL].join("\n\n");
+const quotaUpgradeSQL = [quotasSQL, saveSQL, limitUpgradeSQL].join("\n\n");
 const cloudSQL = [usageSQL, quotaUpgradeSQL].join("\n\n");
 const setupSQL = [syncSQL, protocolSQL, workspacesSQL, cloudSQL].join("\n\n");
 
@@ -27,7 +37,61 @@ export function UpgradeQuotas() {
 }
 
 export function CloudLimitUpgrade() {
-  return <CopySQL label="Copiar migración del límite global" sql={limitSQL} />;
+  return (
+    <CopySQL label="Copiar migración del límite global" sql={limitUpgradeSQL} />
+  );
+}
+
+export function BreakdownUpgrade() {
+  return (
+    <details className="text-xs">
+      <summary className="cursor-pointer font-semibold text-accent-ink">
+        Activar desglose de la nube
+      </summary>
+      <p className="my-2 text-muted">
+        Ejecuta esta migración en el editor SQL de Supabase y pulsa Actualizar.
+        Se conservarán todas las cuotas.
+      </p>
+      <CopySQL
+        label="Copiar migración del desglose"
+        sql={breakdownUpgradeSQL}
+      />
+    </details>
+  );
+}
+
+export function CompactionUpgrade() {
+  return (
+    <details>
+      <summary className="cursor-pointer font-semibold text-accent-ink">
+        Activar mantenimiento del historial
+      </summary>
+      <p className="my-2 text-muted">
+        Ejecuta esta migración en el editor SQL de Supabase y pulsa Actualizar.
+        La compactación automática se activa por separado.
+      </p>
+      <CopySQL label="Copiar migración de compactación" sql={maintenanceSQL} />
+    </details>
+  );
+}
+
+export function PurgeUpgrade() {
+  return (
+    <details>
+      <summary className="cursor-pointer font-semibold text-accent-ink">
+        Activar registro de dispositivos y purga
+      </summary>
+      <p className="my-2">
+        Ejecuta esta migración una sola vez en Supabase y pulsa Actualizar. Cada
+        propietario decide si activa la purga.
+      </p>
+      <CopySQL label="Copiar migración de dispositivos" sql={deviceSQL} />
+    </details>
+  );
+}
+
+export function DeviceVersionsUpgrade() {
+  return <CopySQL label="Copiar migración de versiones" sql={versionsSQL} />;
 }
 
 function CopySQL({ label, sql }: { label: string; sql: string }) {
@@ -78,7 +142,10 @@ export function CloudSetup({
   const [path, setPath] = useState<"existing" | "new">("existing");
   return (
     <div className="grid gap-4">
-      <div className="rounded-xl bg-panel p-4">
+      <div className="rounded-xl border border-line bg-panel p-4">
+        <span className="mb-2 grid size-9 place-items-center rounded-lg bg-paper text-accent-ink">
+          <InterfaceIcon name="cloud" className="size-5" />
+        </span>
         <h4 className="font-semibold">
           {projectUrl ? "Continúa con tu cuenta" : "Conecta tu propio Supabase"}
         </h4>
@@ -89,26 +156,21 @@ export function CloudSetup({
       </div>
       {!projectUrl && (
         <>
-          <div className="flex flex-wrap gap-1">
-            <button
-              type="button"
-              className="nav-link"
-              aria-pressed={path === "existing"}
-              onClick={() => setPath("existing")}
-            >
-              Tengo un proyecto o invitación
-            </button>
-            <button
-              type="button"
-              className="nav-link"
-              aria-pressed={path === "new"}
-              onClick={() => setPath("new")}
-            >
-              Crear un proyecto
-            </button>
-          </div>
+          <SettingsSwitch
+            label="Configuración de Supabase"
+            value={path}
+            change={setPath}
+            options={[
+              {
+                id: "existing",
+                label: "Tengo un proyecto o invitación",
+                icon: "cloud",
+              },
+              { id: "new", label: "Crear un proyecto", icon: "plus" },
+            ]}
+          />
           {path === "new" ? (
-            <div className="grid gap-2">
+            <div className="grid gap-2 rounded-lg border border-line p-3">
               <h4 className="font-semibold">1. Prepara Supabase</h4>
               <p>
                 En supabase.com, crea un proyecto vacío. Abre SQL Editor y

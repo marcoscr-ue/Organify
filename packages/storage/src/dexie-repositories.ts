@@ -33,6 +33,7 @@ import {
   taskDuration,
   taskDurationFields,
   tickHlc,
+  touchesRetired,
 } from "@organify/core";
 import {
   documentPrefix,
@@ -205,9 +206,42 @@ export function createTaskRepositories(
     await db.documents.put({ id, state });
   }
 
+  async function applyOperations(ops: Op[], cursor: string) {
+    let clock = (await db.settings.get("clock"))?.value;
+    for (const op of ops) {
+      clock = tickHlc(Date.now(), clock, op.hlc);
+      if (
+        op.kind === "set" &&
+        op.entity === "item" &&
+        op.field.startsWith(documentPrefix)
+      ) {
+        if (typeof op.value !== "string")
+          throw new Error("Actualización de documento inválida.");
+        await applyDocument(op.entityId, op.value);
+      } else await materialize(db, op, await mergeReplica(db, op));
+    }
+    if (clock) await db.settings.put({ key: "clock", value: clock });
+    await db.settings.put({ key: "cursor", value: cursor });
+  }
+
+  async function generation() {
+    return Number((await db.settings.get("purgeGeneration"))?.value ?? 0);
+  }
+
   async function writeDocument(id: Id, encoded: string) {
     await applyDocument(id, encoded);
     await recordField(db, id, documentPrefix + v7(), encoded);
+  }
+
+  async function readTaskForMove(id: Id) {
+    const item = await getItem(id);
+    const document = await db.documents.get(id);
+    const { tags } = await readBoardData(db);
+    return {
+      item,
+      tags: tags.filter((tag) => item.tagIds.includes(tag.id)),
+      document: document && encodeDocument(document.state),
+    };
   }
 
   function removeItems(ids: readonly Id[]) {
@@ -767,6 +801,59 @@ export function createTaskRepositories(
     transfer: {
       export: writeTransferFile,
       import: importTransferFile,
+      async moveTask(id, destination, projectId) {
+        if (destination === this) throw new Error("Elige otro espacio.");
+        // IndexedDB cannot commit across databases. Finish the destination
+        // transaction first, then compare and delete in a single source write.
+        const data = await db.transaction(
+          "r",
+          db.items,
+          db.documents,
+          db.replicas,
+          () => readTaskForMove(id),
+        );
+        const newId = await destination.receiveTask(data, projectId);
+        try {
+          await db.transaction("rw", writeTables, async () => {
+            if (
+              JSON.stringify(await readTaskForMove(id)) !== JSON.stringify(data)
+            )
+              throw new Error("La tarea ha cambiado.");
+            await removeItems([id]);
+          });
+        } catch {
+          throw new Error(
+            "La copia se guardó en destino, pero el origen cambió o no pudo borrarse. Revisa ambos espacios antes de repetir el traslado.",
+          );
+        }
+        return newId;
+      },
+      receiveTask({ item, tags, document }, projectId) {
+        return db.transaction("rw", writeTables, async () => {
+          if (projectId) await getProject(projectId);
+          const mapping = await importBoardData(
+            db,
+            { tags, boards: [] },
+            new Map(),
+          );
+          const props = { ...item.props };
+          delete props.boardColumn;
+          delete props.projectColumn;
+          const copy: Item = {
+            ...item,
+            id: v7(),
+            workspaceId: await workspaceId(),
+            projectId,
+            order: await nextOrder(item.status),
+            props,
+            tagIds: item.tagIds.flatMap((id) => mapping.tags.get(id) ?? []),
+          };
+          await db.items.add(copy);
+          await record(db, "item", copy);
+          if (document) await writeDocument(copy.id, document);
+          return copy.id;
+        });
+      },
     },
     workspace: {
       subscribe(next, error) {
@@ -1120,27 +1207,83 @@ export function createTaskRepositories(
       async cursor() {
         return (await db.settings.get("cursor"))?.value ?? "0";
       },
-      apply(ops, cursor) {
+      checkpoint() {
+        return db.transaction("rw", db.settings, db.outbox, async () => {
+          const [device, cursor, retired] = await db.settings.bulkGet([
+            "device",
+            "cursor",
+            "retired",
+          ]);
+          const id = device?.value ?? v7();
+          if (!device) await db.settings.put({ key: "device", value: id });
+          return {
+            device: id,
+            generation: await generation(),
+            cursor: cursor?.value ?? "0",
+            clean: (await db.outbox.count()) === 0,
+            retired: JSON.parse(retired?.value ?? "[]") as string[],
+          };
+        });
+      },
+      recovery: async () =>
+        (await db.settings.where("key").startsWith("recovery:").toArray()).map(
+          (row) => row.value,
+        ),
+      rebuild(ops, cursor, previous, next, retired, reviewed) {
         return db.transaction("rw", writeTables, async () => {
+          if ((await generation()) !== previous)
+            throw new Error("Otra ventana ha actualizado el espacio.");
+          const queue = await db.outbox.toArray();
+          const approved = new Set(reviewed);
+          if (reviewed && queue.some((op) => !approved.has(op.id)))
+            throw new Error(
+              "La cola ha cambiado. Vuelve a revisar los cambios pendientes.",
+            );
+          const keys = new Set(retired);
+          const conflicts = queue.filter((op) => touchesRetired(op, keys));
+          if (conflicts.length) {
+            if (!reviewed)
+              throw new Error(
+                "Revisa los cambios pendientes en Nube y sincronización.",
+              );
+            // Preserve the full local context of conflicts, including dependent Yjs edits.
+            const ids = [...new Set(conflicts.map((op) => op.entityId))];
+            const backup = {
+              operations: conflicts,
+              replicas: await db.replicas.bulkGet([
+                ...new Set(
+                  conflicts.map((op) => op.entity + ":" + op.entityId),
+                ),
+              ]),
+              documents: (await db.documents.bulkGet(ids)).map(
+                (d) => d && { id: d.id, state: encodeDocument(d.state) },
+              ),
+            };
+            await db.settings.add({
+              key: "recovery:" + v7(),
+              value: JSON.stringify(backup),
+            });
+            await db.outbox.bulkDelete(conflicts.map((op) => op.id));
+          }
+          await db.items.clear();
+          await db.projects.clear();
+          await db.documents.clear();
+          await db.replicas.clear();
+          await applyOperations(ops, cursor);
+          await applyOperations(await db.outbox.toArray(), cursor);
+          await db.settings.bulkPut([
+            { key: "purgeGeneration", value: String(next) },
+            { key: "retired", value: JSON.stringify(retired) },
+          ]);
+        });
+      },
+      apply(ops, cursor, epoch) {
+        return db.transaction("rw", writeTables, async () => {
+          if (epoch !== undefined && (await generation()) !== epoch)
+            throw new Error("Otra ventana ha actualizado el espacio.");
           const previous = (await db.settings.get("cursor"))?.value ?? "0";
           if (BigInt(cursor) <= BigInt(previous)) return;
-          let clock = (await db.settings.get("clock"))?.value;
-          for (const op of ops) {
-            clock = tickHlc(Date.now(), clock, op.hlc);
-            if (
-              op.kind === "set" &&
-              op.entity === "item" &&
-              op.field.startsWith(documentPrefix)
-            ) {
-              if (typeof op.value !== "string")
-                throw new Error("Actualización de documento inválida.");
-              await applyDocument(op.entityId, op.value);
-            } else {
-              await materialize(db, op, await mergeReplica(db, op));
-            }
-          }
-          if (clock) await db.settings.put({ key: "clock", value: clock });
-          await db.settings.put({ key: "cursor", value: cursor });
+          await applyOperations(ops, cursor);
         });
       },
     },

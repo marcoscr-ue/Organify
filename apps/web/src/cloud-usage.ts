@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useMaintenance } from "./cloud-maintenance";
 import { accountUsage, readCloudUsage, type CloudUsage } from "@organify/sync";
 import type { WorkspaceSession } from "./workspace-connection";
 import type { CloudScope } from "./view-preferences";
@@ -104,9 +105,17 @@ export function useCloudUsage(session?: WorkspaceSession) {
     };
   }, [session, revision]);
   const current = result?.session === session ? result : undefined;
+  const refresh = useCallback(() => setRevision((n) => n + 1), []);
+  const maintenance = useMaintenance(
+    session,
+    current?.usage?.compaction === true ? current.checkedAt : undefined,
+    refresh,
+    current?.usage?.purge === true,
+  );
   return {
     ...current,
     session,
-    refresh: () => setRevision((n) => n + 1),
+    refresh,
+    maintenance,
   };
 }

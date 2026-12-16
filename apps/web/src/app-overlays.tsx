@@ -11,7 +11,7 @@ import {
 import { Capacitor } from "@capacitor/core";
 import { Button } from "@/components/ui/button";
 import { version as desktopVersion } from "../../desktop/package.json";
-import { version } from "../package.json";
+import { appVersion } from "./app-version";
 import {
   DesktopPreference,
   ExperimentalUpdates,
@@ -491,7 +491,7 @@ export function ReleaseNotes() {
     : Capacitor.isNativePlatform()
       ? "Capacitor"
       : "PWA";
-  const currentVersion = desktop ? desktopVersion : version;
+  const currentVersion = appVersion();
   const platformReleases = releases.filter(
     (entry) => desktop || !entry.windowsOnly,
   );
@@ -827,6 +827,64 @@ export function AppControls({
                   />
                   Mostrar botón flotante para volver arriba
                 </label>
+                <fieldset className="grid gap-3 rounded-xl border border-line p-4 text-sm">
+                  <legend className="px-1 font-semibold">
+                    Tareas y confirmaciones
+                  </legend>
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 accent-primary"
+                      checked={viewPreferences.detectDates}
+                      onChange={(e) =>
+                        viewPreferences.save({ detectDates: e.target.checked })
+                      }
+                    />
+                    <span>
+                      Detectar fechas en la captura rápida
+                      <span className="mt-1 block text-xs text-muted">
+                        En la lista, el tablero y el calendario, «Llamar mañana
+                        a las 10:00» crea «Llamar» para esa hora. Palabras como
+                        «noche» también pueden asignar una fecha. Si lo dejas
+                        desactivado, se conserva todo el título.
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 accent-primary"
+                      checked={viewPreferences.hideTaskTags}
+                      onChange={(e) =>
+                        viewPreferences.save({ hideTaskTags: e.target.checked })
+                      }
+                    />
+                    <span>
+                      Ocultar etiquetas en las tareas
+                      <span className="mt-1 block text-xs text-muted">
+                        Seguirán disponibles al editar y filtrar.
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 accent-primary"
+                      checked={viewPreferences.showConfirmations}
+                      onChange={(e) =>
+                        viewPreferences.save({
+                          showConfirmations: e.target.checked,
+                        })
+                      }
+                    />
+                    <span>
+                      Mostrar confirmaciones emergentes
+                      <span className="mt-1 block text-xs text-muted">
+                        Los errores y recordatorios se muestran siempre.
+                      </span>
+                    </span>
+                  </label>
+                </fieldset>
                 <label className="flex items-start gap-2 text-sm">
                   <input
                     type="checkbox"

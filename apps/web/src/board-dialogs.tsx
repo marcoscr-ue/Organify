@@ -314,6 +314,7 @@ export function CardActions({
   edit,
   remove,
   duplicate,
+  moveWorkspace,
   ...tagProps
 }: TagProps & {
   item: Item;
@@ -324,6 +325,7 @@ export function CardActions({
   edit: () => void;
   remove: () => void;
   duplicate: () => void;
+  moveWorkspace?: () => void;
 }) {
   const [tags, setTags] = useState<Id[]>();
   const [dest, setDest] = useState<Id>();
@@ -381,6 +383,18 @@ export function CardActions({
             <InterfaceIcon name="copy" />
             Duplicar
           </button>
+          {moveWorkspace && (
+            <button
+              className="nav-link flex items-center gap-2"
+              onClick={() => {
+                close();
+                moveWorkspace();
+              }}
+            >
+              <InterfaceIcon name="move" />
+              Mover a otro espacio
+            </button>
+          )}
           <button
             className="nav-link flex items-center gap-2 text-danger"
             onClick={() => {

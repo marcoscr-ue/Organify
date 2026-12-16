@@ -19,6 +19,26 @@ const until = new Date(2026, 11, 1);
 const events = (changes: Partial<Item> = {}) =>
   taskEvents([{ ...task, ...changes }], new Map(), from, until);
 
+it("distingue el origen y permite ocultar etiquetas sin cambiar la tarea ni la referencia de arrastre", () => {
+  const item = { ...task, tagIds: ["t"] };
+  const tags = [{ id: "t", name: "Urgente", color: "#123456" }];
+  const render = (hidden: boolean) =>
+    taskEvents(
+      [item],
+      new Map(),
+      from,
+      until,
+      hidden ? [] : tags,
+      () => "Equipo",
+    )[0];
+  expect(render(false).title).toBe("Equipo · Tarea nocturna  #Urgente");
+  expect(render(true)).toMatchObject({
+    title: "Equipo · Tarea nocturna",
+    extendedProps: { taskId: item.id },
+  });
+  expect(item.tagIds).toEqual(["t"]);
+});
+
 describe("tareas del calendario cerca de medianoche", () => {
   it("representa la tarea sin duración en su propio día con un fin explícito", () => {
     const [event] = events();

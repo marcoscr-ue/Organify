@@ -16,6 +16,33 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    version: "0.23.0",
+    date: "2026-12-16",
+    changes: [
+      introduced(
+        "Elige Todos los espacios para ver tus tareas y eventos juntos en la lista, el tablero y el calendario. Cada tarea indica su espacio y puedes elegir dónde crearla.",
+      ),
+      introduced(
+        "Completa o reabre tareas desde la vista previa. Usa Mover a otro espacio para trasladar una tarea con sus notas y etiquetas a otro espacio y elegir un proyecto de destino.",
+      ),
+      updated(
+        "La captura rápida conserva el título completo por defecto. Activa Detectar fechas en Ajustes → General para programar tareas con expresiones como «mañana a las 10:00».",
+      ),
+      improved(
+        "En Ajustes → General puedes ocultar las etiquetas de las tareas y desactivar las confirmaciones que aparecen arriba a la derecha.",
+      ),
+      improved(
+        "Importar y exportar separa ambas acciones y permite elegir el espacio de origen. Nube y sincronización agrupa el resumen, las cuotas, el historial y los dispositivos.",
+      ),
+      introduced(
+        "Consulta la versión de Organify en cada dispositivo. La purga de proyectos borrados espera a que todos los dispositivos vinculados confirmen una versión compatible. El plazo inicial es de siete días.",
+      ),
+      introduced(
+        "En Nube y sincronización puedes analizar el historial cifrado, liberar espacio en tu cuota y programar la compactación semanal de Personal y tus espacios propios. Requiere la migración de compactación de Supabase.",
+      ),
+    ],
+  },
+  {
     version: "0.22.0",
     date: "2026-12-13",
     changes: [

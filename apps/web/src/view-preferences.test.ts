@@ -4,6 +4,21 @@ function saved(values: unknown) {
   vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(values) });
 }
 afterEach(() => vi.unstubAllGlobals());
+it("solo interpreta fechas por petición y recuerda etiquetas y avisos", () => {
+  saved({ detectDates: "true" });
+  expect(readPreferences()).toMatchObject({
+    detectDates: false,
+    hideTaskTags: false,
+    showConfirmations: true,
+  });
+  const changes = {
+    detectDates: true,
+    hideTaskTags: true,
+    showConfirmations: false,
+  };
+  saved(changes);
+  expect(readPreferences()).toMatchObject(changes);
+});
 it("conserva el resumen de nube seleccionado y descarta preferencias desconocidas", () => {
   for (const cloudScope of ["account", "project"]) {
     saved({ cloudScope, hideCloudUsage: true });

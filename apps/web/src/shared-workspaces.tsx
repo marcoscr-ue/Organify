@@ -28,9 +28,11 @@ import {
   type WorkspaceMember,
   type WorkspaceSession,
 } from "./workspace-connection";
+import { allSpacesId } from "./workspace-overview";
 
 type WorkspaceSyncState = "pending" | "synced" | "error" | QuotaStatus;
 
+const emptySpaces: ConnectedWorkspace[] = [];
 export function useSharedWorkspaces(session: WorkspaceSession | undefined) {
   const [result, setResult] = useState<{
     session: WorkspaceSession;
@@ -136,7 +138,10 @@ export function useSharedWorkspaces(session: WorkspaceSession | undefined) {
 
   return {
     loading: Boolean(session && result?.session !== session),
-    spaces: result?.session === session ? (result?.spaces ?? []) : [],
+    spaces:
+      result?.session === session
+        ? (result?.spaces ?? emptySpaces)
+        : emptySpaces,
     error: result?.session === session ? result?.error : undefined,
     statuses,
     refresh,
@@ -148,6 +153,7 @@ export interface WorkspacePickerHandle {
 }
 
 type WorkspacePickerProps = {
+  overview?: boolean;
   session?: WorkspaceSession;
   compact?: boolean;
   spaces: ConnectedWorkspace[];
@@ -166,6 +172,7 @@ export const WorkspacePicker = forwardRef<
   {
     session,
     compact = false,
+    overview,
     spaces,
     space,
     error,
@@ -276,10 +283,13 @@ export const WorkspacePicker = forwardRef<
           className={
             compact ? "workspace-picker-select" : "field min-w-0 w-full"
           }
-          value={space?.id ?? ""}
+          value={overview ? allSpacesId : (space?.id ?? "")}
           disabled={disabled}
           onChange={(event) => onSelect(event.target.value || undefined)}
         >
+          {spaces.length > 0 && (
+            <option value={allSpacesId}>Todos los espacios</option>
+          )}
           <option value="">Personal</option>
           {spaces.map((entry) => (
             <option key={entry.id} value={entry.id}>

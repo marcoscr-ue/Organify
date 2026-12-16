@@ -1,5 +1,8 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
-import { useId, useState } from "react";
+import { SettingsSwitch } from "./settings-switch";
+import { InterfaceIcon } from "./interface-icon";
+import { useSharedSnapshots } from "./workspace-overview";
+import { useId, useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import {
   parseOrganifyTransfer,
@@ -55,9 +58,9 @@ async function saveTransfer(file: OrganifyTransfer) {
 }
 
 export function DataTransferSettings({
-  source,
+  source: current,
   destinations,
-  snapshot,
+  snapshot: currentSnapshot,
   activeProject,
 }: {
   source: TransferDestination;
@@ -65,6 +68,16 @@ export function DataTransferSettings({
   snapshot?: TaskSnapshot;
   activeProject?: string;
 }) {
+  const [mode, setMode] = useState<"export" | "import">("export");
+  const [sourceId, setSourceId] = useState(current.id);
+  const source = destinations.find((d) => d.id === sourceId) ?? current;
+  const extra = useMemo(
+    () => (source === current ? [] : [source]),
+    [source, current],
+  );
+  const snapshots = useSharedSnapshots(extra);
+  const snapshot =
+    source === current ? currentSnapshot : snapshots.get(source.repositories);
   const [kind, setKind] = useState<ExportKind>("workspace");
   const [projectChoice, setProjectChoice] = useState<string>();
   const [selection, setSelection] = useState<Selection>({
@@ -80,7 +93,8 @@ export function DataTransferSettings({
   const fieldId = useId();
 
   const destination = destinations.find(({ id }) => id === destinationId);
-  const projectId = projectChoice ?? activeProject ?? "";
+  const projectId =
+    projectChoice ?? (current === source ? activeProject : undefined) ?? "";
   const projects = snapshot?.projects ?? [];
   const series = new Map<
     string,
@@ -132,7 +146,7 @@ export function DataTransferSettings({
   }
 
   async function exportFile() {
-    if (busy || !canExport) return;
+    if (busy || !canExport || !snapshot || source.id !== sourceId) return;
     setBusy("export");
     setExportResult(undefined);
     try {
@@ -208,216 +222,302 @@ export function DataTransferSettings({
 
   return (
     <div className="grid gap-5">
-      <section className="grid gap-3">
-        <h3 className="text-sm font-semibold">Exportar</h3>
-        <p className="text-sm text-muted">
-          Espacio de origen{" "}
-          <strong className="font-medium text-foreground">{source.name}</strong>
-        </p>
-        <div className="grid gap-1 text-sm">
-          <label htmlFor={`${fieldId}-scope`}>Contenido</label>
-          <select
-            id={`${fieldId}-scope`}
-            className="field min-w-0"
-            value={kind}
-            disabled={Boolean(busy)}
-            onChange={(event) => {
-              setKind(event.currentTarget.value as ExportKind);
-              setExportResult(undefined);
-            }}
-          >
-            <option value="workspace">Espacio completo</option>
-            <option value="project" disabled={!projects.length}>
-              Un proyecto y su contenido
-            </option>
-            <option value="selection">Elegir elementos</option>
-          </select>
-        </div>
-        {kind === "project" && (
-          <div className="grid gap-1 text-sm">
-            <label htmlFor={`${fieldId}-project`}>Proyecto</label>
-            <select
-              id={`${fieldId}-project`}
-              className="field min-w-0"
-              value={projectId}
-              disabled={Boolean(busy)}
-              onChange={(event) => setProjectChoice(event.currentTarget.value)}
-            >
-              <option value="">Elige un proyecto</option>
-              {projects.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        {kind === "selection" && (
-          <div className="grid gap-2">
-            <p className="text-sm text-muted">
-              La selección incluye los proyectos vinculados.
-            </p>
-            <div className="max-h-52 space-y-3 overflow-y-auto rounded-md border border-line p-2.5">
-              {options.map(
-                ({ type, heading, entries }) =>
-                  entries.length > 0 && (
-                    <fieldset
-                      key={type}
-                      className="space-y-1"
-                      disabled={Boolean(busy)}
-                    >
-                      <legend className="text-sm font-medium">{heading}</legend>
-                      {entries.map(({ id, title, projectId }) => {
-                        const project = projects.find(
-                          ({ id }) => id === projectId,
-                        );
-                        return (
-                          <label
-                            key={id}
-                            className="flex items-start gap-2 text-sm"
-                          >
-                            <input
-                              type="checkbox"
-                              className="mt-1"
-                              checked={selection[type].includes(id)}
-                              onChange={(event) =>
-                                toggle(type, id, event.currentTarget.checked)
-                              }
-                            />
-                            <span className="min-w-0 wrap-anywhere">
-                              {title}
-                              {project && (
-                                <span className="ml-1.5 text-xs text-muted">
-                                  · {project.name}
-                                </span>
-                              )}
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </fieldset>
-                  ),
-              )}
-              {options.every(({ entries }) => !entries.length) && (
-                <p className="text-sm text-muted">
-                  No hay elementos para elegir.
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-        <p className="text-sm text-muted">
-          El archivo JSON se guarda en texto legible. Cualquiera que tenga
-          acceso al archivo podrá leer sus datos.
-        </p>
-        <Button
-          type="button"
-          className="justify-self-start"
-          disabled={!canExport || Boolean(busy)}
-          onClick={() => void exportFile()}
-        >
-          {busy === "export" ? "Exportando…" : "Exportar archivo"}
-        </Button>
-        {exportResult && <TransferMessage result={exportResult} />}
-      </section>
-
-      <section className="grid gap-3 border-t border-line pt-4">
-        <h3 className="text-sm font-semibold">Importar</h3>
-        <label className="grid gap-1 text-sm">
-          Archivo de Organify
-          <input
-            type="file"
-            accept=".json,application/json"
-            className="field min-w-0"
-            disabled={Boolean(busy)}
-            onChange={(event) => {
-              const selected = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              void readFile(selected);
-            }}
-          />
-        </label>
-        {busy === "read" && (
-          <p role="status" className="text-sm text-muted">
-            Comprobando archivo…
-          </p>
-        )}
-        {file && (
-          <div className="grid gap-3">
-            <div className="rounded-md border border-line bg-panel p-2.5 text-sm wrap-anywhere">
-              <p className="font-medium">{file.name}</p>
-              <p className="text-muted">Origen «{file.data.workspace.name}»</p>
-              <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-                <li>
-                  Proyectos <strong>{file.data.projects.length}</strong>
-                </li>
-                <li>
-                  Tareas <strong>{file.data.tasks.length}</strong>
-                </li>
-                <li>
-                  Rutinas <strong>{file.data.routines.length}</strong>
-                </li>
-                <li>
-                  Eventos y series <strong>{file.data.events.length}</strong>
-                </li>
-              </ul>
-            </div>
-            <div className="grid gap-1 text-sm">
-              <label htmlFor={`${fieldId}-destination`}>
-                Espacio de destino
-              </label>
+      <SettingsSwitch
+        label="Operación con archivos"
+        value={mode}
+        change={setMode}
+        disabled={!!busy}
+        options={[
+          { id: "export", label: "Exportar", icon: "up" },
+          { id: "import", label: "Importar", icon: "down" },
+        ]}
+      />
+      {mode === "export" ? (
+        <section className="grid min-w-0 gap-4 text-sm">
+          <div className="grid min-w-0 gap-3 md:grid-cols-2">
+            <label className="grid min-w-0 gap-1">
+              Espacio de origen
               <select
-                id={`${fieldId}-destination`}
                 className="field min-w-0"
-                value={destination?.id ?? ""}
+                value={source.id === sourceId ? sourceId : ""}
+                disabled={!!busy || destinations.length === 1}
+                onChange={(e) => {
+                  setSourceId(e.target.value);
+                  setSelection({ tasks: [], routines: [], events: [] });
+                  setProjectChoice(undefined);
+                  setExportResult(undefined);
+                  setKind("workspace");
+                }}
+              >
+                {source.id !== sourceId && (
+                  <option value="">Elige un espacio</option>
+                )}
+                {destinations.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="grid gap-1 text-sm">
+              <label htmlFor={`${fieldId}-scope`}>Contenido</label>
+              <select
+                id={`${fieldId}-scope`}
+                className="field min-w-0"
+                value={kind}
+                disabled={Boolean(busy)}
+                onChange={(event) => {
+                  setKind(event.currentTarget.value as ExportKind);
+                  setExportResult(undefined);
+                }}
+              >
+                <option value="workspace">Espacio completo</option>
+                <option value="project" disabled={!projects.length}>
+                  Un proyecto y su contenido
+                </option>
+                <option value="selection">Elegir elementos</option>
+              </select>
+            </div>
+          </div>
+          {snapshot === null && (
+            <p role="alert" className="text-danger">
+              No se pudo leer el espacio.
+            </p>
+          )}
+          {kind === "workspace" && snapshot && source.id === sourceId && (
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+              {[{ heading: "Proyectos", entries: projects }, ...options].map(
+                ({ heading, entries }) => (
+                  <div
+                    key={heading}
+                    className="rounded-lg border border-line p-3"
+                  >
+                    <strong className="block text-lg tabular-nums">
+                      {entries.length}
+                    </strong>
+                    <span className="text-xs text-muted">{heading}</span>
+                  </div>
+                ),
+              )}
+            </div>
+          )}
+          {kind === "project" && (
+            <div className="grid gap-1 text-sm">
+              <label htmlFor={`${fieldId}-project`}>Proyecto</label>
+              <select
+                id={`${fieldId}-project`}
+                className="field min-w-0"
+                value={projectId}
                 disabled={Boolean(busy)}
                 onChange={(event) =>
-                  setDestinationId(event.currentTarget.value)
+                  setProjectChoice(event.currentTarget.value)
                 }
               >
-                {!destination && <option value="">Elige un espacio</option>}
-                {destinations.map(({ id, name }) => (
+                <option value="">Elige un proyecto</option>
+                {projects.map(({ id, name }) => (
                   <option key={id} value={id}>
                     {name}
                   </option>
                 ))}
               </select>
             </div>
-            <p className="text-sm text-muted">
-              {hasContent
-                ? "Cada importación crea copias nuevas, incluso si vuelves a elegir el mismo archivo."
-                : "El archivo no contiene elementos para importar."}
-            </p>
-            {hasContent && destination?.shared && (
+          )}
+          {kind === "selection" && (
+            <div className="grid gap-2">
               <p className="text-sm text-muted">
-                Los miembros de «{destination.name}» podrán ver las copias
-                cuando se sincronicen.
+                La selección incluye los proyectos vinculados.
               </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                disabled={!destination || Boolean(busy) || !hasContent}
-                onClick={() => void importFile()}
-              >
-                {busy === "import" ? "Importando…" : "Importar copias"}
-              </Button>
-              <button
-                type="button"
-                className="topbar-button px-3"
-                disabled={Boolean(busy)}
-                onClick={() => {
-                  setFile(undefined);
-                  setImportResult(undefined);
-                }}
-              >
-                Cancelar
-              </button>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <strong>
+                  {Object.values(selection).flat().length} seleccionados
+                </strong>
+                <button
+                  type="button"
+                  disabled={!!busy}
+                  className="font-medium text-accent-ink"
+                  onClick={() =>
+                    setSelection({ tasks: [], routines: [], events: [] })
+                  }
+                >
+                  Limpiar selección
+                </button>
+              </div>
+              <div className="max-h-52 space-y-3 overflow-y-auto rounded-md border border-line p-2.5">
+                {options.map(
+                  ({ type, heading, entries }) =>
+                    entries.length > 0 && (
+                      <fieldset
+                        key={type}
+                        className="space-y-1"
+                        disabled={Boolean(busy)}
+                      >
+                        <legend className="text-sm font-medium">
+                          {heading}
+                        </legend>
+                        {entries.map(({ id, title, projectId }) => {
+                          const project = projects.find(
+                            ({ id }) => id === projectId,
+                          );
+                          return (
+                            <label
+                              key={id}
+                              className="flex items-start gap-2 text-sm"
+                            >
+                              <input
+                                type="checkbox"
+                                className="mt-1"
+                                checked={selection[type].includes(id)}
+                                onChange={(event) =>
+                                  toggle(type, id, event.currentTarget.checked)
+                                }
+                              />
+                              <span className="min-w-0 wrap-anywhere">
+                                {title}
+                                {project && (
+                                  <span className="ml-1.5 text-xs text-muted">
+                                    · {project.name}
+                                  </span>
+                                )}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </fieldset>
+                    ),
+                )}
+                {options.every(({ entries }) => !entries.length) && (
+                  <p className="text-sm text-muted">
+                    No hay elementos para elegir.
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
-        )}
-        {importResult && <TransferMessage result={importResult} />}
-      </section>
+          )}
+          <p className="rounded-lg bg-panel p-3 text-xs text-muted">
+            El archivo JSON se guarda en texto legible. Cualquiera que tenga
+            acceso al archivo podrá leer sus datos.
+          </p>
+          <Button
+            type="button"
+            className="justify-self-start"
+            disabled={
+              !snapshot || source.id !== sourceId || !canExport || Boolean(busy)
+            }
+            onClick={() => void exportFile()}
+          >
+            <InterfaceIcon name="up" className="mr-1.5 size-4" />
+            {busy === "export" ? "Exportando…" : "Exportar archivo"}
+          </Button>
+          {exportResult && <TransferMessage result={exportResult} />}
+        </section>
+      ) : (
+        <section className="grid min-w-0 gap-4">
+          <label className="grid cursor-pointer justify-items-center gap-2 rounded-xl border border-dashed border-control-line bg-panel p-5 text-center text-sm hover:border-primary focus-within:ring-2 focus-within:ring-primary">
+            <span className="grid size-10 place-items-center rounded-xl bg-tint text-accent-ink">
+              <InterfaceIcon name="down" className="size-5" />
+            </span>
+            <strong className="text-accent-ink">
+              {file ? "Elegir otro archivo" : "Elegir archivo de Organify"}
+            </strong>
+            <span className="text-xs text-muted">
+              Selecciona un JSON para revisar su contenido antes de importarlo.
+            </span>
+            <input
+              type="file"
+              accept=".json,application/json"
+              className="sr-only"
+              disabled={Boolean(busy)}
+              onChange={(event) => {
+                const selected = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                void readFile(selected);
+              }}
+            />
+          </label>
+          {busy === "read" && (
+            <p role="status" className="text-sm text-muted">
+              Comprobando archivo…
+            </p>
+          )}
+          {file && (
+            <div className="grid gap-3">
+              <div className="rounded-md border border-line bg-panel p-2.5 text-sm wrap-anywhere">
+                <p className="font-medium">{file.name}</p>
+                <p className="text-muted">
+                  Origen «{file.data.workspace.name}»
+                </p>
+                <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                  <li>
+                    Proyectos <strong>{file.data.projects.length}</strong>
+                  </li>
+                  <li>
+                    Tareas <strong>{file.data.tasks.length}</strong>
+                  </li>
+                  <li>
+                    Rutinas <strong>{file.data.routines.length}</strong>
+                  </li>
+                  <li>
+                    Eventos y series <strong>{file.data.events.length}</strong>
+                  </li>
+                </ul>
+              </div>
+              <div className="grid gap-1 text-sm">
+                <label htmlFor={`${fieldId}-destination`}>
+                  Espacio de destino
+                </label>
+                <select
+                  id={`${fieldId}-destination`}
+                  className="field min-w-0"
+                  value={destination?.id ?? ""}
+                  disabled={Boolean(busy)}
+                  onChange={(event) =>
+                    setDestinationId(event.currentTarget.value)
+                  }
+                >
+                  {!destination && <option value="">Elige un espacio</option>}
+                  {destinations.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p className="text-sm text-muted">
+                {hasContent
+                  ? "Cada importación crea copias nuevas, incluso si vuelves a elegir el mismo archivo."
+                  : "El archivo no contiene elementos para importar."}
+              </p>
+              {hasContent && destination?.shared && (
+                <p className="text-sm text-muted">
+                  Los miembros de «{destination.name}» podrán ver las copias
+                  cuando se sincronicen.
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  disabled={!destination || Boolean(busy) || !hasContent}
+                  onClick={() => void importFile()}
+                >
+                  {busy === "import" ? "Importando…" : "Importar copias"}
+                </Button>
+                <button
+                  type="button"
+                  className="topbar-button px-3"
+                  disabled={Boolean(busy)}
+                  onClick={() => {
+                    setFile(undefined);
+                    setImportResult(undefined);
+                  }}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
+          {importResult && <TransferMessage result={importResult} />}
+        </section>
+      )}
     </div>
   );
 }
@@ -426,7 +526,10 @@ function TransferMessage({ result }: { result: Result }) {
   return (
     <p
       role={result.error ? "alert" : "status"}
-      className={result.error ? "text-sm text-danger" : "text-sm text-muted"}
+      className={
+        "rounded-lg bg-panel p-3 text-sm " +
+        (result.error ? "text-danger" : "text-success")
+      }
     >
       {result.text}
     </p>

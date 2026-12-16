@@ -85,6 +85,15 @@ export interface TaskRepositories {
     ): Promise<void>;
   };
   transfer: {
+    moveTask(
+      id: Id,
+      destination: TaskRepositories["transfer"],
+      projectId?: Id,
+    ): Promise<Id>;
+    receiveTask(
+      data: { item: Item; tags: TaskTag[]; document?: string },
+      projectId?: Id,
+    ): Promise<Id>;
     export(
       workspaceName: string,
       selection: ExportSelection,
@@ -167,7 +176,23 @@ export interface TaskRepositories {
     pending(limit: number): Promise<Op[]>;
     acknowledge(ids: string[]): Promise<void>;
     cursor(): Promise<string>;
-    apply(ops: Op[], cursor: string): Promise<void>;
+    apply(ops: Op[], cursor: string, generation?: number): Promise<void>;
+    checkpoint?(): Promise<{
+      device: string;
+      generation: number;
+      cursor: string;
+      clean: boolean;
+      retired: string[];
+    }>;
+    rebuild?(
+      ops: Op[],
+      cursor: string,
+      previous: number,
+      generation: number,
+      retired: string[],
+      reviewed?: string[],
+    ): Promise<void>;
+    recovery?(): Promise<string[]>;
   };
   subscribe(
     next: (snapshot: TaskSnapshot) => void,
@@ -199,6 +224,8 @@ export interface TaskRepositories {
 
 export { createTaskRepositories } from "./dexie-repositories";
 export {
+  decodeDocument,
+  encodeDocument,
   parseOrganifyTransfer,
   type ExportSelection,
   type OrganifyTransfer,

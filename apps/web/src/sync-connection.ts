@@ -14,6 +14,7 @@ import {
 import type { SavedDeviceUnlock, TaskRepositories } from "@organify/storage";
 import { openDeviceUnlock } from "./device-unlock";
 import { openAccountDatabase } from "./account-databases";
+import { appVersion } from "./app-version";
 
 export interface SyncProject {
   url: string;
@@ -112,7 +113,7 @@ function createEngine(
 ) {
   return new SyncEngine(
     store,
-    supabaseAdapter(api, userId),
+    supabaseAdapter(api, userId, appVersion()),
     createOpCodec(userId, key),
   );
 }
