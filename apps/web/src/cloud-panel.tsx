@@ -18,6 +18,7 @@ import {
   BreakdownUpgrade,
   CompactionUpgrade,
   PurgeUpgrade,
+  MoveUpgrade,
 } from "./cloud-setup";
 import { ModeSelect, QuotaManager, QuotaSummary } from "./cloud-quotas";
 import { quotaMessages, quotaNotice, cloudSaveError } from "./sync-connection";
@@ -256,7 +257,8 @@ function LimitsForm({
         accountHard: values.get("accountMode") === "hard",
         projectMB: Number(values.get("project")),
         accountMB: Number(values.get("account")) || null,
-        region: String(values.get("region")).trim() || null,
+        // The existing RPC still requires the legacy label. Preserve it.
+        region: usage.region,
       });
       setFeedback({ message: "Configuración guardada." });
       refresh();
@@ -269,7 +271,7 @@ function LimitsForm({
   return (
     <details>
       <summary className="font-semibold text-accent-ink">
-        Configurar cuotas y región
+        Configurar cuotas
       </summary>
       <form
         key={JSON.stringify([
@@ -277,7 +279,6 @@ function LimitsForm({
           defaultMB,
           usage.projectHard,
           usage.defaultHard,
-          usage.region,
         ])}
         onSubmit={save}
         onChange={() => setFeedback(undefined)}
@@ -332,19 +333,6 @@ function LimitsForm({
         <p className="text-xs text-muted">
           Las cuentas sin excepción usan esta cuota. Deja vacío el campo por
           cuenta para quitar la cuota predeterminada.
-        </p>
-        <label className="grid min-w-0 gap-1">
-          Región del proyecto (opcional)
-          <input
-            name="region"
-            className="field min-w-0"
-            maxLength={80}
-            defaultValue={usage.region ?? ""}
-          />
-        </label>
-        <p className="text-xs text-muted">
-          Se muestra a todos los usuarios junto a la URL de Supabase. Cambiar
-          esta etiqueta no mueve los datos.
         </p>
         <Button disabled={saving} className="justify-self-start" type="submit">
           Guardar
@@ -571,10 +559,7 @@ export function CloudPanel({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <h4 className="font-semibold">{sync.email}</h4>
-              <p className="text-xs text-muted">
-                {sync.projectUrl}
-                {usage?.region && " · " + usage.region}
-              </p>
+              <p className="text-xs text-muted">{sync.projectUrl}</p>
             </div>
             <button
               type="button"
@@ -668,6 +653,7 @@ export function CloudPanel({
                   manual o semanal. Solo se purgan tras el periodo de seguridad
                   y la confirmación de los dispositivos del espacio.
                 </p>
+                {admin && <MoveUpgrade />}
                 <CloudDevices
                   admin={admin}
                   session={session}

@@ -2,6 +2,28 @@ import { useEffect, useState } from "react";
 import type { CalendarEvent, Item, Project } from "@organify/core";
 import type { TaskRepositories, TaskSnapshot } from "@organify/storage";
 import type { TransferDestination } from "./data-transfer";
+import type { SyncStatus } from "./sync-settings";
+
+export function overviewStatus(
+  personal: SyncStatus,
+  shared: (SyncStatus | undefined)[],
+  failed = false,
+): SyncStatus {
+  const states = new Set([personal, ...shared.map((s) => s ?? "pending")]);
+  if (failed) states.add("error");
+  return (
+    (
+      [
+        "projectQuota",
+        "accountQuota",
+        "spaceQuota",
+        "error",
+        "inactive",
+        "pending",
+      ] as const
+    ).find((status) => states.has(status)) ?? "synced"
+  );
+}
 
 export const allSpacesId = "all";
 export type WorkspaceData = TransferDestination & { snapshot: TaskSnapshot };

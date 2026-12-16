@@ -97,6 +97,12 @@ export class SyncEngine {
     private readonly codec: OpCodec,
   ) {}
 
+  // An in-flight poll may predate a transaction just committed via another RPC.
+  async syncFresh(): Promise<void> {
+    if (this.running) await this.running;
+    return this.sync();
+  }
+
   sync(): Promise<void> {
     this.running ??= this.run().finally(() => {
       this.running = undefined;

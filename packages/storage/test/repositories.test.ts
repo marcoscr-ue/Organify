@@ -1,22 +1,9 @@
-import "fake-indexeddb/auto";
+import { testRepo as repo, snapshot } from "./fixtures";
 import Dexie from "dexie";
 import { expect, it } from "vitest";
 import * as Y from "yjs";
-import {
-  createTaskRepositories,
-  type TaskRepositories,
-  type TaskSnapshot,
-} from "../src/index";
+import { createTaskRepositories, type TaskRepositories } from "../src/index";
 
-const repo = () => createTaskRepositories("test-" + crypto.randomUUID());
-function snapshot(store: TaskRepositories): Promise<TaskSnapshot> {
-  return new Promise((resolve, reject) => {
-    const stop = store.subscribe((value) => {
-      stop();
-      resolve(value);
-    }, reject);
-  });
-}
 function document(
   store: TaskRepositories,
   id: string,
@@ -44,7 +31,8 @@ it("mueve una tarea entre bases y replica el alta, las notas, las etiquetas y el
   const tag = { name: "Urgente", color: "#456789" };
   const tagId = await source.board.saveTag(tag);
   await source.board.saveTag({ ...tag, name: "Otra" });
-  const existing = await target.board.saveTag(tag);
+  const localTag = { ...tag, color: "#993322" };
+  const existing = await target.board.saveTag(localTag);
   const id = await source.items.create({
     title: "Llamar",
     projectId,
@@ -64,19 +52,38 @@ it("mueve una tarea entre bases y replica el alta, las notas, las etiquetas y el
   const before = await source.sync.pending(100);
   await peer.sync.apply(before, "1");
   await source.sync.acknowledge(before.map((op) => op.id));
-  const next = await source.transfer.moveTask(id, target.transfer, destination);
+  const request = await source.transfer.requestMove(
+    id,
+    "equipo",
+    "member",
+    destination,
+  );
+  // A normal echo rematerializes fields in a different order.
+  await source.sync.apply(before, "1");
+  const inTarget = await target.sync.pending(100);
+  await target.sync.acknowledge(inTarget.map((op) => op.id));
+  const { data, batch } = (await source.transfer.prepareMove(request))!;
+  const incoming = await target.transfer.prepareIncoming(request, data);
+  expect(await source.sync.pendingCount()).toBe(0);
+  expect(await target.sync.pendingCount()).toBe(0);
+  expect((await snapshot(source)).items).toHaveLength(1);
+  expect((await snapshot(target)).items).toHaveLength(0);
+  const next = request.copy;
   expect(next).not.toBe(id);
-  expect((await snapshot(source)).items).toEqual([]);
-  const deletion = await source.sync.pending(10);
-  expect(deletion).toMatchObject([{ v: 1, kind: "delete", entityId: id }]);
-  await peer.sync.apply(deletion, "2");
-  expect((await snapshot(peer)).items).toEqual([]);
+  expect(batch.ops).toMatchObject([{ v: 1, kind: "delete", entityId: id }]);
+  for (const origin of [source, peer]) {
+    await origin.sync.apply(batch.ops, "2");
+    expect((await snapshot(origin)).items).toEqual([]);
+    expect((await snapshot(origin)).moveConflicts).toEqual([]);
+  }
+  expect(await source.transfer.prepareMove(request)).toBeUndefined();
+  await target.sync.apply(incoming.ops, "2");
   const other = repo();
-  await other.sync.apply(await target.sync.pending(100), "1");
+  await other.sync.apply([...inTarget, ...incoming.ops], "1");
   for (const store of [target, other]) {
     const data = await snapshot(store);
     expect(data.projects).toHaveLength(1);
-    expect(data.tags).toEqual([{ ...tag, id: existing }]);
+    expect(data.tags).toEqual([{ ...localTag, id: existing }]);
     expect(data.items).toMatchObject([
       {
         id: next,
@@ -98,26 +105,80 @@ it("mueve una tarea entre bases y replica el alta, las notas, las etiquetas y el
 
 it("no borra el origen si falla el destino o se edita durante el traslado", async () => {
   const source = repo(),
-    target = repo();
+    target = createTaskRepositories(crypto.randomUUID(), "equipo");
   const id = await source.items.create({ title: "Antes" });
-  await expect(source.transfer.moveTask(id, source.transfer)).rejects.toThrow(
+  await expect(source.transfer.requestMove(id, "personal")).rejects.toThrow(
     "otro espacio",
   );
+  const request = await source.transfer.requestMove(
+    id,
+    "equipo",
+    "member",
+    "inexistente",
+  );
+  await expect(source.transfer.requestMove(id, "equipo")).rejects.toThrow(
+    "pendiente",
+  );
+  await source.sync.acknowledge(
+    (await source.sync.pending(100)).map((op) => op.id),
+  );
+  const prepared = (await source.transfer.prepareMove(request))!;
   await expect(
-    source.transfer.moveTask(id, target.transfer, "inexistente"),
+    target.transfer.prepareIncoming(request, prepared.data),
   ).rejects.toThrow("proyecto");
   expect(await target.sync.pendingCount()).toBe(0);
-  const receive = target.transfer.receiveTask;
-  target.transfer.receiveTask = async (data) => {
-    await source.items.update(id, { title: "Después" });
-    return receive(data);
-  };
-  await expect(source.transfer.moveTask(id, target.transfer)).rejects.toThrow(
-    "Revisa ambos",
+  await source.items.update(id, { title: "Después" });
+  await expect(source.transfer.prepareMove(request)).rejects.toThrow(
+    "ha cambiado",
   );
   expect((await snapshot(source)).items[0].title).toBe("Después");
-  expect((await snapshot(target)).items[0].title).toBe("Antes");
+  expect((await snapshot(target)).items).toHaveLength(0);
 });
+
+it.each(["title", "notes"] as const)(
+  "detecta ediciones tardías de %s y permite recuperarlas en origen",
+  async (field) => {
+    const a = repo(),
+      b = repo();
+    const id = await a.items.create({ title: "Antes" });
+    const y = new Y.Doc();
+    y.getText().insert(0, "Original");
+    await a.documents.append(id, Y.encodeStateAsUpdate(y));
+    const before = await a.sync.pending(100);
+    await b.sync.apply(before, "1");
+    await a.sync.acknowledge(before.map((op) => op.id));
+    const request = await a.transfer.requestMove(id, "equipo");
+    const { batch } = (await a.transfer.prepareMove(request))!;
+    await a.sync.apply(batch.ops, "2");
+    if (field === "title") await b.items.update(id, { title: "Otro" });
+    else {
+      y.getText().delete(0, 1);
+      await b.documents.append(id, Y.encodeStateAsUpdate(y));
+    }
+    const late = await b.sync.pending(100);
+    await b.sync.apply([...batch.ops, ...late], "3");
+    await a.sync.apply(late, "3");
+    for (const origin of [a, b]) {
+      expect((await snapshot(origin)).items).toHaveLength(0);
+      expect((await snapshot(origin)).moveConflicts).toHaveLength(1);
+    }
+    await a.transfer.recoverMove(id);
+    await b.sync.apply(await a.sync.pending(100), "4");
+    for (const origin of [a, b]) {
+      expect((await snapshot(origin)).moveConflicts).toEqual([]);
+      expect((await snapshot(origin)).items[0].title).toBe(
+        field === "title" ? "Otro" : "Antes",
+      );
+      const note = new Y.Doc();
+      Y.applyUpdate(note, (await document(origin, id))!);
+      expect(note.getText().toString()).toBe(
+        field === "notes" ? "riginal" : "Original",
+      );
+      note.destroy();
+    }
+    y.destroy();
+  },
+);
 
 it("reconoce al propietario guardado por versiones anteriores y conserva su cola y cursor", async () => {
   const name = "test-" + crypto.randomUUID();

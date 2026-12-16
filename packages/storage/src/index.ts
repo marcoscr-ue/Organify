@@ -20,6 +20,8 @@ import type {
   EventChanges,
   EventRecurrence,
 } from "@organify/core";
+import type { MoveBatch, MoveData, MoveRequest } from "./task-move";
+export { moveRevision, type MoveBatch, type MoveRequest } from "./task-move";
 import type { ExportSelection, OrganifyTransfer } from "./transfer-format";
 
 export type EventFutureChanges = EventChanges & {
@@ -46,6 +48,7 @@ export interface EventFutureImpact {
 }
 
 export interface TaskSnapshot extends BoardData {
+  moveConflicts?: Item[];
   items: Item[];
   projects: Project[];
   routines: Routine[];
@@ -85,15 +88,22 @@ export interface TaskRepositories {
     ): Promise<void>;
   };
   transfer: {
-    moveTask(
-      id: Id,
-      destination: TaskRepositories["transfer"],
+    requestMove(
+      task: Id,
+      destination: string,
+      membership?: string,
       projectId?: Id,
-    ): Promise<Id>;
-    receiveTask(
-      data: { item: Item; tags: TaskTag[]; document?: string },
-      projectId?: Id,
-    ): Promise<Id>;
+    ): Promise<MoveRequest>;
+    pendingMoves(
+      next: (requests: MoveRequest[]) => void,
+      error: (error: unknown) => void,
+    ): () => void;
+    forgetMove(request: MoveRequest): Promise<void>;
+    prepareMove(
+      request: MoveRequest,
+    ): Promise<{ batch: MoveBatch; data: MoveData } | undefined>;
+    prepareIncoming(request: MoveRequest, data: MoveData): Promise<MoveBatch>;
+    recoverMove(id: Id): Promise<void>;
     export(
       workspaceName: string,
       selection: ExportSelection,

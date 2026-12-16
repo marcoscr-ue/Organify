@@ -1,5 +1,13 @@
 import * as Y from "yjs";
 import {
+  incomingFields,
+  moveOperations,
+  moveRevision,
+  visibleDocument,
+  type MoveRequest,
+  type MoveBatch,
+} from "./task-move";
+import {
   boardRepository,
   importBoardData,
   readBoardData,
@@ -75,7 +83,7 @@ import {
 } from "./appearance-journal";
 
 class OrganifyDatabase extends Dexie {
-  declare items: Table<Item, Id>;
+  declare items: Table<Item & { moveConflict?: boolean }, Id>;
   declare projects: Table<Project, Id>;
   declare settings: Table<{ key: string; value: Id }, string>;
   declare replicas: Table<{ key: string; state: Replica }, string>;
@@ -208,6 +216,7 @@ export function createTaskRepositories(
 
   async function applyOperations(ops: Op[], cursor: string) {
     let clock = (await db.settings.get("clock"))?.value;
+    const touched = new Set<Id>();
     for (const op of ops) {
       clock = tickHlc(Date.now(), clock, op.hlc);
       if (
@@ -218,7 +227,30 @@ export function createTaskRepositories(
         if (typeof op.value !== "string")
           throw new Error("Actualización de documento inválida.");
         await applyDocument(op.entityId, op.value);
-      } else await materialize(db, op, await mergeReplica(db, op));
+        touched.add(op.entityId);
+      } else {
+        const state = await mergeReplica(db, op);
+        await materialize(db, op, state);
+        if (state.deletion?.moveRevision) touched.add(op.entityId);
+      }
+    }
+    // A disconnected peer may have changed only the note. Such updates do
+    // not pass through materialize, so check both kinds after the entire page.
+    for (const row of await db.replicas.bulkGet(
+      [...touched].map((id) => "item:" + id),
+    )) {
+      const deletion = row?.state.deletion;
+      if (
+        !row ||
+        !deletion?.moveRevision ||
+        row.state.fields["move:keep"]?.value === deletion.id
+      )
+        continue;
+      const id = deletion.entityId;
+      const document = await db.documents.get(id);
+      const conflict =
+        moveRevision(row.state, document?.state) !== deletion.moveRevision;
+      await db.items.update(id, { moveConflict: conflict || undefined });
     }
     if (clock) await db.settings.put({ key: "clock", value: clock });
     await db.settings.put({ key: "cursor", value: cursor });
@@ -237,10 +269,41 @@ export function createTaskRepositories(
     const item = await getItem(id);
     const document = await db.documents.get(id);
     const { tags } = await readBoardData(db);
+    const state = (await db.replicas.get("item:" + id))?.state;
+    if (!state)
+      throw new Error("No se pudo verificar el historial de la tarea.");
+    const selected = tags.filter((tag) => item.tagIds.includes(tag.id));
     return {
-      item,
-      tags: tags.filter((tag) => item.tagIds.includes(tag.id)),
-      document: document && encodeDocument(document.state),
+      data: {
+        item,
+        tags: selected,
+        document: document && visibleDocument(document.state),
+      },
+      revision: moveRevision(state, document?.state),
+      tags: JSON.stringify(selected.map((t) => [t.id, t.name, t.color]).sort()),
+    };
+  }
+
+  // Reserve only logical time. The two batches must never enter independent
+  // outboxes. Both arrive via normal pull after the server commits them.
+  async function prepareBatch(
+    request: MoveRequest,
+    fields?: ReturnType<typeof incomingFields>,
+  ): Promise<MoveBatch> {
+    const [device, cursor, clock] = await db.settings.bulkGet([
+      "device",
+      "cursor",
+      "clock",
+    ]);
+    if (!device || (await db.outbox.count()))
+      throw new Error("Quedan cambios por sincronizar.");
+    const ops = moveOperations(device.value, clock?.value, request, fields);
+    await db.settings.put({ key: "clock", value: ops[ops.length - 1].hlc });
+    return {
+      device: device.value,
+      cursor: cursor?.value ?? "0",
+      generation: await generation(),
+      ops,
     };
   }
 
@@ -413,9 +476,11 @@ export function createTaskRepositories(
   }
 
   async function readTasks() {
-    return (await db.items.orderBy("[status+order]").toArray()).filter(
-      (item) => !item.deletedAt,
-    );
+    const tasks = await db.items.orderBy("[status+order]").toArray();
+    return {
+      items: tasks.filter((item) => !item.deletedAt),
+      moveConflicts: tasks.filter((item) => item.moveConflict),
+    };
   }
 
   async function readRoutines() {
@@ -445,12 +510,13 @@ export function createTaskRepositories(
       db.replicas,
       db.documents,
       async (): Promise<OrganifyTransfer> => {
-        const [projects, tasks, routines, groups] = await Promise.all([
-          readProjects(true),
-          readTasks(),
-          readRoutines(),
-          readEventGroups(),
-        ]);
+        const [projects, { items: tasks }, routines, groups] =
+          await Promise.all([
+            readProjects(true),
+            readTasks(),
+            readRoutines(),
+            readEventGroups(),
+          ]);
         const events: TransferEvent[] = groups.flatMap(
           ({ root, events, revision }) => {
             const [first] = events;
@@ -614,7 +680,7 @@ export function createTaskRepositories(
                 props,
                 notes,
                 projectId: includedProject(projectId),
-                ...(document && { document: encodeDocument(document.state) }),
+                ...(document && { document: visibleDocument(document.state) }),
               };
             },
           ),
@@ -732,7 +798,7 @@ export function createTaskRepositories(
           due,
           recurrence,
           allDay,
-          tagIds: tagIds.map((id) => mapping.tags.get(id) ?? id),
+          tagIds: [...new Set(tagIds.map((id) => mapping.tags.get(id) ?? id))],
           props: importedProps,
           notes,
           projectId: targetProject(projectId),
@@ -740,7 +806,11 @@ export function createTaskRepositories(
         };
         await db.items.add(item);
         await record(db, "item", item);
-        if (document) await writeDocument(item.id, document);
+        if (document)
+          await writeDocument(
+            item.id,
+            visibleDocument(decodeDocument(document)),
+          );
       }
       for (const routine of file.routines) {
         const id = "routine/" + v7();
@@ -801,57 +871,86 @@ export function createTaskRepositories(
     transfer: {
       export: writeTransferFile,
       import: importTransferFile,
-      async moveTask(id, destination, projectId) {
-        if (destination === this) throw new Error("Elige otro espacio.");
-        // IndexedDB cannot commit across databases. Finish the destination
-        // transaction first, then compare and delete in a single source write.
-        const data = await db.transaction(
-          "r",
-          db.items,
-          db.documents,
-          db.replicas,
-          () => readTaskForMove(id),
-        );
-        const newId = await destination.receiveTask(data, projectId);
-        try {
-          await db.transaction("rw", writeTables, async () => {
-            if (
-              JSON.stringify(await readTaskForMove(id)) !== JSON.stringify(data)
-            )
-              throw new Error("La tarea ha cambiado.");
-            await removeItems([id]);
-          });
-        } catch {
-          throw new Error(
-            "La copia se guardó en destino, pero el origen cambió o no pudo borrarse. Revisa ambos espacios antes de repetir el traslado.",
-          );
-        }
-        return newId;
-      },
-      receiveTask({ item, tags, document }, projectId) {
+      requestMove(task, destination, membership, projectId) {
         return db.transaction("rw", writeTables, async () => {
-          if (projectId) await getProject(projectId);
-          const mapping = await importBoardData(
-            db,
-            { tags, boards: [] },
-            new Map(),
-          );
-          const props = { ...item.props };
-          delete props.boardColumn;
-          delete props.projectColumn;
-          const copy: Item = {
-            ...item,
+          if (destination === (sharedWorkspaceId ?? "personal"))
+            throw new Error("Elige otro espacio.");
+          const key = "move:" + task;
+          if (await db.settings.get(key))
+            throw new Error("Ya hay un traslado pendiente para esta tarea.");
+          const { revision, tags, data } = await readTaskForMove(task);
+          const request: MoveRequest = {
             id: v7(),
-            workspaceId: await workspaceId(),
+            task,
+            title: data.item.title,
+            copy: v7(),
+            destination,
+            membership,
             projectId,
-            order: await nextOrder(item.status),
-            props,
-            tagIds: item.tagIds.flatMap((id) => mapping.tags.get(id) ?? []),
+            revision,
+            tags,
           };
-          await db.items.add(copy);
-          await record(db, "item", copy);
-          if (document) await writeDocument(copy.id, document);
-          return copy.id;
+          await db.settings.add({ key, value: JSON.stringify(request) });
+          return request;
+        });
+      },
+      pendingMoves(next, error) {
+        const listener = liveQuery(async () =>
+          (await db.settings.where("key").startsWith("move:").toArray()).map(
+            (row) => JSON.parse(row.value) as MoveRequest,
+          ),
+        ).subscribe({ next, error });
+        return () => listener.unsubscribe();
+      },
+      forgetMove(request) {
+        return db.transaction("rw", db.settings, async () => {
+          const key = "move:" + request.task;
+          const row = await db.settings.get(key);
+          if (row && JSON.parse(row.value).id === request.id)
+            await db.settings.delete(key);
+        });
+      },
+      prepareMove(request) {
+        return db.transaction("rw", writeTables, async () => {
+          const row = await db.settings.get("move:" + request.task);
+          if (!row || JSON.parse(row.value).id !== request.id)
+            throw new Error("El traslado ya no está pendiente.");
+          const previous = await db.replicas.get("item:" + request.task);
+          if (previous?.state.deletion?.id === request.id) return;
+          const { data, revision, tags } = await readTaskForMove(request.task);
+          if (revision !== request.revision || tags !== request.tags)
+            throw new Error(
+              "La tarea ha cambiado. Revisa los cambios antes de volver a moverla.",
+            );
+          return { data, batch: await prepareBatch(request) };
+        });
+      },
+      prepareIncoming(request, data) {
+        return db.transaction("rw", writeTables, async () => {
+          if (request.destination !== (sharedWorkspaceId ?? "personal"))
+            throw new Error("El destino ha cambiado.");
+          if (request.projectId) await getProject(request.projectId);
+          if (await db.replicas.get("item:" + request.copy))
+            throw new Error("Ya existe una copia en destino.");
+          const fields = incomingFields(
+            request,
+            data,
+            (await readBoardData(db)).tags,
+            await workspaceId(),
+            await nextOrder(data.item.status),
+          );
+          return prepareBatch(request, fields);
+        });
+      },
+      recoverMove(id) {
+        return db.transaction("rw", writeTables, async () => {
+          const item = await db.items.get(id);
+          const deletion = (await db.replicas.get("item:" + id))?.state
+            .deletion;
+          if (!item?.moveConflict || !deletion?.moveRevision)
+            throw new Error("El conflicto ya no está disponible.");
+          const op = await recordField(db, id, "move:keep", deletion.id);
+          await materialize(db, op, await mergeReplica(db, op));
         });
       },
     },
@@ -1271,6 +1370,13 @@ export function createTaskRepositories(
           await db.replicas.clear();
           await applyOperations(ops, cursor);
           await applyOperations(await db.outbox.toArray(), cursor);
+          // Retired tasks cannot be moved. Drop local request metadata as
+          // part of the same rebuild that removes their contents.
+          await db.settings
+            .where("key")
+            .startsWith("move:")
+            .filter((row) => keys.has("item:" + row.key.slice(5)))
+            .delete();
           await db.settings.bulkPut([
             { key: "purgeGeneration", value: String(next) },
             { key: "retired", value: JSON.stringify(retired) },
@@ -1296,7 +1402,7 @@ export function createTaskRepositories(
           db.replicas,
           async (): Promise<TaskSnapshot> => ({
             ...(await readBoardData(db)),
-            items: await readTasks(),
+            ...(await readTasks()),
             projects: await readProjects(),
             events: (await readEventGroups()).flatMap(({ events }) => events),
             routines: await readRoutines(),

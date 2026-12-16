@@ -266,7 +266,7 @@ export function cloudSaveError(error: unknown) {
     };
   if (code === "23514" || code === "22003" || code === "22P02")
     return {
-      message: `Revisa las cuotas en MB enteros positivos y la región de hasta 80 caracteres (${code}).`,
+      message: `Introduce las cuotas en MB usando números enteros positivos (${code}).`,
     };
   if (code === "" || /failed to fetch|networkerror/i.test(message))
     return {

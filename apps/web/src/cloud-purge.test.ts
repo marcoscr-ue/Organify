@@ -2,6 +2,8 @@ import { expect, it } from "vitest";
 import { createWorkspaceSecret, createOpCodec } from "@organify/crypto";
 import type { Op } from "@organify/core";
 import { projectPurge, type DevicePanel } from "./cloud-purge";
+import { moveRevision } from "@organify/storage";
+import { mergeOp } from "@organify/core";
 
 const info: DevicePanel = {
   compatible: true,
@@ -75,6 +77,20 @@ it("purga juntos proyecto, tablero, tarea, notas, rutina y eventos sin revelar i
     ]),
   });
 });
+it("no purga una tarea trasladada si llegó una edición de un dispositivo con el reloj atrasado", async () => {
+  const codec = createOpCodec("account", await createWorkspaceSecret());
+  const project = change(1, "t", "projectId", "p");
+  const deletion = {
+    ...change(4, "t"),
+    moveRevision: moveRevision(mergeOp({ fields: {} }, project)),
+  };
+  const ops = [project, deletion, change(5, "p")];
+  expect(await projectPurge(rows(ops), info, codec)).toBeDefined();
+  expect(
+    await projectPurge(rows([...ops, change(2, "t", "title")]), info, codec),
+  ).toBeUndefined();
+});
+
 it("espera a todas las confirmaciones y al plazo, sin eliminar proyectos con ediciones posteriores", async () => {
   const codec = createOpCodec("account", await createWorkspaceSecret());
   for (const override of [
@@ -90,6 +106,7 @@ it("espera a todas las confirmaciones y al plazo, sin eliminar proyectos con edi
   }
   for (const edit of [
     change(12, "p", "name"),
+    change(12, "board/p", "b:offline"),
     change(12, "t", "title"),
     change(12, "t", "doc:pending"),
     change(12, "other", "projectId", "p"),

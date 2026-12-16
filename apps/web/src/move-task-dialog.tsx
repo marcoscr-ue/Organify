@@ -102,9 +102,10 @@ export function MoveTaskDialog({
           </fieldset>
         )}
         <p className="text-muted">
-          Se eliminará de «{source.name}» tras guardarla en destino. Se
-          conservan las notas, fechas, estado y etiquetas. La columna
-          personalizada y los recordatorios locales no se trasladan.
+          Se eliminará de «{source.name}» cuando la nube confirme el traslado.
+          Sin conexión quedará pendiente en este dispositivo. Se conservan las
+          notas, fechas, estado y etiquetas. La columna personalizada y los
+          recordatorios locales no se trasladan.
         </p>
         {destination?.shared && (
           <p className="rounded-lg bg-tint p-3 text-accent-ink">

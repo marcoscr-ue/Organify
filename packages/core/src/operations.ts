@@ -41,7 +41,7 @@ interface OpBase {
   entityId: string;
 }
 type SetOp = OpBase & { kind: "set"; field: string; value: Json };
-type DeleteOp = OpBase & { kind: "delete" };
+type DeleteOp = OpBase & { kind: "delete"; moveRevision?: string };
 export type Op = SetOp | DeleteOp;
 
 export interface Replica {
@@ -83,6 +83,11 @@ export function mergeOp(state: Replica, op: Op): Replica {
 
 export function replicaDeletedAt(state: Replica): string | undefined {
   const deletion = state.deletion;
+  // A stale device editing a moved task must not silently restore it.
+  if (deletion?.moveRevision)
+    return state.fields["move:keep"]?.value === deletion.id
+      ? undefined
+      : new Date(parseHlc(deletion.hlc)[0]).toISOString();
   if (
     !deletion ||
     Object.values(state.fields).some((op) => compareOps(op, deletion) > 0)
@@ -102,6 +107,10 @@ export function parseOp(value: unknown): Op {
     typeof op.hlc !== "string" ||
     typeof op.entityId !== "string" ||
     (op.entity !== "item" && op.entity !== "project") ||
+    (op.moveRevision !== undefined &&
+      (op.kind !== "delete" ||
+        op.entity !== "item" ||
+        typeof op.moveRevision !== "string")) ||
     (op.kind !== "delete" &&
       (op.kind !== "set" ||
         typeof op.field !== "string" ||

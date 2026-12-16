@@ -366,24 +366,37 @@ export function boardRepository(
   };
 }
 
+// Keep the destination's spelling and colour. A file can itself contain
+// several historical ids for the same name.
+export function mapTags(existing: TaskTag[], incoming: TaskTag[]) {
+  const byName = new Map(
+    existing.map((tag) => [tag.name.toLocaleLowerCase("es"), tag.id]),
+  );
+  const tags = new Map<Id, Id>();
+  const added: TaskTag[] = [];
+  for (const tag of incoming) {
+    const name = tag.name.trim();
+    const key = name.toLocaleLowerCase("es");
+    let id = byName.get(key);
+    if (!id) {
+      id = v7();
+      byName.set(key, id);
+      added.push({ id, name, color: tag.color });
+    }
+    tags.set(tag.id, id);
+  }
+  return { tags, added };
+}
+
 export async function importBoardData(
   db: JournalTables,
   data: BoardData,
   projects: Map<Id, Id>,
 ) {
   const existing = await readBoardData(db);
-  const tags = new Map<Id, Id>();
+  const { tags, added } = mapTags(existing.tags, data.tags);
   const refs = new Map<string, Id>();
-  for (const tag of data.tags) {
-    const match = existing.tags.find(
-      (t) =>
-        t.name.toLowerCase() === tag.name.toLowerCase() &&
-        t.color === tag.color,
-    );
-    const id = match?.id ?? v7();
-    tags.set(tag.id, id);
-    if (!match) await writeDefinition(db, tagEntity, id, tag);
-  }
+  for (const tag of added) await writeDefinition(db, tagEntity, tag.id, tag);
   for (const board of data.boards) {
     const projectId = board.projectId
       ? projects.get(board.projectId)

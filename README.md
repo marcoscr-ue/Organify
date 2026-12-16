@@ -10,6 +10,12 @@ Si participas en un espacio compartido, elige **Todos los espacios** en el selec
 
 Abre una tarea para completarla o reabrirla. En **Mover a otro espacio**, elige el espacio y, si quieres, un proyecto. La tarea conserva sus notas, etiquetas, fechas, repetición, estado y tiempos. Las columnas personalizadas y los recordatorios locales no se trasladan. Los miembros del destino compartido podrán leer la tarea y sus notas.
 
+La nube confirma el alta y el borrado en una sola operación. Si estás sin conexión, la solicitud queda en este dispositivo y la tarea sigue en origen. Cuando vuelva la conexión se reintentará. Si falla por cuota, libera espacio y pulsa **Reintentar**. **Dejar de reintentar** retira la solicitud pendiente y no deshace un traslado ya confirmado.
+
+Si otro dispositivo modifica la tarea mientras está sin conexión, revisa el aviso en el espacio de origen. **Recuperar en origen** hace visibles allí los cambios sin compartirlos con el destino. Los traslados y las exportaciones incluyen solo la versión visible de las notas. Si ya hay una etiqueta del mismo nombre en el destino, se conserva su color.
+
+Para habilitar los traslados en un servidor existente, aplica [la migración de traslados](supabase/migrations/202612160001_task_move.sql) después de la de versiones de dispositivos. Consulta [el orden de actualización](docs/DEVNOTES.md).
+
 ### Fechas en la captura rápida
 
 Por defecto, «Tarea noche» se guarda tal cual y sin fecha. Para interpretar fechas, activa **Ajustes → General → Detectar fechas en la captura rápida**. Se aplica también al añadir tarjetas en las columnas del tablero.

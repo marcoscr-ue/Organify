@@ -34,10 +34,13 @@ import {
 } from "@organify/core";
 import type { TaskRepositories, TaskSnapshot } from "@organify/storage";
 import { Button } from "@/components/ui/button";
+import { TaskMoveQueue } from "./task-move-queue";
+import type { MoveSpace } from "./task-move";
 import { MoveTaskDialog } from "./move-task-dialog";
 import {
   allSpacesId,
   combineWorkspaces,
+  overviewStatus,
   useSharedSnapshots,
   viewId,
   type TaskSource,
@@ -863,6 +866,22 @@ function WorkspaceApp({
     ],
     [personalRepositories, sharedWorkspaces.spaces],
   );
+  const personalMoveSpace = useMemo<MoveSpace | undefined>(
+    () =>
+      workspaceSession && sync?.activeEngine
+        ? {
+            id: "personal",
+            name: "Personal",
+            repositories: personalRepositories,
+            engine: sync.activeEngine,
+            key: workspaceSession.key,
+          }
+        : undefined,
+    [workspaceSession, sync?.activeEngine, personalRepositories],
+  );
+  const moveSpaces: MoveSpace[] = personalMoveSpace
+    ? [personalMoveSpace, ...sharedWorkspaces.spaces]
+    : [];
   const transferSource =
     transferDestinations.find(({ id }) => id === space?.id) ??
     transferDestinations[0];
@@ -2038,9 +2057,17 @@ function WorkspaceApp({
               preferences={preferences}
               viewPreferences={viewPreferences}
               syncStatus={
-                (space && sharedWorkspaces.statuses[space.membershipId]) ??
-                sync?.status ??
-                "inactive"
+                allSpaces
+                  ? overviewStatus(
+                      sync?.status ?? "inactive",
+                      sharedWorkspaces.spaces.map(
+                        (s) => sharedWorkspaces.statuses[s.membershipId],
+                      ),
+                      Boolean(sharedWorkspaces.error) || readError,
+                    )
+                  : ((space && sharedWorkspaces.statuses[space.membershipId]) ??
+                    sync?.status ??
+                    "inactive")
               }
               syncSettings={sync?.content}
               accountDialog={accountDialog}
@@ -2244,6 +2271,54 @@ function WorkspaceApp({
           className={"app-content " + (layout === "board" ? "board-page" : "")}
         >
           {!selected && feedback}
+          {workspaceSession &&
+            !sharedWorkspaces.loading &&
+            moveSpaces.map((source) => (
+              <TaskMoveQueue
+                key={source.membershipId ?? "personal"}
+                session={workspaceSession}
+                source={source}
+                spaces={moveSpaces}
+                completed={(from, task, destination) => {
+                  setNotice("Tarea movida a «" + destination + "».");
+                  if (!from.membershipId)
+                    void cancelReminder(task, database).catch(() =>
+                      setError(
+                        "La tarea se movió, pero no se pudo cancelar su recordatorio local.",
+                      ),
+                    );
+                }}
+              />
+            ))}
+          {(overview?.spaces ?? (activeData ? [activeData] : [])).flatMap(
+            (origin) =>
+              (origin.snapshot.moveConflicts ?? []).map((item) => (
+                <div
+                  key={viewId(origin, item.id)}
+                  role="alert"
+                  className="mb-3 rounded-lg border border-line p-3 text-sm"
+                >
+                  <strong>
+                    Hay cambios en «{item.title}» después del traslado.
+                  </strong>
+                  <p>
+                    Se guardaron en «{origin.name}». Puedes recuperar la tarea
+                    aquí para revisarlos sin modificar el destino.
+                  </p>
+                  <button
+                    className="nav-link"
+                    onClick={() =>
+                      void write(
+                        () => origin.repositories.transfer.recoverMove(item.id),
+                        "Tarea recuperada en «" + origin.name + "».",
+                      )
+                    }
+                  >
+                    Recuperar en origen
+                  </button>
+                </div>
+              )),
+          )}
           {section === "home" && (
             <HomeDashboard
               cloudIntro={
@@ -2900,23 +2975,18 @@ function WorkspaceApp({
           destinations={transferDestinations}
           close={() => setMovingId(undefined)}
           move={async (destination, projectId) => {
-            await moving.space.repositories.transfer.moveTask(
+            const target = moveSpaces.find(
+              (space) => space.id === destination.id,
+            );
+            if (!target) throw new Error("El destino no está disponible.");
+            await moving.space.repositories.transfer.requestMove(
               moving.item.id,
-              destination.repositories.transfer,
+              target.id,
+              target.membershipId,
               projectId,
             );
             setError("");
             setSelectedId(undefined);
-            setNotice("Tarea movida a «" + destination.name + "».");
-            if (!moving.space.shared) {
-              try {
-                await cancelReminder(moving.item.id, database);
-              } catch {
-                setError(
-                  "La tarea se movió, pero no se pudo cancelar su recordatorio local.",
-                );
-              }
-            }
           }}
         />
       )}

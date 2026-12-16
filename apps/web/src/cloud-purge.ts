@@ -6,6 +6,8 @@ import {
   type Replica,
 } from "@organify/core";
 import type { OpCodec } from "@organify/sync";
+import { decodeDocument, moveRevision } from "@organify/storage";
+import { mergeUpdates } from "yjs";
 import type { WorkspaceSession } from "./workspace-connection";
 
 export type DevicePanel = {
@@ -73,6 +75,13 @@ export async function projectPurge(
   for (const [key, state] of states) {
     if (key.startsWith("project:") && replicaDeletedAt(state)) {
       const id = key.slice(8);
+      const deletion = state.deletion!;
+      if (
+        groups
+          .get("item:board/" + id)
+          ?.some(({ op }) => compareOps(op, deletion) > 0)
+      )
+        blocked.add(id);
       projects.set(id, new Set([key, "item:board/" + id]));
     }
   }
@@ -86,6 +95,24 @@ export async function projectPurge(
     const id = state.fields[prefix + "projectId"]?.value;
     if (typeof id !== "string" || !projects.has(id)) continue;
     const marker = prefix ? state.fields[prefix + "removed"] : state.deletion;
+    if (marker?.kind === "delete" && marker.moveRevision) {
+      const updates = groups
+        .get(key)!
+        .flatMap(({ op }) =>
+          op.kind === "set" &&
+          op.field.startsWith("doc:") &&
+          typeof op.value === "string"
+            ? [decodeDocument(op.value)]
+            : [],
+        );
+      if (
+        moveRevision(
+          state,
+          updates.length ? mergeUpdates(updates) : undefined,
+        ) !== marker.moveRevision
+      )
+        blocked.add(id);
+    }
     // Keep an entire project when a task was restored or an associated edit is newer.
     if (
       !marker ||

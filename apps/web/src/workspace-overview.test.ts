@@ -2,9 +2,19 @@ import { expect, it } from "vitest";
 import { createTaskRepositories } from "@organify/storage";
 import {
   combineWorkspaces,
+  overviewStatus,
   viewId,
   type WorkspaceData,
 } from "./workspace-overview";
+
+it("no muestra todos los espacios al día si falta una conexión o hay errores de cuota", () => {
+  expect(overviewStatus("synced", ["synced"])).toBe("synced");
+  expect(overviewStatus("synced", [undefined])).toBe("pending");
+  expect(overviewStatus("pending", ["synced", "error"])).toBe("error");
+  expect(overviewStatus("synced", ["error", "spaceQuota"])).toBe("spaceQuota");
+  expect(overviewStatus("accountQuota", ["synced"])).toBe("accountQuota");
+  expect(overviewStatus("synced", [], true)).toBe("error");
+});
 
 function data(id: string): WorkspaceData {
   return {

@@ -13,8 +13,10 @@ import breakdownSQL from "../../../supabase/migrations/202612130005_cloud_breakd
 import compactionSQL from "../../../supabase/migrations/202612130006_cloud_compaction.sql?raw";
 import purgeSQL from "../../../supabase/migrations/202612130007_device_purge.sql?raw";
 import versionsSQL from "../../../supabase/migrations/202612130008_device_versions.sql?raw";
+import moveSQL from "../../../supabase/migrations/202612160001_task_move.sql?raw";
 
-const deviceSQL = [purgeSQL, versionsSQL].join("\n\n");
+const versionsUpgradeSQL = [versionsSQL, moveSQL].join("\n\n");
+const deviceSQL = [purgeSQL, versionsUpgradeSQL].join("\n\n");
 const maintenanceSQL = [compactionSQL, deviceSQL].join("\n\n");
 const breakdownUpgradeSQL = [breakdownSQL, maintenanceSQL].join("\n\n");
 const limitUpgradeSQL = [limitSQL, breakdownUpgradeSQL].join("\n\n");
@@ -91,7 +93,25 @@ export function PurgeUpgrade() {
 }
 
 export function DeviceVersionsUpgrade() {
-  return <CopySQL label="Copiar migración de versiones" sql={versionsSQL} />;
+  return (
+    <CopySQL label="Copiar migración de versiones" sql={versionsUpgradeSQL} />
+  );
+}
+
+export function MoveUpgrade() {
+  return (
+    <details className="text-xs">
+      <summary className="cursor-pointer font-semibold text-accent-ink">
+        Traslados entre espacios
+      </summary>
+      <p className="my-2">
+        Si ya tienes el registro de versiones y al mover tareas aparece un aviso
+        de migración, ejecuta este SQL en Supabase. No hace falta activar la
+        purga.
+      </p>
+      <CopySQL label="Copiar migración de traslados" sql={moveSQL} />
+    </details>
+  );
 }
 
 function CopySQL({ label, sql }: { label: string; sql: string }) {

@@ -5,6 +5,7 @@ import * as Y from "yjs";
 import {
   createTaskRepositories,
   parseOrganifyTransfer,
+  decodeDocument,
   type OrganifyTransfer,
 } from "../src";
 
@@ -28,7 +29,14 @@ function withoutIdentities(file: OrganifyTransfer) {
       id: "",
       archived: Boolean(project.archived),
     })),
-    tasks: file.tasks.map(projection),
+    tasks: file.tasks.map((task) => {
+      if (!task.document) return projection(task);
+      const note = new Y.Doc();
+      Y.applyUpdate(note, decodeDocument(task.document));
+      const text = note.getText("test").toString();
+      note.destroy();
+      return { ...projection(task), document: text };
+    }),
     routines: file.routines.map(projection),
     events: file.events.map(projection),
   };
@@ -245,4 +253,39 @@ it("rechaza datos incompatibles antes de escribir y revierte una importación fa
       ({ id }) => id,
     ),
   ).toEqual([existing]);
+});
+
+it("exporta y traslada solo el contenido visible de la descripción y conserva su formato", async () => {
+  const source = repositories();
+  const task = await source.items.create({ title: "Texto" });
+  const note = new Y.Doc();
+  const updates: Uint8Array[] = [];
+  note.on("update", (update) => updates.push(update));
+  const block = new Y.XmlElement("heading");
+  note.getXmlFragment("default").insert(0, [block]);
+  block.setAttribute("level", "2");
+  const text = new Y.XmlText();
+  block.insert(0, [text]);
+  text.insert(0, "Visible", { bold: true });
+  text.insert(7, "ELIMINADO");
+  text.delete(7, 9);
+  for (const update of updates) await source.documents.append(task, update);
+  await source.sync.acknowledge(
+    (await source.sync.pending(100)).map((op) => op.id),
+  );
+  const file = await source.transfer.export("Origen", complete);
+  const request = await source.transfer.requestMove(task, "equipo");
+  const prepared = await source.transfer.prepareMove(request);
+  for (const value of [file.tasks[0].document, prepared!.data.document]) {
+    const bytes = decodeDocument(value!);
+    expect(new TextDecoder().decode(bytes)).not.toContain("ELIMINADO");
+    const copy = new Y.Doc();
+    Y.applyUpdate(copy, bytes);
+    expect(copy.getXmlFragment("default").toString()).toBe(
+      note.getXmlFragment("default").toString(),
+    );
+    expect(copy.getXmlFragment("default").toString()).toContain("Visible");
+    copy.destroy();
+  }
+  note.destroy();
 });

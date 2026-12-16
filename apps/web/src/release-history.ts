@@ -23,7 +23,7 @@ export const releases: Release[] = [
         "Elige Todos los espacios para ver tus tareas y eventos juntos en la lista, el tablero y el calendario. Cada tarea indica su espacio y puedes elegir dónde crearla.",
       ),
       introduced(
-        "Completa o reabre tareas desde la vista previa. Usa Mover a otro espacio para trasladar una tarea con sus notas y etiquetas a otro espacio y elegir un proyecto de destino.",
+        "Completa o reabre tareas desde la vista previa. Mover a otro espacio conserva las notas visibles y las etiquetas. La nube confirma el alta y el borrado juntos. Requiere la migración de traslados de Supabase.",
       ),
       updated(
         "La captura rápida conserva el título completo por defecto. Activa Detectar fechas en Ajustes → General para programar tareas con expresiones como «mañana a las 10:00».",
