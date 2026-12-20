@@ -80,6 +80,7 @@ it("reanuda con la sesión y la envoltura correctas y rechaza una envoltura sust
     const store = {
       account: async () => ({ userId: context.userId }),
       tryBind: async () => true,
+      pendingCount: async () => 0,
       pending: async () => [],
       acknowledge: async () => undefined,
       cursor: async () => "0",

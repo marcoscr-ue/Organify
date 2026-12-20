@@ -1114,6 +1114,7 @@ export function createTaskRepositories(
           return true;
         });
       },
+      pendingCount: () => db.outbox.count(),
       pending: (limit) => db.outbox.limit(limit).toArray(),
       acknowledge: (ids) => db.outbox.bulkDelete(ids),
       async cursor() {

@@ -1,11 +1,34 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   createAccountClient,
+  cloudSaveError,
   readSyncProject,
   syncConnectionMessage,
 } from "./sync-connection";
 
 const url = "https://example.supabase.co";
+
+it("identifica el bloqueo de safeupdate al guardar cuotas", () => {
+  const result = cloudSaveError({
+    code: "21000",
+    message: "UPDATE requires a WHERE clause",
+  });
+  expect(result.repair).toBe(true);
+  expect(result.message).toContain("SQL Editor");
+});
+
+it.each([
+  [{ code: "42501" }, "denegó"],
+  [{ code: "PGRST202" }, "migraciones"],
+  [{ code: "PGRST301" }, "sesión"],
+  [{ code: "" }, "contactar"],
+  [{ code: "XX000", message: "datos privados" }, "XX000"],
+])("distingue el motivo del error de cuotas %j", (error, expected) => {
+  const result = cloudSaveError(error);
+  expect(result.message).toContain(expected);
+  expect(result.message).not.toContain("datos privados");
+  expect(result.repair).toBeUndefined();
+});
 const publishableKey = "sb_publishable_example";
 const jwtWithRole = (role: string) =>
   `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify({ role })).replace(/=+$/, "")}.signature`;

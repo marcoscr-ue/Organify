@@ -16,6 +16,27 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    version: "0.22.0",
+    date: "2026-12-13",
+    changes: [
+      introduced(
+        "Abre Nube y sincronización desde Ajustes o encima de la versión en la barra lateral. Consulta el historial cifrado de cada espacio, los cambios pendientes y la última sincronización de esta sesión.",
+      ),
+      improved(
+        "Consulta cuánto te queda de tu cuota en la barra lateral. Si administras el proyecto, usa la flecha para alternar entre Mi cuenta y Nube global. También puedes elegir el resumen desde Ajustes.",
+      ),
+      introduced(
+        "Los administradores pueden consultar el uso global y definir cuotas para el proyecto, cada cuenta y cada espacio. Los propietarios pueden gestionar sus espacios dentro de la cuota de su cuenta. Aplica las migraciones de nube de Supabase, incluida la corrección de guardado.",
+      ),
+      introduced(
+        "El límite de espacio de la nube es de 500 MB por defecto y siempre se aplica a las subidas. Para cuentas y espacios puedes elegir entre avisos y límites reales. Los cambios que superen un límite real se guardan en el dispositivo y las descargas continúan.",
+      ),
+      improved(
+        "En Inicio encontrarás una guía para conectar tu propio proyecto de Supabase y compartir espacios. Puedes descartar la tarjeta y seguir trabajando en local.",
+      ),
+    ],
+  },
+  {
     version: "0.21.0",
     date: "2026-12-12",
     changes: [

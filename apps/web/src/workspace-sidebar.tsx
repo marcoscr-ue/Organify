@@ -21,12 +21,14 @@ export function useCompactNavigation() {
 
 export function WorkspaceSidebar({
   compact,
+  cloud,
   drawer,
   children,
   onHome,
   onCollapse,
 }: {
   compact: boolean;
+  cloud?: ReactNode;
   drawer: RefObject<HTMLDialogElement | null>;
   children: ReactNode;
   onHome: () => void;
@@ -63,6 +65,7 @@ export function WorkspaceSidebar({
       </div>
       <div className="sidebar-sections">{children}</div>
       <div className="sidebar-footer">
+        {cloud}
         <ReleaseNotes />
       </div>
     </aside>

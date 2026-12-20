@@ -4,9 +4,22 @@ function saved(values: unknown) {
   vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(values) });
 }
 afterEach(() => vi.unstubAllGlobals());
+it("conserva el resumen de nube seleccionado y descarta preferencias desconocidas", () => {
+  for (const cloudScope of ["account", "project"]) {
+    saved({ cloudScope, hideCloudUsage: true });
+    expect(readPreferences()).toMatchObject({
+      cloudScope,
+      hideCloudUsage: true,
+    });
+  }
+  saved({ cloudScope: "other" });
+  expect(readPreferences().cloudScope).toBeUndefined();
+});
 it("mantiene los controles de tarjetas desactivados y todos los proyectos visibles por defecto", () => {
   saved({});
   expect(readPreferences()).toMatchObject({
+    hideCloudUsage: false,
+    dismissedCloudIntro: false,
     autoScrollDescriptions: false,
     cleanWorkspaceCovers: false,
     sidebarProjectLimit: 0,

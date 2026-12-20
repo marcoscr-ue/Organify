@@ -163,6 +163,7 @@ export interface TaskRepositories {
   sync: {
     account(): Promise<{ userId: string; projectUrl?: string } | undefined>;
     tryBind(userId: string, projectUrl: string): Promise<boolean>;
+    pendingCount(): Promise<number>;
     pending(limit: number): Promise<Op[]>;
     acknowledge(ids: string[]): Promise<void>;
     cursor(): Promise<string>;

@@ -40,6 +40,7 @@ function device(adapter: MemoryAdapter, pending: Op[]) {
   };
   return {
     engine: new SyncEngine(store, adapter, codec),
+    queued: () => pending.length,
     snapshot: () => state,
     interrupt: () => {
       failAcknowledgement = true;
@@ -76,20 +77,55 @@ it("conserva la cola offline y converge tras un envío repetido y el alta de un 
   expect(await adapter.pull("0", 100)).toHaveLength(2);
 });
 
+it.each(["space", "account", "project"])(
+  "mantiene la cola y descarga cambios con el límite de %s",
+  async (scope) => {
+    const adapter = new MemoryAdapter();
+    const op = {
+      v: 1,
+      entity: "item",
+      entityId: "task",
+      hlc: "1:0",
+      kind: "set",
+      deviceId: "device",
+    } as const;
+    const remote = device(adapter, [
+      { ...op, id: "a", field: "title", value: "Remota" },
+    ]);
+    const local = device(adapter, [
+      { ...op, id: "b", field: "notes", value: "Local" },
+    ]);
+    await remote.engine.sync();
+    const reason = { code: "PT413", message: "organify_quota_" + scope };
+    vi.spyOn(adapter, "push").mockRejectedValueOnce(reason);
+    await expect(local.engine.sync()).rejects.toEqual(reason);
+    expect(local.queued()).toBe(1);
+    expect(local.snapshot()).toEqual(remote.snapshot());
+    await local.engine.sync();
+    expect(local.queued()).toBe(0);
+    await remote.engine.sync();
+    expect(local.snapshot()).toEqual(remote.snapshot());
+    expect(await adapter.pull("0", 100)).toHaveLength(2);
+  },
+);
+
 it("notifica el fallo y luego confirma el primer ciclo correcto al reintentar", async () => {
   vi.useFakeTimers();
   const adapter = new MemoryAdapter();
   adapter.online = false;
   const reportError = vi.fn();
   const reportSuccess = vi.fn();
-  const stop = device(adapter, []).engine.start(reportError, reportSuccess);
+  const { engine } = device(adapter, []);
+  const stop = engine.start(reportError, reportSuccess);
   try {
     await vi.advanceTimersByTimeAsync(0);
     expect(reportError).toHaveBeenCalledOnce();
     expect(reportSuccess).not.toHaveBeenCalled();
+    expect(engine.lastSyncedAt).toBeUndefined();
 
     adapter.online = true;
     await vi.advanceTimersByTimeAsync(2000);
+    expect(engine.lastSyncedAt).toBe(Date.now());
     expect(reportSuccess).toHaveBeenCalledOnce();
 
     stop();
