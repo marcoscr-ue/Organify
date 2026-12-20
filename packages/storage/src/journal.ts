@@ -33,6 +33,24 @@ export async function mergeReplica(db: JournalTables, op: Op) {
   return state;
 }
 
+export function initialFields(
+  entity: Op["entity"],
+  next: Item | Project,
+): [string, Json][] {
+  return Object.entries(next).filter(
+    ([field, value]) =>
+      field !== "id" &&
+      field !== "deletedAt" &&
+      value !== undefined &&
+      !(
+        entity === "item" &&
+        ((field === "notes" && value === "") ||
+          (field === "tagIds" && Array.isArray(value) && !value.length) ||
+          (field === "props" && value && !Object.keys(value).length))
+      ),
+  ) as [string, Json][];
+}
+
 export async function record(
   db: JournalTables,
   entity: Op["entity"],
@@ -59,19 +77,13 @@ export async function record(
   };
   if (!next.deletedAt || !previous) {
     const oldFields = new Map(Object.entries(previous ?? {}));
-    for (const [field, value] of Object.entries(next)) {
+    const fields = previous
+      ? Object.entries(next)
+      : initialFields(entity, next);
+    for (const [field, value] of fields) {
       if (
         field === "id" ||
         field === "deletedAt" ||
-        // Only omit defaults on creation. A later clear must reach every replica.
-        (!previous &&
-          (value === undefined ||
-            (entity === "item" &&
-              ((field === "notes" && value === "") ||
-                (field === "tagIds" && Array.isArray(value) && !value.length) ||
-                (field === "props" &&
-                  value &&
-                  !Object.keys(value).length))))) ||
         (previous && Object.is(oldFields.get(field), value))
       )
         continue;

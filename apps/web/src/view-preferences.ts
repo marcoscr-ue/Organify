@@ -77,6 +77,9 @@ export function readPreferences() {
     hideCloudUsage: saved?.hideCloudUsage === true,
     cloudScope,
     dismissedCloudIntro: saved?.dismissedCloudIntro === true,
+    detectDates: saved?.detectDates === true,
+    hideTaskTags: saved?.hideTaskTags === true,
+    showConfirmations: saved?.showConfirmations !== false,
     editAfterCreate: saved?.editAfterCreate === true,
     autoSaveNotes: saved?.autoSaveNotes === true,
     taskSort: (saved?.taskSort === "name" ||

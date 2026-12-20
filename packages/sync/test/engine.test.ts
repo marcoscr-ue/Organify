@@ -48,6 +48,14 @@ function device(adapter: MemoryAdapter, pending: Op[]) {
   };
 }
 
+it("tras confirmar un traslado espera al sondeo anterior y hace una lectura nueva", async () => {
+  const adapter = new MemoryAdapter();
+  const peer = device(adapter, []);
+  const pull = vi.spyOn(adapter, "pull");
+  await Promise.all([peer.engine.sync(), peer.engine.syncFresh()]);
+  expect(pull).toHaveBeenCalledTimes(2);
+});
+
 it("conserva la cola offline y converge tras un envío repetido y el alta de un tercer dispositivo", async () => {
   const adapter = new MemoryAdapter();
   const base = {

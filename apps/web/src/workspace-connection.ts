@@ -10,6 +10,7 @@ import {
 } from "@organify/crypto";
 import { createTaskRepositories } from "@organify/storage";
 import { createSyncClient, SyncEngine, workspaceAdapter } from "@organify/sync";
+import { appVersion } from "./app-version";
 
 export interface WorkspaceSession {
   api: ReturnType<typeof createSyncClient>;
@@ -186,7 +187,7 @@ export async function removeWorkspaceMember(
 }
 
 export function connectWorkspace(
-  { api }: WorkspaceSession,
+  { api, userId }: WorkspaceSession,
   space: SharedWorkspace,
 ) {
   // A new membership gets its own queue, even after rejoining the same space.
@@ -196,7 +197,7 @@ export function connectWorkspace(
   );
   const engine = new SyncEngine(
     repositories.sync,
-    workspaceAdapter(api, space.id, space.membershipId),
+    workspaceAdapter(api, space.id, space.membershipId, userId, appVersion()),
     createOpCodec("workspace:" + space.id, space.key),
   );
   return { ...space, repositories, engine };

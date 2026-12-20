@@ -235,6 +235,28 @@ it("mantiene independientes las columnas de espacio y de proyecto y guarda cambi
   expect(await drain(db)).toHaveLength(1);
   expect((await snapshot(db)).tags).toEqual([]);
 });
+it("reutiliza una etiqueta local por nombre y agrupa duplicados incluidos en un archivo", async () => {
+  const source = repo(),
+    target = repo();
+  const tag = await source.board.saveTag(design);
+  const local = { name: "DISEÑO", color: "#117766" };
+  const existing = await target.board.saveTag(local);
+  await source.items.create({ title: "A", tagIds: [tag] });
+  const file = await source.transfer.export("Personal", { kind: "workspace" });
+  file.boardData!.tags.push({ ...design, id: "second", color: "#ffff00" });
+  file.tasks[0].tagIds.push("second");
+  await target.transfer.import(file);
+  const data = await snapshot(target);
+  expect(data.tags).toEqual([{ ...local, id: existing }]);
+  expect(data.items[0].tagIds).toEqual([existing]);
+  await expect(
+    target.board.saveTag({ ...local, id: existing, color: "#123456" }),
+  ).resolves.toBe(existing);
+  const clean = repo();
+  await clean.transfer.import(file);
+  expect((await snapshot(clean)).tags).toHaveLength(1);
+});
+
 it("exporta e importa las definiciones necesarias con identificadores de destino", async () => {
   const source = repo(),
     dest = repo();

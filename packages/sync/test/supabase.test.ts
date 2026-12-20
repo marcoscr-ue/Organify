@@ -8,6 +8,34 @@ import {
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("comunica la versión de la aplicación al registrar Personal y los espacios compartidos", async () => {
+  const versions: (string | null)[] = [];
+  vi.stubGlobal("fetch", async (input: string, init: RequestInit) => {
+    versions.push(new Headers(init.headers).get("x-organify-version"));
+    return Response.json(
+      input.endsWith("organify_device_sync")
+        ? { generation: 0, revoked: false }
+        : [],
+    );
+  });
+  const api = createSyncClient("https://example.supabase.co", "test");
+  const point = {
+    device: "device",
+    cursor: "0",
+    generation: 0,
+    clean: true,
+    retired: [],
+  };
+  for (const adapter of [
+    supabaseAdapter(api, "account", "0.23.0"),
+    workspaceAdapter(api, "space", "member", "account", "0.23.1"),
+  ]) {
+    await adapter.register!(point);
+    await adapter.pull("0", 100);
+  }
+  expect(versions).toEqual(["0.23.0", null, "0.23.1", null]);
+});
+
 it("envía la cabecera del protocolo únicamente en las RPC de sincronización", async () => {
   const requests = new Map<string, string | null>();
   vi.stubGlobal("fetch", async (input: string | URL, init: RequestInit) => {
