@@ -1,6 +1,7 @@
 import FullCalendar from "@fullcalendar/react";
 import { useRef } from "react";
 import type { EventInput } from "@fullcalendar/core";
+import type { Overview } from "./workspace-overview";
 import { taskEvents } from "./task-calendar";
 import es from "@fullcalendar/core/locales/es";
 import dayGridPlugin from "@fullcalendar/daygrid";
@@ -38,6 +39,7 @@ const views = {
 export type CalendarPosition = { view: string; date: string };
 
 export function CalendarView({
+  overview,
   items,
   tags,
   events,
@@ -51,6 +53,7 @@ export function CalendarView({
   expanded = false,
   bindings,
 }: {
+  overview?: Overview;
   items: Item[];
   tags: TaskTag[];
   events: CalendarEvent[];
@@ -141,7 +144,11 @@ export function CalendarView({
                 "var(--accent-ink)";
               return {
                 id: occurrence.id,
-                title: event.title,
+                title: overview
+                  ? overview.events.get(event.id)?.space.name +
+                    " · " +
+                    event.title
+                  : event.title,
                 allDay: event.timing.allDay,
                 start: occurrence.start,
                 end: occurrence.end,
@@ -156,7 +163,16 @@ export function CalendarView({
               };
             });
             complete([
-              ...taskEvents(items, projects, start, end, tags),
+              ...taskEvents(
+                items,
+                projects,
+                start,
+                end,
+                tags,
+                overview
+                  ? (id) => overview.tasks.get(id)?.space.name
+                  : undefined,
+              ),
               ...commitments,
             ]);
           } catch (error) {

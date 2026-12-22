@@ -178,11 +178,13 @@ function seriesTimingChange(previous: EventTiming, next: EventTiming) {
 }
 
 export function EventsAgenda({
+  workspaceName,
   events,
   create,
   open,
   bindings,
 }: {
+  workspaceName?: (id: string) => string | undefined;
   events: CalendarEvent[];
   create: (date: string) => void;
   open: (occurrence: EventOccurrence, intent?: EventShortcutAction) => void;
@@ -250,7 +252,9 @@ export function EventsAgenda({
             ›
           </button>
         </div>
-        <Button onClick={createForMonth}>Nuevo evento</Button>
+        <Button onClick={createForMonth}>
+          {workspaceName ? "Nuevo evento en Personal" : "Nuevo evento"}
+        </Button>
       </div>
       {occurrences.length ? (
         <ul className="grid gap-2">
@@ -277,6 +281,11 @@ export function EventsAgenda({
                 </span>
                 <span className="grid min-w-0 gap-0.5">
                   <span className="wrap-anywhere font-medium">
+                    {workspaceName && (
+                      <span className="mr-2 text-xs text-accent-ink">
+                        {workspaceName(occurrence.event.id)}
+                      </span>
+                    )}
                     {occurrence.event.title}
                   </span>
                   <span className="text-sm text-muted">

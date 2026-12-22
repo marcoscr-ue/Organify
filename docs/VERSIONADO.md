@@ -6,6 +6,26 @@ Los parches exclusivos de Windows pueden avanzar la versión técnica de escrito
 
 ## Cambios de sincronización
 
+### 0.23.0
+
+Web, Windows y Android usan `0.23.0`. La compilación de distribución de Android genera `versionName` 0.23.0 y `versionCode` 23000.
+
+Las vistas conjuntas y las preferencias de tareas no requieren migraciones. Los identificadores compuestos solo existen en la interfaz. Las preferencias de captura, etiquetas y avisos se guardan en `organify.view-preferences` por dispositivo y los clientes anteriores pueden ignorarlas.
+
+La sexta migración [202612130006_cloud_compaction.sql](../supabase/migrations/202612130006_cloud_compaction.sql) añade la marca `compacted`, actualiza ambas descargas y las estadísticas y concede la RPC `organify_compact` a cuentas autenticadas con verificación de propiedad. Aplícala tras la quinta. El cliente solo habilita el mantenimiento al recibir `compaction: true`. La programación se guarda en el dispositivo por cuenta.
+
+Los registros vigentes conservan sus cursores y el formato de protocolo 1. Las operaciones de documento fusionadas se añaden con identificador nuevo. Los dispositivos con un cursor antiguo, una cola pendiente o sin historial pueden seguir usando las mismas RPC. Para desactivar la función se puede retirar el permiso de ejecución de la RPC de compactación. **Después de compactar, conserva los filtros de descarga de la sexta migración**, ya que las filas retiradas no contienen operaciones descifrables.
+
+La séptima migración [202612130007_device_purge.sql](../supabase/migrations/202612130007_device_purge.sql) requiere la sexta y se ejecuta una sola vez. Añade registro, confirmaciones, plazos y comprobantes cifrados. No modifica el formato de operación ni las claves ni la versión del esquema de IndexedDB. Un servidor anterior sin registro permite seguir usando las RPC habituales mientras no haya generaciones de purga locales.
+
+La octava migración [202612130008_device_versions.sql](../supabase/migrations/202612130008_device_versions.sql) conserva las firmas y registra la cabecera `x-organify-version` de `organify_device_sync`. La versión declarada es informativa y no sustituye la autenticación. Los clientes anteriores que no la comunican aparecen con versión desconocida. El servidor comprueba la compatibilidad numérica al activar y al ejecutar la purga, incluso si ya estaba activada. La falta de una versión estable desde 0.23.0 en cualquier instalación vinculada bloquea ambos pasos. Desvincular una instalación antes de activar la purga ya no bloquea a los demás clientes antiguos del espacio.
+
+La novena migración [202612160001_task_move.sql](../supabase/migrations/202612160001_task_move.sql) añade `organify_move_task`. Aplícala tras la octava, antes de distribuir los clientes 0.23.0. No activa la purga. Sin esta RPC los traslados quedan pendientes y la sincronización normal sigue disponible. El cliente no simula un traslado mediante dos subidas independientes.
+
+El alta en destino y el borrado en origen usan el protocolo 1 y las claves de cada espacio. El borrado incorpora `moveRevision` opcional dentro del contenido cifrado. Resume los identificadores de los campos y el estado de Yjs. La recuperación añade el campo `move:keep` con el identificador de ese borrado. Los clientes anteriores leen las altas y bajas y conservan campos desconocidos, pero aplican la regla antigua de reactivación al editar y carecen del aviso de conflictos. Actualiza todos los dispositivos que editan antes de usar traslados. La solicitud local se guarda en `settings` con prefijo `move:` dentro de la base original. Se conservan el esquema de IndexedDB y los formatos de cifrado. Un cliente anterior ignora las solicitudes hasta volver a actualizar.
+
+**Actualiza y sincroniza web, Windows y Android de todos los miembros antes de activar la purga.** La activación protege las subidas de ese espacio de forma permanente. Se mantienen las descargas de protocolo 1. Las subidas requieren además el dispositivo registrado y la generación actual. Los clientes anteriores reciben `PT426` al intentar subir. Conservan su cola para la actualización. Si se desactiva la purga, se mantiene esta protección para evitar reintroducir datos borrados. No restaures las antiguas RPC ni elimines comprobantes tras purgar.
+
 ### 0.22.0
 
 Web, Windows y Android usan `0.22.0`. La compilación de distribución de Android genera `versionName` 0.22.0 y `versionCode` 22000.
@@ -17,6 +37,8 @@ La segunda migración [202612130002_cloud_quotas.sql](../supabase/migrations/202
 La tercera migración [202612130003_cloud_settings_save.sql](../supabase/migrations/202612130003_cloud_settings_save.sql) se aplica después de las cuotas. Limita los dos `UPDATE` de configuración a la fila única del proyecto para admitir sesiones con `safeupdate`. Conserva las firmas, permisos y valores anteriores. Puede desplegarse sin actualizar los clientes.
 
 La cuarta migración [202612130004_cloud_limit.sql](../supabase/migrations/202612130004_cloud_limit.sql) activa el límite global real. Conserva el importe global existente y fija 500 MB si estaba vacío. Ambas RPC de configuración conservan sus firmas. En clientes antiguos, enviar un importe global nulo conserva el vigente y solicitar el modo de aviso global no desactiva el límite. Las cuotas por cuenta y espacio mantienen sus importes y modos.
+
+La quinta migración [202612130005_cloud_breakdown.sql](../supabase/migrations/202612130005_cloud_breakdown.sql) añade el campo opcional `organifyBytes` a `organify_cloud_usage`. Solo los administradores reciben un valor. Los clientes anteriores ignoran el campo y los nuevos siguen mostrando las estadísticas anteriores sin la migración. No cambian las operaciones, el cifrado ni el protocolo.
 
 Se conservan el protocolo 1, los formatos de operaciones y claves e IndexedDB. Los clientes antiguos y los nuevos intercambian operaciones guardadas, pendientes y nuevas mientras haya capacidad. **Actualiza web, Windows y Android antes de aplicar la cuarta migración o activar límites reales.** Si un lote supera un límite, el servidor devuelve `PT413`. Un cliente antiguo conserva la cola pero puede interrumpir también las descargas hasta que la subida tenga éxito. El cliente actualizado descarga aunque se rechace su subida y reintenta automáticamente. Una operación ya aceptada puede reenviarse sin coste adicional. Para desbloquear un cliente antiguo, amplía la cuota afectada. Si es una cuota de cuenta o espacio, también puedes cambiarla a solo avisos.
 

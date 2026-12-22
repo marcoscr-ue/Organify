@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { SettingsSwitch } from "./settings-switch";
 import { Button } from "@/components/ui/button";
 import {
   accountUsage,
@@ -14,6 +15,10 @@ import {
   CloudSQLHelp,
   UpgradeQuotas,
   CloudLimitUpgrade,
+  BreakdownUpgrade,
+  CompactionUpgrade,
+  PurgeUpgrade,
+  MoveUpgrade,
 } from "./cloud-setup";
 import { ModeSelect, QuotaManager, QuotaSummary } from "./cloud-quotas";
 import { quotaMessages, quotaNotice, cloudSaveError } from "./sync-connection";
@@ -24,6 +29,7 @@ import {
   type useCloudUsage,
 } from "./cloud-usage";
 import { InterfaceIcon } from "./interface-icon";
+import { CloudDevices } from "./cloud-devices";
 import type { useSyncSettings, SyncStatus } from "./sync-settings";
 import type { useSharedWorkspaces } from "./shared-workspaces";
 import type { CloudScope, ViewPreferences } from "./view-preferences";
@@ -251,7 +257,8 @@ function LimitsForm({
         accountHard: values.get("accountMode") === "hard",
         projectMB: Number(values.get("project")),
         accountMB: Number(values.get("account")) || null,
-        region: String(values.get("region")).trim() || null,
+        // The existing RPC still requires the legacy label. Preserve it.
+        region: usage.region,
       });
       setFeedback({ message: "Configuración guardada." });
       refresh();
@@ -264,7 +271,7 @@ function LimitsForm({
   return (
     <details>
       <summary className="font-semibold text-accent-ink">
-        Configurar cuotas y región
+        Configurar cuotas
       </summary>
       <form
         key={JSON.stringify([
@@ -272,7 +279,6 @@ function LimitsForm({
           defaultMB,
           usage.projectHard,
           usage.defaultHard,
-          usage.region,
         ])}
         onSubmit={save}
         onChange={() => setFeedback(undefined)}
@@ -327,19 +333,6 @@ function LimitsForm({
         <p className="text-xs text-muted">
           Las cuentas sin excepción usan esta cuota. Deja vacío el campo por
           cuenta para quitar la cuota predeterminada.
-        </p>
-        <label className="grid min-w-0 gap-1">
-          Región del proyecto
-          <input
-            name="region"
-            className="field min-w-0"
-            maxLength={80}
-            defaultValue={usage.region ?? ""}
-          />
-        </label>
-        <p className="text-xs text-muted">
-          Copia la región que figura en Supabase. Esta etiqueta no mueve los
-          datos.
         </p>
         <Button disabled={saving} className="justify-self-start" type="submit">
           Guardar
@@ -396,7 +389,7 @@ function SpaceRow({
     };
   }, [repositories, engine, status]);
   return (
-    <li className="grid gap-1 border-b border-line py-3 last:border-0">
+    <li className="grid gap-1 rounded-xl border border-line p-3">
       <div className="flex flex-wrap justify-between gap-x-3 font-semibold">
         <span>{name}</span>
         {usage && !mb && <span>{formatSize(usage.bytes)}</span>}
@@ -421,6 +414,103 @@ function SpaceRow({
   );
 }
 
+function Maintenance({ job, state }: Measurement["maintenance"]) {
+  const { next, phase, analysis, saved, error } = state;
+  const [approved, setApproved] = useState<typeof analysis>();
+  if (!job) return null;
+  return (
+    <section className="grid gap-3 rounded-xl bg-panel p-4">
+      <h4 className="font-semibold">Mantenimiento del historial</h4>
+      <p className="text-xs text-muted">
+        Analiza Personal y los espacios de tu propiedad en este dispositivo. La
+        compactación elimina versiones sustituidas y combina ediciones de
+        documentos. Conserva los campos y marcas de borrado necesarios para
+        sincronizar. PostgreSQL puede reutilizar el espacio sin reducir el
+        tamaño de la base.
+      </p>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={next !== undefined}
+          disabled={!!phase}
+          onChange={(e) => job.toggle(e.target.checked)}
+        />
+        Compactar automáticamente cada semana en este dispositivo
+      </label>
+      {next !== undefined && (
+        <p className="text-xs text-muted">
+          Próxima revisión a partir del {time(next)}, con la aplicación abierta
+          y la cuenta desbloqueada.
+        </p>
+      )}
+      <div role="status" className="grid gap-1 text-xs tabular-nums">
+        {phase === "analyzing" &&
+          "Descargando y verificando el historial cifrado…"}
+        {phase === "compacting" && "Compactando el historial…"}
+        {analysis && (
+          <>
+            {analysis.removedProjects.map((name, i) => (
+              <span key={i}>{name}</span>
+            ))}
+            {analysis.projects > 0 && (
+              <label className="flex items-center gap-2 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={approved === analysis}
+                  onChange={(e) =>
+                    setApproved(e.target.checked ? analysis : undefined)
+                  }
+                />
+                Confirmo la eliminación definitiva de {analysis.projects}{" "}
+                {analysis.projects === 1
+                  ? "proyecto borrado"
+                  : "proyectos borrados"}{" "}
+                y sus contenidos eliminados.
+              </label>
+            )}
+            <span>Historial analizado · {formatSize(analysis.bytes)}</span>
+            <span>
+              Tras compactar · {formatSize(analysis.bytes - analysis.savings)}
+            </span>
+            <strong>
+              {analysis.savings
+                ? "Espacio recuperable · " + formatSize(analysis.savings)
+                : "No hay espacio recuperable."}
+            </strong>
+          </>
+        )}
+        {saved !== undefined &&
+          (saved
+            ? "Espacio liberado en tu cuota · " + formatSize(saved)
+            : "Historial al día. No hay espacio recuperable.")}
+        {error && <span>{error}</span>}
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="button"
+          className="font-semibold text-accent-ink hover:underline"
+          disabled={!!phase}
+          onClick={job.analyze}
+        >
+          Analizar almacenamiento
+        </button>
+        {!!analysis?.savings && (
+          <Button
+            type="button"
+            disabled={analysis.projects > 0 && approved !== analysis}
+            onClick={() => {
+              setApproved(undefined);
+              void job.compact();
+            }}
+          >
+            Liberar espacio
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function CloudPanel({
   cloud,
   sync,
@@ -438,7 +528,23 @@ export function CloudPanel({
   onAccount: () => void;
   onSpaces: () => void;
 }) {
+  const [section, setSection] = useState<
+    "summary" | "limits" | "maintenance" | "devices"
+  >("summary");
   const { usage, session, checkedAt, loading, error, refresh } = cloud;
+  const tabs = [
+    { id: "summary", label: "Resumen", icon: "cloud" },
+    ...(usage
+      ? ([{ id: "limits", label: "Cuotas", icon: "settings" }] as const)
+      : []),
+    ...(usage?.compaction || usage?.organifyBytes != null
+      ? ([{ id: "maintenance", label: "Historial", icon: "clock" }] as const)
+      : []),
+    ...(usage?.purge || (usage?.compaction && usage.projectBytes != null)
+      ? ([{ id: "devices", label: "Dispositivos", icon: "list" }] as const)
+      : []),
+  ] as const;
+  const selected = tabs.some((t) => t.id === section) ? section : "summary";
   const admin = usage?.projectBytes != null;
   return (
     <section className="grid min-w-0 gap-5 text-sm wrap-anywhere">
@@ -450,13 +556,60 @@ export function CloudPanel({
         />
       ) : (
         <>
-          <div className="grid gap-2 rounded-xl bg-panel p-4">
-            {usage && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h4 className="font-semibold">{sync.email}</h4>
+              <p className="text-xs text-muted">{sync.projectUrl}</p>
+            </div>
+            <button
+              type="button"
+              className="topbar-button px-3 text-xs"
+              onClick={onAccount}
+            >
+              Gestionar conexión
+            </button>
+          </div>
+          {tabs.length > 1 && (
+            <SettingsSwitch
+              label="Gestión de la nube"
+              options={tabs}
+              value={selected}
+              change={setSection}
+            />
+          )}
+          <div className="grid gap-3 rounded-xl border border-line p-4">
+            {selected === "summary" && usage && (
               <div className={`grid gap-4 ${admin ? "md:grid-cols-2" : ""}`}>
                 {admin && <Meter usage={usage} scope="project" />}
                 <Meter usage={usage} scope="account" />
               </div>
             )}
+            {selected === "summary" &&
+              usage?.projectBytes != null &&
+              (usage.organifyBytes != null ? (
+                <div className="grid gap-1 border-t border-line pt-2 text-xs">
+                  <h4 className="font-semibold">Desglose de la nube</h4>
+                  <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 tabular-nums">
+                    <dt>Organify · tablas e índices</dt>
+                    <dd className="text-right">
+                      {formatSize(usage.organifyBytes)}
+                    </dd>
+                    <dt>Resto de la base de datos</dt>
+                    <dd className="text-right">
+                      {formatSize(
+                        Math.max(0, usage.projectBytes - usage.organifyBytes),
+                      )}
+                    </dd>
+                  </dl>
+                  <p className="text-muted">
+                    Organify incluye el historial de todas las cuentas y
+                    espacios. El resto incluye PostgreSQL, servicios de Supabase
+                    y otros datos del proyecto.
+                  </p>
+                </div>
+              ) : (
+                usage.projectHard && <BreakdownUpgrade />
+              ))}
             {error === "unavailable" && (
               <p role="status">
                 No se pudo consultar el almacenamiento. Vuelve a intentarlo
@@ -465,7 +618,9 @@ export function CloudPanel({
             )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-muted">
-                {checkedAt && "Consulta · " + time(checkedAt)}
+                {checkedAt
+                  ? "Consulta · " + time(checkedAt)
+                  : "Cifrado de extremo a extremo"}
               </span>
               <button
                 type="button"
@@ -478,130 +633,173 @@ export function CloudPanel({
               </button>
             </div>
           </div>
+          {selected === "maintenance" &&
+            (usage?.compaction === true ? (
+              <Maintenance {...cloud.maintenance} />
+            ) : (
+              usage?.organifyBytes != null && <CompactionUpgrade />
+            ))}
+          {selected === "devices" &&
+            (usage?.purge === true ? (
+              <section
+                key={session.userId}
+                className="grid gap-2 rounded-xl bg-panel p-4"
+              >
+                <h4 className="font-semibold">
+                  Dispositivos y purga definitiva
+                </h4>
+                <p className="text-xs text-muted">
+                  El propietario puede incluir proyectos borrados en la limpieza
+                  manual o semanal. Solo se purgan tras el periodo de seguridad
+                  y la confirmación de los dispositivos del espacio.
+                </p>
+                {admin && <MoveUpgrade />}
+                <CloudDevices
+                  admin={admin}
+                  session={session}
+                  store={personal.sync}
+                  engine={sync.activeEngine}
+                  checkedAt={checkedAt}
+                />
+                {shared.spaces.map((space) => (
+                  <CloudDevices
+                    key={space.membershipId}
+                    session={session}
+                    workspace={space}
+                    store={space.repositories.sync}
+                    engine={space.engine}
+                    checkedAt={checkedAt}
+                  />
+                ))}
+              </section>
+            ) : (
+              usage?.compaction === true && admin && <PurgeUpgrade />
+            ))}
           {error === "migration" && (
             <CloudSQLHelp missing userId={session.userId} />
           )}
-          {usage &&
-            (usage.projectBytes !== null ? (
-              usage.accountHard === undefined ? (
-                <UpgradeQuotas />
-              ) : (
-                <LimitsForm session={session} usage={usage} refresh={refresh} />
-              )
-            ) : (
-              <CloudSQLHelp missing={false} userId={session.userId} />
-            ))}
-          {usage && usage.accountHard !== undefined && (
-            <QuotaManager
-              key={session.userId + String(admin)}
-              session={session}
-              admin={admin}
-              accountMB={usage.accountMB}
-              checkedAt={checkedAt}
-              spaces={shared.spaces}
-              refresh={refresh}
-            />
+          {selected === "limits" && (
+            <div className="grid min-w-0 gap-4">
+              <h4 className="font-semibold">
+                Cuotas y límites de almacenamiento
+              </h4>
+              {usage &&
+                (usage.projectBytes !== null ? (
+                  usage.accountHard === undefined ? (
+                    <UpgradeQuotas />
+                  ) : (
+                    <LimitsForm
+                      session={session}
+                      usage={usage}
+                      refresh={refresh}
+                    />
+                  )
+                ) : (
+                  <CloudSQLHelp missing={false} userId={session.userId} />
+                ))}
+              {usage && usage.accountHard !== undefined && (
+                <QuotaManager
+                  key={session.userId + String(admin)}
+                  session={session}
+                  admin={admin}
+                  accountMB={usage.accountMB}
+                  checkedAt={checkedAt}
+                  spaces={shared.spaces}
+                  refresh={refresh}
+                />
+              )}
+            </div>
           )}
-          <div>
-            <h4 className="font-semibold">Supabase · {sync.email}</h4>
-            <p className="text-muted">
-              {sync.projectUrl}
-              {usage?.region && " · " + usage.region}
-            </p>
-            <p className="mt-1 text-xs text-muted">
-              Copia local y sincronización con cifrado de extremo a extremo
-            </p>
-            <button
-              type="button"
-              className="mt-2 font-semibold text-accent-ink hover:underline"
-              onClick={onAccount}
-            >
-              Gestionar conexión
-            </button>
-          </div>
-          <div>
-            <h4 className="font-semibold">Historial cifrado por espacio</h4>
-            {usage && (
-              <p className="mt-1 text-xs text-muted">
-                Tu cuenta · {formatSize(accountUsage(usage).bytes)} en Personal
-                y espacios propios. Cada espacio cuenta para su propietario.
-                Borrar elementos conserva el historial.
-              </p>
-            )}
-            <ul className="mt-2 border-t border-line">
-              <SpaceRow
-                name="Personal"
-                role="Privado"
-                usage={usage?.personal}
-                mb={usage?.personalMB}
-                hard={usage?.personalHard}
-                status={sync.status}
-                repositories={personal}
-                engine={sync.activeEngine}
-              />
-              {shared.spaces.map((space) => {
-                const history = usage?.spaces.find(
-                  (item) => item.membershipId === space.membershipId,
-                );
-                return (
-                  <SpaceRow
-                    key={space.membershipId}
-                    name={space.name}
-                    role={space.owner ? "Propietario" : "Invitado"}
-                    status={shared.statuses[space.membershipId] ?? "pending"}
-                    usage={history}
-                    mb={history?.mb}
-                    hard={history?.hard}
-                    repositories={space.repositories}
-                    engine={space.engine}
-                  />
-                );
-              })}
-            </ul>
-            {shared.error && (
-              <p role="status" className="text-muted">
-                {shared.error}
-              </p>
-            )}
-            <button
-              type="button"
-              className="font-semibold text-accent-ink hover:underline"
-              onClick={onSpaces}
-            >
-              Gestionar espacios e invitaciones
-            </button>
-          </div>
+          {selected === "summary" && (
+            <div>
+              <h4 className="font-semibold">Historial cifrado por espacio</h4>
+              {usage && (
+                <p className="mt-1 text-xs text-muted">
+                  Tu cuenta · {formatSize(accountUsage(usage).bytes)} en
+                  Personal y espacios propios. Cada espacio cuenta para su
+                  propietario. Borrar elementos conserva el historial.
+                </p>
+              )}
+              <ul className="my-3 grid gap-2">
+                <SpaceRow
+                  name="Personal"
+                  role="Privado"
+                  usage={usage?.personal}
+                  mb={usage?.personalMB}
+                  hard={usage?.personalHard}
+                  status={sync.status}
+                  repositories={personal}
+                  engine={sync.activeEngine}
+                />
+                {shared.spaces.map((space) => {
+                  const history = usage?.spaces.find(
+                    (item) => item.membershipId === space.membershipId,
+                  );
+                  return (
+                    <SpaceRow
+                      key={space.membershipId}
+                      name={space.name}
+                      role={space.owner ? "Propietario" : "Invitado"}
+                      status={shared.statuses[space.membershipId] ?? "pending"}
+                      usage={history}
+                      mb={history?.mb}
+                      hard={history?.hard}
+                      repositories={space.repositories}
+                      engine={space.engine}
+                    />
+                  );
+                })}
+              </ul>
+              {shared.error && (
+                <p role="status" className="text-muted">
+                  {shared.error}
+                </p>
+              )}
+              <button
+                type="button"
+                className="font-semibold text-accent-ink hover:underline"
+                onClick={onSpaces}
+              >
+                Gestionar espacios e invitaciones
+              </button>
+            </div>
+          )}
         </>
       )}
-      <label className="flex items-start gap-2 border-t border-line pt-4">
-        <input
-          type="checkbox"
-          className="mt-1"
-          checked={!preferences.hideCloudUsage}
-          onChange={(event) =>
-            preferences.save({ hideCloudUsage: !event.target.checked })
-          }
-        />
-        Mostrar almacenamiento en la barra lateral
-      </label>
-      {usage && admin && !preferences.hideCloudUsage && (
-        <label className="grid gap-1">
-          Resumen de la barra lateral
-          <select
-            className="field min-w-0"
-            value={sidebarScope(usage, preferences.cloudScope)}
+      {selected === "summary" && (
+        <label className="flex items-start gap-2 border-t border-line pt-4">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={!preferences.hideCloudUsage}
             onChange={(event) =>
-              preferences.save({
-                cloudScope:
-                  event.target.value === "account" ? "account" : "project",
-              })
+              preferences.save({ hideCloudUsage: !event.target.checked })
             }
-          >
-            <option value="project">Nube global</option>
-            <option value="account">Mi cuenta</option>
-          </select>
+          />
+          Mostrar almacenamiento en la barra lateral
         </label>
       )}
+      {selected === "summary" &&
+        usage &&
+        admin &&
+        !preferences.hideCloudUsage && (
+          <label className="grid gap-1">
+            Resumen de la barra lateral
+            <select
+              className="field min-w-0"
+              value={sidebarScope(usage, preferences.cloudScope)}
+              onChange={(event) =>
+                preferences.save({
+                  cloudScope:
+                    event.target.value === "account" ? "account" : "project",
+                })
+              }
+            >
+              <option value="project">Nube global</option>
+              <option value="account">Mi cuenta</option>
+            </select>
+          </label>
+        )}
     </section>
   );
 }

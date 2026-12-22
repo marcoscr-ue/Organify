@@ -30,7 +30,7 @@ import { TaskStatusIcon } from "./task-controls";
 import { InterfaceIcon } from "./interface-icon";
 import { BoardDialog, Tags } from "./task-tags";
 import { ColumnEditor, ColumnIcon, CardActions } from "./board-dialogs";
-import { parseCapture } from "./quick-capture";
+import type { Overview, TaskSource } from "./workspace-overview";
 import { sortTasks } from "./task-sort";
 import { isOverdue } from "./task-deadline";
 import { Button } from "./components/ui/button";
@@ -151,6 +151,8 @@ function Card({
   project,
   now,
   snapshot,
+  source,
+  hideTags,
   documents,
   open,
   options,
@@ -162,6 +164,8 @@ function Card({
   project?: Project;
   now: number;
   snapshot: TaskSnapshot;
+  source?: TaskSource;
+  hideTags: boolean;
   documents: TaskRepositories["documents"];
   open: () => void;
   options: () => void;
@@ -211,11 +215,18 @@ function Card({
           }}
           onClick={open}
         >
-          <Tags
-            tags={snapshot.tags}
-            ids={item.tagIds}
-            dots={settings.dots || compact}
-          />
+          {source && (
+            <span className="text-xs font-semibold wrap-anywhere text-accent-ink">
+              {source.space.name}
+            </span>
+          )}
+          {!hideTags && (
+            <Tags
+              tags={snapshot.tags}
+              ids={item.tagIds}
+              dots={settings.dots || compact}
+            />
+          )}
           <span className="flex items-start gap-1.5">
             <span
               className={
@@ -236,7 +247,12 @@ function Card({
               <span className="min-w-0 wrap-anywhere">{project.name}</span>
             </span>
           )}
-          {details && <NotePreview item={item} documents={documents} />}
+          {details && (
+            <NotePreview
+              item={source?.item ?? item}
+              documents={source?.space.repositories.documents ?? documents}
+            />
+          )}
           {(!compact || date) && (
             <span className="board-card-meta">
               {date && (
@@ -293,7 +309,7 @@ function Column({
   closed: boolean;
   single: boolean;
   toggle: () => void;
-  edit: () => void;
+  edit?: () => void;
   children: ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({
@@ -303,7 +319,7 @@ function Column({
   const drag = useDraggable({
     id: "column/" + column.id,
     data: { kind: "column", column: column.id, title: column.name },
-    disabled: single,
+    disabled: single || !edit,
   });
   const exceeded = column.limit && total > column.limit;
   return (
@@ -319,7 +335,7 @@ function Column({
       data-column={column.id}
     >
       <div className="board-column-head" ref={drag.setNodeRef}>
-        {!closed && !single && (
+        {!closed && !single && edit && (
           <button
             type="button"
             ref={drag.setActivatorNodeRef}
@@ -335,6 +351,7 @@ function Column({
           <button
             type="button"
             className="board-heading"
+            disabled={single && !edit}
             onClick={single ? edit : toggle}
             aria-expanded={single ? undefined : !closed}
             aria-label={
@@ -368,7 +385,7 @@ function Column({
             )}
           </button>
         </h3>
-        {!closed && (
+        {!closed && edit && (
           <button
             type="button"
             aria-label={"Opciones de columna " + column.name}
@@ -386,9 +403,11 @@ function Column({
 
 function QuickCard({
   column,
+  captureSpaceName,
   create,
 }: {
   column: BoardColumn;
+  captureSpaceName?: string;
   create: (title: string) => Promise<boolean>;
 }) {
   const [title, setTitle] = useState<string>();
@@ -415,6 +434,11 @@ function QuickCard({
         setBusy(false);
       }}
     >
+      {captureSpaceName && (
+        <span className="text-xs font-medium wrap-anywhere text-accent-ink">
+          Crear en {captureSpaceName}
+        </span>
+      )}
       <input
         autoFocus
         className="field min-w-0"
@@ -449,14 +473,17 @@ export function Board({
   now,
   open,
   repositories,
-  activeTags,
+  overview,
+  captureSpaceName,
+  hideTags,
+  moveWorkspace,
   preferenceKey,
   quickCapture,
   manual,
   write,
   remove,
   duplicate,
-  editAfterCreate,
+  create,
   expanded = false,
 }: {
   items: Item[];
@@ -466,14 +493,17 @@ export function Board({
   now: number;
   open: (id: Id, edit?: boolean, title?: string) => void;
   repositories: TaskRepositories;
-  activeTags: Id[];
+  overview?: Overview;
+  captureSpaceName?: string;
+  hideTags: boolean;
+  moveWorkspace?: (id: Id) => void;
   preferenceKey: string;
   quickCapture?: ReactNode;
   manual: boolean;
   write: (fn: () => Promise<unknown>, message: string) => Promise<boolean>;
   remove: (item: Item) => void;
   duplicate: (id: Id) => void;
-  editAfterCreate: boolean;
+  create: (title: string, columnId: Id) => Promise<void>;
   expanded?: boolean;
 }) {
   const key = "organify.board." + preferenceKey;
@@ -519,6 +549,8 @@ export function Board({
   const index = visible.indexOf(selected);
   const store = repositories.board;
   const current = items.find((t) => t.id === action);
+  const source = current && overview?.tasks.get(current.id);
+  const target = source?.space.repositories ?? repositories;
   const grouped = new Map(visible.map((c) => [c.id, [] as Item[]]));
   const totals = new Map<Id, number>();
   for (const t of snapshot.items) {
@@ -568,10 +600,17 @@ export function Board({
     useSensor(KeyboardSensor, { coordinateGetter }),
   );
   function place(id: Id, to: Id, relative?: { id: Id; after: boolean }) {
-    return write(
-      () => store.place(id, projectId, to, relative),
-      "Tarea movida.",
-    );
+    return write(() => {
+      if (!overview) return store.place(id, projectId, to, relative);
+      const origin = overview.tasks.get(id);
+      const column = visible.find((c) => c.id === to);
+      if (!origin || !column)
+        throw new Error("La tarea o la columna ya no está disponible.");
+      return origin.space.repositories.items.move(
+        origin.item.id,
+        column.status,
+      );
+    }, "Tarea movida.");
   }
   function finish({ active, over }: DragEndEvent) {
     setDragging(undefined);
@@ -629,14 +668,18 @@ export function Board({
           <InterfaceIcon name="settings" />
           Vista
         </button>
-        <Button
-          type="button"
-          className="gap-1.5 px-3 text-xs"
-          onClick={() => setEditing("new")}
-        >
-          <InterfaceIcon name="plus" />
-          Añadir columna
-        </Button>
+        {overview ? (
+          <span className="text-xs text-muted">Agrupado por estado</span>
+        ) : (
+          <Button
+            type="button"
+            className="gap-1.5 px-3 text-xs"
+            onClick={() => setEditing("new")}
+          >
+            <InterfaceIcon name="plus" />
+            Añadir columna
+          </Button>
+        )}
       </div>
       {single && (
         <div className="mb-2 flex items-center justify-between gap-2">
@@ -748,7 +791,7 @@ export function Board({
                       : [...prefs.closed, column.id],
                   })
                 }
-                edit={() => setEditing(column.id)}
+                edit={overview ? undefined : () => setEditing(column.id)}
               >
                 <ul className="grid gap-2">
                   {ordered.map((item) => (
@@ -757,6 +800,8 @@ export function Board({
                       item={item}
                       column={column}
                       snapshot={snapshot}
+                      source={overview?.tasks.get(item.id)}
+                      hideTags={hideTags}
                       documents={repositories.documents}
                       project={
                         !projectId && item.projectId
@@ -767,7 +812,7 @@ export function Board({
                       open={() => open(item.id)}
                       options={() => setAction(item.id)}
                       settings={prefs}
-                      manual={manual}
+                      manual={manual && !overview}
                     />
                   ))}
                 </ul>
@@ -777,18 +822,10 @@ export function Board({
                   </p>
                 )}
                 <QuickCard
+                  captureSpaceName={captureSpaceName}
                   column={column}
                   create={(title) =>
-                    write(async () => {
-                      const task = parseCapture(title);
-                      const id = await repositories.items.create({
-                        ...task,
-                        projectId,
-                        columnId: column.id,
-                        tagIds: activeTags,
-                      });
-                      if (editAfterCreate) open(id, true, task.title);
-                    }, "Tarea creada.")
+                    write(() => create(title, column.id), "Tarea creada.")
                   }
                 />
               </Column>
@@ -836,6 +873,7 @@ export function Board({
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
+                disabled={hideTags}
                 checked={prefs.dots}
                 onChange={(e) => change({ dots: e.target.checked })}
               />
@@ -901,9 +939,10 @@ export function Board({
       )}
       {current && (
         <CardActions
-          item={current}
-          tags={snapshot.tags}
-          store={store}
+          item={source?.item ?? current}
+          moveWorkspace={moveWorkspace && (() => moveWorkspace(current.id))}
+          tags={source?.space.snapshot.tags ?? snapshot.tags}
+          store={target.board}
           current={taskColumn(current, columns, projectId)}
           columns={visible}
           close={() => setAction(undefined)}
@@ -913,14 +952,16 @@ export function Board({
               : write(
                   () =>
                     to
-                      ? store.place(
-                          current.id,
+                      ? target.board.place(
+                          source?.item.id ?? current.id,
                           projectId,
                           to,
                           undefined,
                           tagIds,
                         )
-                      : repositories.items.update(current.id, { tagIds }),
+                      : target.items.update(source?.item.id ?? current.id, {
+                          tagIds,
+                        }),
                   to ? "Tarea movida." : "Etiquetas actualizadas.",
                 )
           }

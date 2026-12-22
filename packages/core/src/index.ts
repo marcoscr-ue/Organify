@@ -104,6 +104,7 @@ export function matchesInbox(
     : time >= tomorrow.getTime();
 }
 export * from "./operations";
+export * from "./retired";
 export * from "./routines";
 export * from "./events";
 export * from "./appearance";

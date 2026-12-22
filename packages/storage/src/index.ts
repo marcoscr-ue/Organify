@@ -20,6 +20,8 @@ import type {
   EventChanges,
   EventRecurrence,
 } from "@organify/core";
+import type { MoveBatch, MoveData, MoveRequest } from "./task-move";
+export { moveRevision, type MoveBatch, type MoveRequest } from "./task-move";
 import type { ExportSelection, OrganifyTransfer } from "./transfer-format";
 
 export type EventFutureChanges = EventChanges & {
@@ -46,6 +48,7 @@ export interface EventFutureImpact {
 }
 
 export interface TaskSnapshot extends BoardData {
+  moveConflicts?: Item[];
   items: Item[];
   projects: Project[];
   routines: Routine[];
@@ -85,6 +88,22 @@ export interface TaskRepositories {
     ): Promise<void>;
   };
   transfer: {
+    requestMove(
+      task: Id,
+      destination: string,
+      membership?: string,
+      projectId?: Id,
+    ): Promise<MoveRequest>;
+    pendingMoves(
+      next: (requests: MoveRequest[]) => void,
+      error: (error: unknown) => void,
+    ): () => void;
+    forgetMove(request: MoveRequest): Promise<void>;
+    prepareMove(
+      request: MoveRequest,
+    ): Promise<{ batch: MoveBatch; data: MoveData } | undefined>;
+    prepareIncoming(request: MoveRequest, data: MoveData): Promise<MoveBatch>;
+    recoverMove(id: Id): Promise<void>;
     export(
       workspaceName: string,
       selection: ExportSelection,
@@ -167,7 +186,23 @@ export interface TaskRepositories {
     pending(limit: number): Promise<Op[]>;
     acknowledge(ids: string[]): Promise<void>;
     cursor(): Promise<string>;
-    apply(ops: Op[], cursor: string): Promise<void>;
+    apply(ops: Op[], cursor: string, generation?: number): Promise<void>;
+    checkpoint?(): Promise<{
+      device: string;
+      generation: number;
+      cursor: string;
+      clean: boolean;
+      retired: string[];
+    }>;
+    rebuild?(
+      ops: Op[],
+      cursor: string,
+      previous: number,
+      generation: number,
+      retired: string[],
+      reviewed?: string[],
+    ): Promise<void>;
+    recovery?(): Promise<string[]>;
   };
   subscribe(
     next: (snapshot: TaskSnapshot) => void,
@@ -199,6 +234,8 @@ export interface TaskRepositories {
 
 export { createTaskRepositories } from "./dexie-repositories";
 export {
+  decodeDocument,
+  encodeDocument,
   parseOrganifyTransfer,
   type ExportSelection,
   type OrganifyTransfer,

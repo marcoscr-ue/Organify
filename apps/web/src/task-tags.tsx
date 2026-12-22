@@ -108,7 +108,13 @@ export function TagPicker({
   ids,
   change,
   filter = false,
-}: TagProps & { ids: Id[]; change: (ids: Id[]) => void; filter?: boolean }) {
+  readOnly = false,
+}: TagProps & {
+  ids: Id[];
+  change: (ids: Id[]) => void;
+  filter?: boolean;
+  readOnly?: boolean;
+}) {
   const [draft, setDraft] = useState<TaskTag>();
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -146,14 +152,16 @@ export function TagPicker({
         <span className="font-medium">
           {filter ? "Etiquetas de tarea" : "Etiquetas"}
         </span>
-        <button
-          type="button"
-          className="nav-link flex items-center gap-1 text-primary"
-          onClick={() => start()}
-        >
-          <InterfaceIcon name="plus" />
-          Nueva etiqueta
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            className="nav-link flex items-center gap-1 text-primary"
+            onClick={() => start()}
+          >
+            <InterfaceIcon name="plus" />
+            Nueva etiqueta
+          </button>
+        )}
       </div>
       {tags.length > 0 && (
         <div className="flex max-h-52 flex-wrap gap-2 overflow-y-auto py-1">
@@ -180,14 +188,16 @@ export function TagPicker({
                   <InterfaceIcon name="check" className="size-4 shrink-0" />
                 )}
               </button>
-              <button
-                type="button"
-                aria-label={"Editar etiqueta " + tag.name}
-                onClick={() => start(tag)}
-                className="nav-link px-2"
-              >
-                <InterfaceIcon name="edit" className="size-3.5" />
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  aria-label={"Editar etiqueta " + tag.name}
+                  onClick={() => start(tag)}
+                  className="nav-link px-2"
+                >
+                  <InterfaceIcon name="edit" className="size-3.5" />
+                </button>
+              )}
             </div>
           ))}
         </div>

@@ -14,6 +14,7 @@ import {
 import type { SavedDeviceUnlock, TaskRepositories } from "@organify/storage";
 import { openDeviceUnlock } from "./device-unlock";
 import { openAccountDatabase } from "./account-databases";
+import { appVersion } from "./app-version";
 
 export interface SyncProject {
   url: string;
@@ -112,7 +113,7 @@ function createEngine(
 ) {
   return new SyncEngine(
     store,
-    supabaseAdapter(api, userId),
+    supabaseAdapter(api, userId, appVersion()),
     createOpCodec(userId, key),
   );
 }
@@ -265,7 +266,7 @@ export function cloudSaveError(error: unknown) {
     };
   if (code === "23514" || code === "22003" || code === "22P02")
     return {
-      message: `Revisa las cuotas en MB enteros positivos y la región de hasta 80 caracteres (${code}).`,
+      message: `Introduce las cuotas en MB usando números enteros positivos (${code}).`,
     };
   if (code === "" || /failed to fetch|networkerror/i.test(message))
     return {

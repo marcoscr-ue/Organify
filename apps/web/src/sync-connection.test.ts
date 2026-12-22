@@ -19,6 +19,7 @@ it("identifica el bloqueo de safeupdate al guardar cuotas", () => {
 
 it.each([
   [{ code: "42501" }, "denegó"],
+  [{ code: "23514" }, "números enteros positivos"],
   [{ code: "PGRST202" }, "migraciones"],
   [{ code: "PGRST301" }, "sesión"],
   [{ code: "" }, "contactar"],

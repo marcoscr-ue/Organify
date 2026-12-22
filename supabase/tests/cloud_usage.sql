@@ -17,6 +17,7 @@ begin
   perform public.organify_cloud_configure(admin_id, 500, 35, ' Madrid ');
   stats := public.organify_cloud_usage(admin_id);
   assert (stats->>'projectBytes')::bigint > 0 and stats->>'projectMB' = '500';
+  assert (stats->>'organifyBytes')::bigint between 1 and (stats->>'projectBytes')::bigint;
   assert stats->>'region' = 'Madrid' and stats->'spaces' = '[]'::jsonb;
   perform public.organify_push(jsonb_build_array(jsonb_build_object(
     'opId', gen_random_uuid(), 'deviceId', 'test', 'ciphertext', 'other'
@@ -32,6 +33,9 @@ begin
   )), owner_id);
   stats := public.organify_cloud_usage(owner_id);
   assert stats->>'projectBytes' is null and stats->>'projectMB' is null;
+  assert stats->>'organifyBytes' is null and stats->>'projectHard' is null;
+  assert not has_table_privilege('authenticated', 'public.organify_cloud_settings', 'select');
+  assert stats->>'region' = 'Madrid';
   assert stats->>'accountMB' = '35' and stats->'personal' = '{"bytes":3,"operations":1}'::jsonb;
   assert stats->'spaces'->0->>'owned' = 'true' and stats->'spaces'->0->>'bytes' = '4';
   begin
