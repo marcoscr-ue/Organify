@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "@organify/core";
+import { tasksForDay } from "./calendar-schedule";
 import { taskEvents } from "./task-calendar";
 
 const late = new Date(2026, 10, 28, 23, 55);
@@ -37,6 +38,24 @@ it("distingue el origen y permite ocultar etiquetas sin cambiar la tarea ni la r
     extendedProps: { taskId: item.id },
   });
   expect(item.tagIds).toEqual(["t"]);
+});
+
+it("Hoy incluye las repeticiones del día sin cambiar el inicio de la serie", () => {
+  const day = new Date(2026, 10, 29);
+  const daily = { ...task, recurrence: "FREQ=DAILY" };
+  const weekly = { ...task, recurrence: "FREQ=WEEKLY" };
+  const allDay = {
+    ...task,
+    start: undefined,
+    due: from.toISOString(),
+    allDay: true,
+    recurrence: "FREQ=DAILY",
+  };
+  expect(tasksForDay([task, daily, weekly, allDay], day)).toEqual([
+    { ...daily, start: new Date(2026, 10, 29, 23, 55).toISOString() },
+    { ...allDay, due: day.toISOString() },
+  ]);
+  expect(daily.start).toBe(late.toISOString());
 });
 
 describe("tareas del calendario cerca de medianoche", () => {

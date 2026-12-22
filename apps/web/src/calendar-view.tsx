@@ -20,8 +20,13 @@ import {
   type Project,
   type TaskTag,
 } from "@organify/core";
-import { localStamp, scheduleChanges, shiftSeries } from "./calendar-schedule";
-import { calendarZone, type EventShortcutAction } from "./events";
+import {
+  calendarZone,
+  localStamp,
+  scheduleChanges,
+  shiftSeries,
+} from "./calendar-schedule";
+import type { EventShortcutAction } from "./events";
 import {
   useWorkspaceShortcuts,
   shortcutTarget,
@@ -125,6 +130,7 @@ export function CalendarView({
         dayMaxEvents
         eventDisplay="block"
         eventMinHeight={24}
+        views={{ timeGridWeek: { displayEventEnd: false } }}
         eventStartEditable
         eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
         events={({ start, end }, complete, fail) => {

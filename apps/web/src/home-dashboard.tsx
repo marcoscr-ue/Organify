@@ -1,18 +1,19 @@
 import { Dropdown } from "@/components/ui/dropdown";
 import { Children, useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  eventOccurrences,
-  matchesInbox,
-  type CalendarEvent,
-  type Inbox,
-  type Item,
-  type Project,
+import type {
+  CalendarEvent,
+  EventOccurrence,
+  Item,
+  Project,
 } from "@organify/core";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "./interface-icon";
-import { calendarZone } from "./events";
+import { TaskWidget, AgendaWidget } from "./dashboard-lists";
+import type { Overview } from "./workspace-overview";
 import type { ConnectedWorkspace } from "./workspace-connection";
-import type { DashboardWidgetId } from "./view-preferences";
+import { OrderDialog, OrderList } from "./order-dialog";
+import { toggleId } from "./sidebar-projects";
+import type { DashboardWidgetId, ViewPreferences } from "./view-preferences";
 import type { TaskRepositories } from "@organify/storage";
 import { CoverImage } from "./appearance-fields";
 import { ProjectDialog } from "./project-navigation";
@@ -111,26 +112,61 @@ function LimitedCardGrid({
   );
 }
 
-const widgetOptions: { id: DashboardWidgetId; label: string }[] = [
-  { id: "today", label: "Tareas para hoy" },
-  { id: "in-progress", label: "En curso" },
-  { id: "agenda", label: "Agenda" },
-  { id: "calendar", label: "Calendario" },
-];
+const widgetLabels: Record<DashboardWidgetId, string> = {
+  today: "Tareas para hoy",
+  "in-progress": "En curso",
+  agenda: "Agenda",
+  routines: "Rutinas pendientes",
+  calendar: "Calendario",
+};
+
+type PanelPreferences = Pick<
+  ViewPreferences,
+  "dashboardWidgets" | "dashboardWidgetOrder" | "save"
+>;
+
+function WidgetOrderDialog({
+  preferences,
+  close,
+}: {
+  preferences: PanelPreferences;
+  close: () => void;
+}) {
+  const [order, setOrder] = useState(preferences.dashboardWidgetOrder);
+  const [hidden, setHidden] = useState(() =>
+    order.filter((id) => !preferences.dashboardWidgets.includes(id)),
+  );
+  return (
+    <OrderDialog
+      title="Personalizar el panel"
+      description="Marca los módulos que quieras ver. Arrástralos o usa las flechas para cambiar su orden."
+      close={close}
+      save={() =>
+        preferences.save({
+          dashboardWidgetOrder: order,
+          dashboardWidgets: order.filter((id) => !hidden.includes(id)),
+        })
+      }
+    >
+      <OrderList
+        label="Orden de los módulos"
+        entries={order.map((id) => ({
+          id,
+          name: widgetLabels[id],
+          checkbox: true,
+        }))}
+        hidden={hidden}
+        toggle={(id) => setHidden(toggleId(hidden, id))}
+        reorder={setOrder}
+      />
+    </OrderDialog>
+  );
+}
 
 const weekdayLabels = ["L", "M", "X", "J", "V", "S", "D"];
 const monthFormat = new Intl.DateTimeFormat("es-ES", {
   month: "long",
   year: "numeric",
-});
-const dateFormat = new Intl.DateTimeFormat("es-ES", {
-  day: "numeric",
-  month: "short",
-});
-const timeFormat = new Intl.DateTimeFormat("es-ES", {
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: calendarZone,
 });
 
 function WorkspaceCard({
@@ -236,6 +272,7 @@ function WorkspaceCard({
 
 function ProjectCard({
   project,
+  workspaceName,
   items,
   onClick,
   repositories,
@@ -244,6 +281,7 @@ function ProjectCard({
   remove,
 }: {
   project: Project;
+  workspaceName?: string;
   items: Item[];
   onClick: () => void;
   repositories: TaskRepositories;
@@ -257,7 +295,7 @@ function ProjectCard({
   const taskSummary = `${projectItems.length} ${projectItems.length === 1 ? "tarea" : "tareas"} · ${openItems.length} ${openItems.length === 1 ? "pendiente" : "pendientes"}`;
   const description =
     !showTaskCounts && projectItems.length
-      ? `${projectItems.length} ${projectItems.length === 1 ? "tarea" : "tareas"} · ${openItems.length} pendientes`
+      ? taskSummary
       : "Un espacio para organizar este proyecto";
 
   return (
@@ -291,6 +329,11 @@ function ProjectCard({
             remove={remove}
           />
         </div>
+        {workspaceName && (
+          <span className="truncate text-xs font-medium text-accent-ink">
+            {workspaceName}
+          </span>
+        )}
         <CardDescription
           text={project.description ?? description}
           scroll={autoScrollDescriptions}
@@ -310,115 +353,6 @@ function ProjectCard({
         />
       )}
     </div>
-  );
-}
-
-function TaskWidget({
-  title,
-  items,
-  now,
-  inbox,
-  onOpen,
-}: {
-  title: string;
-  items: Item[];
-  now: Date;
-  inbox: Inbox;
-  onOpen: () => void;
-}) {
-  const matching = items
-    .filter((item) => item.status !== "done" && matchesInbox(item, inbox, now))
-    .slice(0, 4);
-
-  return (
-    <article className="dashboard-widget">
-      <div className="dashboard-widget-heading">
-        <div className="dashboard-widget-icon">
-          <InterfaceIcon name={inbox === "today" ? "sun" : "clock"} />
-        </div>
-        <div className="min-w-0">
-          <h3>{title}</h3>
-          <p>
-            {matching.length
-              ? `${matching.length} a la vista`
-              : "Tu espacio está despejado"}
-          </p>
-        </div>
-      </div>
-      {matching.length ? (
-        <ul className="dashboard-task-list">
-          {matching.map((item) => (
-            <li key={item.id}>
-              <span className={`dashboard-status-dot status-${item.status}`} />
-              <span className="truncate">{item.title}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="dashboard-widget-empty">
-          {inbox === "today"
-            ? "No hay tareas para hoy."
-            : "No hay tareas en curso ahora."}
-        </p>
-      )}
-      <button type="button" className="dashboard-widget-link" onClick={onOpen}>
-        Ver tareas{" "}
-        <InterfaceIcon name="chevron" className="size-3.5 -rotate-90" />
-      </button>
-    </article>
-  );
-}
-
-function AgendaWidget({
-  events,
-  now,
-  onOpen,
-}: {
-  events: CalendarEvent[];
-  now: Date;
-  onOpen: () => void;
-}) {
-  const rangeStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const rangeEnd = new Date(rangeStart);
-  rangeEnd.setDate(rangeEnd.getDate() + 14);
-  const upcoming = eventOccurrences(events, rangeStart, rangeEnd, calendarZone)
-    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
-    .slice(0, 3);
-
-  return (
-    <article className="dashboard-widget">
-      <div className="dashboard-widget-heading">
-        <div className="dashboard-widget-icon">
-          <InterfaceIcon name="calendar" />
-        </div>
-        <div className="min-w-0">
-          <h3>Agenda</h3>
-          <p>Lo que viene en las próximas dos semanas</p>
-        </div>
-      </div>
-      {upcoming.length ? (
-        <ul className="dashboard-agenda-list">
-          {upcoming.map((occurrence) => (
-            <li key={occurrence.id}>
-              <time dateTime={occurrence.start}>
-                {occurrence.event.timing.allDay
-                  ? dateFormat.format(new Date(`${occurrence.start}T12:00:00`))
-                  : `${dateFormat.format(new Date(occurrence.start))} · ${timeFormat.format(new Date(occurrence.start))}`}
-              </time>
-              <span className="truncate">{occurrence.segment.title}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="dashboard-widget-empty">
-          Todavía no hay eventos en la agenda.
-        </p>
-      )}
-      <button type="button" className="dashboard-widget-link" onClick={onOpen}>
-        Abrir agenda{" "}
-        <InterfaceIcon name="chevron" className="size-3.5 -rotate-90" />
-      </button>
-    </article>
   );
 }
 
@@ -483,6 +417,8 @@ function CalendarWidget({ now, onOpen }: { now: Date; onOpen: () => void }) {
 
 export function HomeDashboard({
   cloudIntro,
+  routineWidget,
+  overview,
   showProjectTaskCounts,
   autoScrollDescriptions,
   cleanWorkspaceCovers,
@@ -492,12 +428,12 @@ export function HomeDashboard({
   selectedSpaceId,
   projects,
   items,
+  todayItems,
   events,
   now,
   loading,
   error,
-  widgets,
-  onWidgetsChange,
+  panelPreferences,
   canAddWorkspace,
   onSelectSpace,
   onChangeSpace,
@@ -510,10 +446,14 @@ export function HomeDashboard({
   onWorkspaceRowsChange,
   onProjectRowsChange,
   onOpenInbox,
+  onOpenTask,
+  onOpenEvent,
   onOpenAgenda,
   onOpenCalendar,
 }: {
   cloudIntro?: ReactNode;
+  routineWidget: ReactNode;
+  overview?: Overview;
   showProjectTaskCounts: boolean;
   autoScrollDescriptions: boolean;
   cleanWorkspaceCovers: boolean;
@@ -523,12 +463,12 @@ export function HomeDashboard({
   selectedSpaceId?: string;
   projects: Project[];
   items: Item[];
+  todayItems: Item[];
   events: CalendarEvent[];
   now: Date;
   loading: boolean;
   error: boolean;
-  widgets: DashboardWidgetId[];
-  onWidgetsChange: (widgets: DashboardWidgetId[]) => void;
+  panelPreferences: PanelPreferences;
   canAddWorkspace: boolean;
   onSelectSpace: (id?: string) => void;
   onChangeSpace: (id?: string) => void;
@@ -540,16 +480,14 @@ export function HomeDashboard({
   projectRows: number;
   onWorkspaceRowsChange: (rows: number) => void;
   onProjectRowsChange: (rows: number) => void;
+  onOpenTask: (id: string) => void;
   onOpenInbox: (inbox: "today" | "in-progress") => void;
+  onOpenEvent: (occurrence: EventOccurrence) => void;
   onOpenAgenda: () => void;
   onOpenCalendar: () => void;
 }) {
-  const toggleWidget = (id: DashboardWidgetId) =>
-    onWidgetsChange(
-      widgets.includes(id)
-        ? widgets.filter((widget) => widget !== id)
-        : [...widgets, id],
-    );
+  const [customizing, setCustomizing] = useState(false);
+  const widgets = panelPreferences.dashboardWidgets;
 
   return (
     <div className="dashboard-page">
@@ -665,21 +603,29 @@ export function HomeDashboard({
           <LimitedCardGrid
             key={`projects-${selectedSpaceId}-${projectRows}`}
             rows={projectRows}
-            label="Proyectos de este espacio"
+            label={
+              overview
+                ? "Proyectos de todos los espacios"
+                : "Proyectos de este espacio"
+            }
           >
-            {projects.map((project) => (
-              <div role="listitem" key={project.id}>
-                <ProjectCard
-                  showTaskCounts={showProjectTaskCounts}
-                  autoScrollDescriptions={autoScrollDescriptions}
-                  project={project}
-                  repositories={repositories}
-                  items={items}
-                  onClick={() => onSelectProject(project.id)}
-                  remove={() => onDeleteProject(project)}
-                />
-              </div>
-            ))}
+            {projects.map((project) => {
+              const source = overview?.projects.get(project.id);
+              return (
+                <div role="listitem" key={project.id}>
+                  <ProjectCard
+                    showTaskCounts={showProjectTaskCounts}
+                    autoScrollDescriptions={autoScrollDescriptions}
+                    project={source?.project ?? project}
+                    workspaceName={source?.space.name}
+                    repositories={source?.space.repositories ?? repositories}
+                    items={source?.space.snapshot.items ?? items}
+                    onClick={() => onSelectProject(project.id)}
+                    remove={() => onDeleteProject(project)}
+                  />
+                </div>
+              );
+            })}
           </LimitedCardGrid>
         ) : (
           <div className="dashboard-empty-projects">
@@ -687,7 +633,11 @@ export function HomeDashboard({
               <InterfaceIcon name="board" />
             </span>
             <div>
-              <h3>Aún no hay proyectos en este espacio</h3>
+              <h3>
+                {overview
+                  ? "Aún no hay proyectos"
+                  : "Aún no hay proyectos en este espacio"}
+              </h3>
               <p>
                 Cuando crees un proyecto, aparecerá aquí junto a sus tareas.
               </p>
@@ -705,36 +655,34 @@ export function HomeDashboard({
             <p className="dashboard-eyebrow">TU VISTA, A TU RITMO</p>
             <h2 id="personal-panel-title">Tu panel personal</h2>
           </div>
-          <Dropdown className="dashboard-customizer">
-            <summary className="topbar-button gap-2 px-3">
-              <InterfaceIcon name="brush" />
-              Personalizar
-            </summary>
-            <div className="dashboard-customizer-popover">
-              <p>Elige qué módulos quieres ver</p>
-              {widgetOptions.map(({ id, label }) => (
-                <label key={id}>
-                  <input
-                    type="checkbox"
-                    checked={widgets.includes(id)}
-                    onChange={() => toggleWidget(id)}
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </Dropdown>
+          <button
+            type="button"
+            className="topbar-button min-h-11 gap-2 px-3"
+            aria-haspopup="dialog"
+            onClick={() => setCustomizing(true)}
+          >
+            <InterfaceIcon name="brush" />
+            Personalizar
+          </button>
+          {customizing && (
+            <WidgetOrderDialog
+              preferences={panelPreferences}
+              close={() => setCustomizing(false)}
+            />
+          )}
         </div>
         {widgets.length ? (
-          <div className="dashboard-widget-grid">
+          <div className="dashboard-widget-grid" data-count={widgets.length}>
             {widgets.map((widget) => (
               <div key={widget}>
                 {widget === "today" && (
                   <TaskWidget
                     title="Tareas para hoy"
-                    items={items}
+                    items={todayItems}
                     now={now}
                     inbox="today"
+                    overview={overview}
+                    onOpenTask={onOpenTask}
                     onOpen={() => onOpenInbox("today")}
                   />
                 )}
@@ -744,6 +692,8 @@ export function HomeDashboard({
                     items={items}
                     now={now}
                     inbox="in-progress"
+                    overview={overview}
+                    onOpenTask={onOpenTask}
                     onOpen={() => onOpenInbox("in-progress")}
                   />
                 )}
@@ -751,9 +701,12 @@ export function HomeDashboard({
                   <AgendaWidget
                     events={events}
                     now={now}
+                    overview={overview}
+                    onOpenEvent={onOpenEvent}
                     onOpen={onOpenAgenda}
                   />
                 )}
+                {widget === "routines" && routineWidget}
                 {widget === "calendar" && (
                   <CalendarWidget now={now} onOpen={onOpenCalendar} />
                 )}
@@ -769,7 +722,9 @@ export function HomeDashboard({
             <Button
               type="button"
               className="border border-line bg-paper text-foreground hover:bg-panel"
-              onClick={() => toggleWidget("today")}
+              onClick={() =>
+                panelPreferences.save({ dashboardWidgets: ["today"] })
+              }
             >
               Añadir tareas para hoy
             </Button>

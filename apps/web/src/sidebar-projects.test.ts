@@ -1,10 +1,6 @@
 import { expect, it } from "vitest";
 import type { Project } from "@organify/core";
-import {
-  compactProjects,
-  moveProject,
-  orderProjects,
-} from "./sidebar-projects";
+import { compactProjects, moveById, orderById } from "./sidebar-projects";
 
 const projects: Project[] = ["a", "b", "c", "d"].map((id) => ({
   id,
@@ -25,7 +21,7 @@ it("mantiene el orden habitual sin límite y cuando todos caben", () => {
 });
 it("prioriza los elegidos, completa huecos e ignora IDs de otros espacios", () => {
   const { visible, remaining } = compactProjects(
-    orderProjects(projects, ["c", "other-space", "c"]),
+    orderById(projects, ["c", "other-space", "c"]),
     2,
   );
   expect(visible.map(({ id }) => id)).toEqual(["c", "a"]);
@@ -33,7 +29,7 @@ it("prioriza los elegidos, completa huecos e ignora IDs de otros espacios", () =
 });
 it("mantiene visible el proyecto abierto sin duplicarlo al expandir", () => {
   const { visible, remaining } = compactProjects(
-    orderProjects(projects, ["c"]),
+    orderById(projects, ["c"]),
     1,
     "d",
   );
@@ -44,9 +40,9 @@ it("mantiene visible el proyecto abierto sin duplicarlo al expandir", () => {
 });
 it("aplica un orden completo y añade los proyectos creados mientras el diálogo estaba abierto", () => {
   expect(
-    orderProjects(projects, ["d", "missing", "b", "d"]).map(({ id }) => id),
+    orderById(projects, ["d", "missing", "b", "d"]).map(({ id }) => id),
   ).toEqual(["d", "b", "a", "c"]);
-  expect(orderProjects(projects, []).map(({ id }) => id)).toEqual([
+  expect(orderById(projects, []).map(({ id }) => id)).toEqual([
     "a",
     "b",
     "c",
@@ -54,14 +50,14 @@ it("aplica un orden completo y añade los proyectos creados mientras el diálogo
   ]);
 });
 it("permite mover en ambos sentidos sin duplicar ni perder proyectos", () => {
-  const moved = moveProject(projects, "a", "d");
+  const moved = moveById(projects, "a", "d");
   expect(moved.map(({ id }) => id)).toEqual(["b", "c", "d", "a"]);
-  expect(moveProject(moved, "a", "b").map(({ id }) => id)).toEqual([
+  expect(moveById(moved, "a", "b").map(({ id }) => id)).toEqual([
     "a",
     "b",
     "c",
     "d",
   ]);
-  expect(moveProject(projects, "unknown", "a")).toBe(projects);
-  expect(moveProject(projects, "b", "b")).toBe(projects);
+  expect(moveById(projects, "unknown", "a")).toBe(projects);
+  expect(moveById(projects, "b", "b")).toBe(projects);
 });

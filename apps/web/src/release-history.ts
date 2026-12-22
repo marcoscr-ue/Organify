@@ -16,6 +16,36 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    version: "0.23.1",
+    date: "2026-12-22",
+    changes: [
+      introduced(
+        "Desde Personalizar puedes ordenar los módulos del panel de Inicio arrastrándolos o con las flechas. Activa Rutinas pendientes para marcar los pasos de tus rutinas diarias y semanales desde el panel.",
+      ),
+      updated(
+        "En Reordenar proyectos puedes elegir cuántos aparecen por espacio y ocultarlos con el icono del ojo. En Todos los espacios también puedes ordenar, ocultar y contraer espacios en la barra lateral.",
+      ),
+      improved(
+        "Desde el panel personal de Inicio puedes abrir y editar tareas y eventos. Tareas para hoy y En curso muestran todas las pendientes, y la agenda incluye todos los eventos de los próximos 14 días.",
+      ),
+      introduced(
+        "Pulsa G para guardar tareas, rutinas y eventos. Mientras escribes, usa Ctrl + G o ⌘ + G. Puedes cambiar la letra en Ajustes → Atajos de teclado.",
+      ),
+      updated(
+        "Hoy tiene un acceso propio en la barra lateral. Reúne los eventos del día, las rutinas pendientes y las tareas de hoy, incluidas las recurrentes.",
+      ),
+      improved(
+        "Inicio conserva la selección de Todos los espacios. La agenda del panel personal muestra el título que hayas dado a cada repetición de un evento.",
+      ),
+      improved(
+        "El calendario da prioridad a la hora de inicio. En Todos los espacios se ocultan por defecto los nombres de los espacios. Puedes volver a mostrarlos en Ajustes → General.",
+      ),
+      improved(
+        "Usa tus atajos de tareas en la vista previa. Si abres el editor al crear una tarea, Guardar o Cancelar lo cierra y puedes usar el siguiente atajo de inmediato.",
+      ),
+    ],
+  },
+  {
     version: "0.23.0",
     date: "2026-12-16",
     changes: [

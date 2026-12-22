@@ -7,6 +7,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("atajos del espacio de trabajo", () => {
   const defaults = {
+    save: "g",
     edit: "e",
     rename: "r",
     delete: "c",
@@ -19,6 +20,7 @@ describe("atajos del espacio de trabajo", () => {
 
   it("libera la asignación anterior cuando una letra cambia de acción", () => {
     expect(remapShortcut(defaults, "delete", "r")).toEqual({
+      save: "g",
       edit: "e",
       rename: null,
       delete: "r",
@@ -40,6 +42,17 @@ describe("atajos del espacio de trabajo", () => {
   it("reconoce letras del teclado español y descarta teclas de navegación", () => {
     expect(letterKey("Ñ")).toBe("ñ");
     expect(letterKey("ArrowRight")).toBeUndefined();
+  });
+
+  it("respeta G si ya se usa y permite cambiar o desactivar Guardar", () => {
+    for (const [saved, expected] of [
+      [{ edit: "g" }, null],
+      [{ save: "h" }, "h"],
+      [{ save: null }, null],
+    ] as const) {
+      vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(saved) });
+      expect(readShortcuts().save).toBe(expected);
+    }
   });
 
   it("añade S al actualizar sin quitar una asignación personalizada anterior", () => {

@@ -32,6 +32,13 @@ export function ShortcutSettings({ bindings, assign }: WorkspacePreferences) {
         foco de teclado. En eventos repetibles, editar, renombrar y borrar
         permiten elegir el alcance.
       </p>
+      {bindings.save && (
+        <p className="text-xs text-muted">
+          Para guardar en el editor, pulsa {bindings.save.toUpperCase()}. Si
+          estás escribiendo, usa Ctrl + {bindings.save.toUpperCase()} o ⌘ +{" "}
+          {bindings.save.toUpperCase()}.
+        </p>
+      )}
       {actions.length ? (
         <ul className="divide-y divide-line">
           {actions.map(({ id, label }) => {
