@@ -1,5 +1,14 @@
-import type { Item, ItemChanges } from "@organify/core";
+import {
+  matchesInbox,
+  taskDuration,
+  type Inbox,
+  type Item,
+  type ItemChanges,
+} from "@organify/core";
 import { rrulestr } from "rrule";
+
+export const calendarZone =
+  Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 export const repeatOptions = [
   { value: "", label: "Sin repetición" },
@@ -17,6 +26,41 @@ export function localStamp(date: Date): string {
 export function taskRecurrence(anchor: Date, recurrence: string) {
   const dtstart = localStamp(anchor).replace(/[-:]/g, "");
   return rrulestr(`DTSTART:${dtstart}\nRRULE:${recurrence}`);
+}
+
+// Use the occurrence for display and sorting only. Edits still target the series.
+export function tasksForDay(items: Item[], day: Date) {
+  const localDay = localStamp(day).slice(0, 10);
+  const midnight = new Date(localDay + "T00:00:00Z");
+  return items.flatMap((item) => {
+    const date = item.start ?? item.due;
+    if (!date) return [];
+    if (!item.recurrence) return matchesInbox(item, "today", day) ? [item] : [];
+    try {
+      const occurrence = taskRecurrence(new Date(date), item.recurrence).after(
+        midnight,
+        true,
+      );
+      const local = occurrence?.toISOString().slice(0, 19);
+      if (!local?.startsWith(localDay)) return [];
+      return [
+        {
+          ...item,
+          [item.start ? "start" : "due"]: new Date(local).toISOString(),
+        },
+      ];
+    } catch {
+      return matchesInbox(item, "today", day) ? [item] : [];
+    }
+  });
+}
+
+export function matchesTaskInbox(item: Item, inbox: Inbox, now: Date) {
+  const start =
+    inbox === "in-progress" && taskDuration(item, "estimatedMinutes")
+      ? latestTaskStart(item, now)
+      : item.start;
+  return matchesInbox(item, inbox, now, start);
 }
 
 export function latestTaskStart(item: Item, now: Date): string | undefined {

@@ -1,4 +1,10 @@
 import { expect, it } from "vitest";
+import {
+  compactProjects,
+  projectGroups,
+  toggleId,
+  visibleProjects,
+} from "./sidebar-projects";
 import { createTaskRepositories } from "@organify/storage";
 import {
   combineWorkspaces,
@@ -56,6 +62,52 @@ function data(id: string): WorkspaceData {
     },
   };
 }
+it("separa la visibilidad por espacio y por cuenta y aplica el límite después de ocultar", () => {
+  const personal = data("personal");
+  const shared = { ...data("equipo"), shared: true };
+  shared.snapshot.projects.push(
+    { ...shared.snapshot.projects[0], id: "other" },
+    { ...shared.snapshot.projects[0], id: "last" },
+  );
+  const preferences = { projectOrder: {}, sidebarSpaceOrder: {} };
+  const [first, second] = projectGroups([personal, shared], "a", preferences);
+  const hidden = { [second.id]: toggleId([], "project") };
+  const filtered = visibleProjects(second, hidden);
+  const { visible, remaining } = compactProjects(filtered, 1, "project");
+  expect(visible.map((p) => p.id)).toEqual(["other"]);
+  expect(remaining.map((p) => p.id)).toEqual(["last"]);
+  expect(visibleProjects(first, hidden)).toEqual(personal.snapshot.projects);
+  const [otherAccount] = projectGroups([shared], "b", preferences);
+  expect(visibleProjects(otherAccount, hidden)).toEqual(
+    shared.snapshot.projects,
+  );
+  expect(
+    visibleProjects(second, {
+      [second.id]: toggleId(hidden[second.id], "project"),
+    }),
+  ).toEqual(shared.snapshot.projects);
+});
+
+it("recupera el orden anterior y usa el mismo orden por espacio en Inicio y en la vista conjunta", () => {
+  const personal = data("personal");
+  const shared = { ...data("equipo"), shared: true };
+  shared.snapshot.projects.push({ ...shared.snapshot.projects[0], id: "new" });
+  const previous = { projectOrder: { equipo: ["new"] }, sidebarSpaceOrder: {} };
+  const [group] = projectGroups([shared], "a", previous);
+  expect(group.projects.map((p) => p.id)).toEqual(["new", "project"]);
+  const preferences = {
+    projectOrder: { ...previous.projectOrder, [group.id]: ["project", "new"] },
+    sidebarSpaceOrder: { a: [group.id, "unavailable"] },
+  };
+  const groups = projectGroups([personal, shared], "a", preferences);
+  expect(groups.map((g) => g.name)).toEqual(["equipo", "personal"]);
+  expect(groups[0].projects.map((p) => p.id)).toEqual(["project", "new"]);
+  expect(projectGroups([shared], "a", preferences)[0]).toEqual(groups[0]);
+  expect(
+    projectGroups([personal, shared], "b", preferences).map((g) => g.name),
+  ).toEqual(["personal", "equipo"]);
+});
+
 it("separa identificadores repetidos en vistas conjuntas y conserva los originales al editar", () => {
   const spaces = [data("personal"), data("equipo")];
   const { tasks, projects, events, snapshot } = combineWorkspaces(spaces);

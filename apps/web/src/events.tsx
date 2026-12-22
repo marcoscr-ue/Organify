@@ -23,7 +23,7 @@ import type {
 } from "@organify/storage";
 import { Button } from "@/components/ui/button";
 import { CloseDialogButton } from "./app-overlays";
-import { localStamp } from "./calendar-schedule";
+import { calendarZone, localStamp } from "./calendar-schedule";
 import { InterfaceIcon } from "./interface-icon";
 import { DuplicateMenu } from "./duplicate-menu";
 import { copyEventOccurrence } from "./event-copy";
@@ -111,8 +111,6 @@ function EventReminderPermission() {
     </div>
   );
 }
-export const calendarZone =
-  Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 const monthLabel = new Intl.DateTimeFormat("es", {
   month: "long",
   year: "numeric",
@@ -178,12 +176,14 @@ function seriesTimingChange(previous: EventTiming, next: EventTiming) {
 }
 
 export function EventsAgenda({
+  day,
   workspaceName,
   events,
   create,
   open,
   bindings,
 }: {
+  day?: Date;
   workspaceName?: (id: string) => string | undefined;
   events: CalendarEvent[];
   create: (date: string) => void;
@@ -197,13 +197,19 @@ export function EventsAgenda({
   function shift(amount: number) {
     setMonth(new Date(month.getFullYear(), month.getMonth() + amount, 1));
   }
-  const end = new Date(month.getFullYear(), month.getMonth() + 1, 1);
-  const today = new Date();
-  const defaultDate = today >= month && today < end ? today : month;
+  const start = day
+    ? new Date(day.getFullYear(), day.getMonth(), day.getDate())
+    : month;
+  const end = day
+    ? new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)
+    : new Date(month.getFullYear(), month.getMonth() + 1, 1);
+  const today = day ?? new Date();
+  const defaultDate = today >= start && today < end ? today : start;
   const createForMonth = () => create(localStamp(defaultDate).slice(0, 10));
   useWorkspaceShortcuts(bindings, (action) => {
     if (action === "sidebar" || action === "mark" || action === "tag") return;
     if (action === "create") {
+      if (day) return; // Hoy reserves the create shortcut for tasks.
       createForMonth();
       return true;
     }
@@ -215,7 +221,7 @@ export function EventsAgenda({
     open(occurrence, action);
     return true;
   });
-  const occurrences = eventOccurrences(events, month, end, calendarZone).sort(
+  const occurrences = eventOccurrences(events, start, end, calendarZone).sort(
     (a, b) => {
       const instant = (value: string) =>
         Date.parse(value.length === 10 ? value + "T00:00" : value);
@@ -226,32 +232,42 @@ export function EventsAgenda({
     },
   );
   return (
-    <section className="task-panel" aria-label="Agenda de eventos">
+    <section
+      className={day ? "task-panel mb-5" : "task-panel"}
+      aria-label={day ? "Eventos de hoy" : "Agenda de eventos"}
+    >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="topbar-button size-9"
-            onClick={() => shift(-1)}
-            aria-label="Mes anterior"
-          >
-            ‹
-          </button>
-          <h2
-            className="min-w-28 text-center font-semibold first-letter:uppercase"
-            aria-live="polite"
-          >
-            {monthLabel.format(month)}
+        {day ? (
+          <h2 className="flex items-center gap-2 font-semibold">
+            <InterfaceIcon name="calendar" /> Eventos de hoy{" "}
+            <span className="task-count">{occurrences.length}</span>
           </h2>
-          <button
-            type="button"
-            className="topbar-button size-9"
-            onClick={() => shift(1)}
-            aria-label="Mes siguiente"
-          >
-            ›
-          </button>
-        </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="topbar-button size-9"
+              onClick={() => shift(-1)}
+              aria-label="Mes anterior"
+            >
+              ‹
+            </button>
+            <h2
+              className="min-w-28 text-center font-semibold first-letter:uppercase"
+              aria-live="polite"
+            >
+              {monthLabel.format(month)}
+            </h2>
+            <button
+              type="button"
+              className="topbar-button size-9"
+              onClick={() => shift(1)}
+              aria-label="Mes siguiente"
+            >
+              ›
+            </button>
+          </div>
+        )}
         <Button onClick={createForMonth}>
           {workspaceName ? "Nuevo evento en Personal" : "Nuevo evento"}
         </Button>
@@ -305,7 +321,9 @@ export function EventsAgenda({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted">No hay eventos este mes.</p>
+        <p className="text-sm text-muted">
+          {day ? "No hay eventos hoy." : "No hay eventos este mes."}
+        </p>
       )}
     </section>
   );
@@ -1128,7 +1146,7 @@ function EventEditor({
           <button type="button" className="nav-link" onClick={cancel}>
             Cancelar
           </button>
-          <Button type="submit">
+          <Button type="submit" data-quick-save>
             {busy ? "Guardando…" : "Guardar evento"}
           </Button>
         </div>

@@ -34,7 +34,7 @@ declare global {
 export const desktopWindow = window.__TAURI__?.window?.getCurrentWindow();
 
 type FloatingView = (
-  | { kind: "task"; id: Id; edit: boolean }
+  | { kind: "task"; id: Id; edit: boolean; created?: boolean }
   | {
       kind: "board" | "calendar";
       inbox: Inbox;
@@ -53,7 +53,14 @@ export function readFloatingView(): FloatingView | undefined {
   const kind = params.get("floating");
   if (kind === "task") {
     const id = params.get("task");
-    if (id) return { kind, id, edit: params.get("edit") === "true", database };
+    if (id)
+      return {
+        kind,
+        id,
+        edit: params.get("edit") === "true",
+        created: params.get("created") === "true",
+        database,
+      };
   }
   if (kind === "board" || kind === "calendar") {
     const inbox = params.get("inbox");
@@ -81,7 +88,11 @@ export function readFloatingView(): FloatingView | undefined {
 export async function openFloatingView(view: FloatingView, title?: string) {
   const params =
     view.kind === "task"
-      ? { task: view.id, edit: String(view.edit) }
+      ? {
+          task: view.id,
+          edit: String(view.edit),
+          created: String(!!view.created),
+        }
       : {
           inbox: view.inbox,
           project: view.projectId ?? "",

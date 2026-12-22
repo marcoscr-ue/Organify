@@ -491,7 +491,7 @@ export function Board({
   projectId?: Id;
   projects: ReadonlyMap<Id, Project>;
   now: number;
-  open: (id: Id, edit?: boolean, title?: string) => void;
+  open: (id: Id, edit?: boolean) => void;
   repositories: TaskRepositories;
   overview?: Overview;
   captureSpaceName?: string;

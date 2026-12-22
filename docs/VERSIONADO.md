@@ -6,6 +6,20 @@ Los parches exclusivos de Windows pueden avanzar la versión técnica de escrito
 
 ## Cambios de sincronización
 
+### 0.23.1
+
+Web, Windows y Android usan `0.23.1`. Android genera `versionCode` 23001. La preferencia `hideCalendarWorkspaceNames` de `organify.view-preferences` se guarda por dispositivo y se activa por defecto. Los clientes anteriores la ignoran y pueden omitirla al guardar sus ajustes.
+
+La barra lateral conserva `sidebarProjectLimit` y recupera el orden existente de cada espacio en `projectOrder`. Las nuevas ordenaciones de proyectos compartidos usan una clave que incluye la cuenta y el espacio. Los campos locales `hiddenSidebarProjects`, `sidebarSpaceOrder`, `hiddenSidebarSpaces` y `collapsedSidebarSpaces` solo afectan a la presentación. Los clientes anteriores pueden omitirlos al guardar las preferencias y siguen usando su orden anterior.
+
+`dashboardWidgetOrder` conserva el orden de todos los módulos del panel en el dispositivo, incluidos los ocultos. `dashboardWidgets` mantiene los módulos visibles en orden para clientes anteriores. Si falta el nuevo campo, se conserva el orden visible y se añaden los módulos ocultos al final.
+
+El módulo opcional `routines` se guarda en `dashboardWidgets` por dispositivo. Los clientes anteriores lo ignoran y pueden omitirlo al volver a guardar sus preferencias. Marcar pasos reutiliza la operación de rutina existente por ciclo y paso.
+
+El atajo local `save` usa G si está libre y respeta las asignaciones anteriores. Los clientes anteriores pueden omitir este ajuste al guardar sus atajos.
+
+Hoy e Inicio calculan las vistas en el cliente. Se mantienen el protocolo 1, las operaciones existentes y nuevas, el cifrado, IndexedDB y las RPC de la 0.23.0. El parche no requiere migraciones adicionales de Supabase ni despliegue simultáneo.
+
 ### 0.23.0
 
 Web, Windows y Android usan `0.23.0`. La compilación de distribución de Android genera `versionName` 0.23.0 y `versionCode` 23000.

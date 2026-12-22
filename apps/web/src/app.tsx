@@ -20,7 +20,6 @@ import {
 } from "react";
 import {
   eventOccurrenceForReminder,
-  matchesInbox,
   taskDuration,
   taskDurationFields,
   type Id,
@@ -83,7 +82,10 @@ import {
 } from "./reminders";
 import { usePushState } from "./pwa-settings";
 import {
+  calendarZone,
+  matchesTaskInbox,
   latestTaskStart,
+  tasksForDay,
   localStamp,
   repeatOptions,
   scheduleChanges,
@@ -99,11 +101,10 @@ import {
 import { ProjectCreationDialog } from "./project-creation-dialog";
 import { SidebarProjectList } from "./sidebar-project-list";
 import { ProjectOrderDialog } from "./project-order-dialog";
-import { orderProjects } from "./sidebar-projects";
+import { projectGroups, orderById, toggleId } from "./sidebar-projects";
 import { InterfaceIcon } from "./interface-icon";
 import { RoutinesWorkspace } from "./routines";
 import {
-  calendarZone,
   EventDialog,
   EventsAgenda,
   type EventDialogAction,
@@ -115,6 +116,8 @@ import {
   useWorkspacePreferences,
   useWorkspaceShortcuts,
   shortcutTarget,
+  type ShortcutAction,
+  type ShortcutBindings,
 } from "./workspace-shortcuts";
 import { useCompactNavigation, WorkspaceSidebar } from "./workspace-sidebar";
 import { inboxes, taskLayouts, useViewPreferences } from "./view-preferences";
@@ -123,6 +126,7 @@ import {
   WorkspacePicker,
   type WorkspacePickerHandle,
 } from "./shared-workspaces";
+import { RoutineWidget } from "./dashboard-routines";
 import { HomeDashboard } from "./home-dashboard";
 import type { WorkspaceSession } from "./workspace-connection";
 import {
@@ -178,6 +182,8 @@ function dateLabel(
   }).format(new Date(date));
 }
 
+type TaskMode = "preview" | "edit" | "created";
+
 function TaskDetail({
   tagProps,
   item,
@@ -190,7 +196,9 @@ function TaskDetail({
   shared,
   database,
   projects,
-  startEditing,
+  initialMode,
+  bindings,
+  onShortcut,
   save,
   remove,
   close,
@@ -209,7 +217,9 @@ function TaskDetail({
   shared: boolean;
   database: string;
   projects: Project[];
-  startEditing: boolean;
+  initialMode: TaskMode;
+  bindings?: ShortcutBindings;
+  onShortcut: (action: ShortcutAction, anchor: HTMLElement) => boolean | void;
   save: (changes: ItemChanges, documentUpdate?: Uint8Array) => Promise<boolean>;
   remove: () => void;
   close: () => void;
@@ -230,7 +240,7 @@ function TaskDetail({
     bounds: DOMRect;
   }>(null);
   const [position, setPosition] = useState({ x: 0, y: 0 });
-  const [editing, setEditing] = useState(startEditing);
+  const [editing, setEditing] = useState(initialMode !== "preview");
   const noteDraft = useMemo(() => createNoteDraft(documents), [documents]);
   const [noteSession, setNoteSession] = useState(0);
   const [title, setTitle] = useState<string>();
@@ -333,6 +343,24 @@ function TaskDetail({
     setEditing(next);
   }
 
+  useWorkspaceShortcuts(
+    editing || saving ? undefined : bindings,
+    (action) => {
+      if (action === "edit") {
+        changeMode(true);
+        return true;
+      }
+      if (dialogHeading.current)
+        return onShortcut(action, dialogHeading.current);
+    },
+    dialog,
+  );
+
+  function finishEditing() {
+    if (initialMode === "created") dismiss();
+    else changeMode(false);
+  }
+
   function dismiss() {
     if (!floating) dialog.current?.close();
     close();
@@ -402,7 +430,7 @@ function TaskDetail({
           return;
         }
       }
-      changeMode(false);
+      finishEditing();
     } finally {
       setSaving(false);
     }
@@ -721,12 +749,13 @@ function TaskDetail({
                 type="button"
                 className="nav-link"
                 disabled={saving}
-                onClick={() => changeMode(false)}
+                onClick={finishEditing}
               >
                 Cancelar
               </button>
               <Button
                 key="save"
+                data-quick-save
                 className="gap-1.5"
                 type="submit"
                 form={formId}
@@ -998,8 +1027,12 @@ function WorkspaceApp({
   const [selectedId, setSelectedId] = useState<Id | undefined>(
     floating?.kind === "task" ? floating.id : undefined,
   );
-  const [startEditing, setStartEditing] = useState(
-    floating?.kind === "task" && floating.edit,
+  const [taskMode, setTaskMode] = useState<TaskMode>(
+    floating?.kind === "task" && floating.edit
+      ? floating.created
+        ? "created"
+        : "edit"
+      : "preview",
   );
   const [now, setNow] = useState(Date.now);
   const [input, setInput] = useState("");
@@ -1046,9 +1079,7 @@ function WorkspaceApp({
       setMovingId(undefined);
       setProjectId(undefined);
       setInbox(next.inbox);
-      setSection(
-        id === allSpacesId && next.section === "home" ? "tasks" : next.section,
-      );
+      setSection(next.section);
       setSelectedId(undefined);
       setEventAction(undefined);
       setDeletion(undefined);
@@ -1129,7 +1160,7 @@ function WorkspaceApp({
             return;
           }
           setSection("tasks");
-          setStartEditing(false);
+          setTaskMode("preview");
           setSelectedId(id);
         },
         database,
@@ -1189,6 +1220,7 @@ function WorkspaceApp({
   useEffect(() => {
     if (floating) return;
     function shortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         openPalette();
@@ -1201,7 +1233,7 @@ function WorkspaceApp({
   function navigate(nextInbox: Inbox, nextProject?: Id) {
     navigation.current?.close();
     setSection("tasks");
-    if (!nextProject) setTasksOpen(true);
+    if (!nextProject && nextInbox !== "today") setTasksOpen(true);
     setInbox(nextInbox);
     setTaskSearch("");
     setStatusFilter(undefined);
@@ -1237,7 +1269,6 @@ function WorkspaceApp({
   }
 
   function openHome() {
-    if (overview) return changeWorkspace(undefined, "home");
     navigation.current?.close();
     setSection("home");
     setProjectId(undefined);
@@ -1246,7 +1277,7 @@ function WorkspaceApp({
     setStatusFilter(undefined);
   }
 
-  async function openTask(id: Id, edit = false, title?: string) {
+  async function openTask(id: Id, edit = false, created?: { title: string }) {
     setNotice("");
     setError("");
     if (
@@ -1257,15 +1288,22 @@ function WorkspaceApp({
     ) {
       try {
         await openFloatingView(
-          { kind: "task", id, edit, database },
-          title ?? snapshot?.items.find((item) => item.id === id)?.title,
+          {
+            kind: "task",
+            id,
+            edit,
+            database,
+            created: Boolean(created),
+          },
+          created?.title ??
+            snapshot?.items.find((item) => item.id === id)?.title,
         );
         return;
       } catch {
         setError("No se pudo abrir la tarea en una ventana independiente.");
       }
     }
-    setStartEditing(edit);
+    setTaskMode(created ? "created" : edit ? "edit" : "preview");
     setSelectedId(id);
   }
 
@@ -1369,13 +1407,18 @@ function WorkspaceApp({
       projectId,
       tagIds,
     });
-    if (!floatingTasks && !columnId) setInbox("all");
-    if (viewPreferences.editAfterCreate)
-      await openTask(
-        overview ? viewId(captureSpace, id) : id,
-        true,
-        task.title,
-      );
+    const createdForToday =
+      isToday &&
+      task.start &&
+      new Date(task.start).toDateString() === today.toDateString();
+    if (!floatingTasks && !columnId && !createdForToday) setInbox("all");
+    if (viewPreferences.editAfterCreate) {
+      // A modal restores its opener on close. Leave the next key for shortcuts.
+      capture.current?.blur();
+      await openTask(overview ? viewId(captureSpace, id) : id, true, {
+        title: task.title,
+      });
+    }
   }
 
   async function captureTask(event: FormEvent<HTMLFormElement>) {
@@ -1406,7 +1449,14 @@ function WorkspaceApp({
       const copy = await source.space.repositories.items.duplicate(
         source.item.id,
       );
-      await openTask(overview ? viewId(source.space, copy) : copy, true);
+      if (floating?.kind === "task") {
+        await openFloatingView({
+          kind: "task",
+          id: copy,
+          edit: true,
+          database,
+        });
+      } else await openTask(overview ? viewId(source.space, copy) : copy, true);
     }, "Tarea duplicada.");
   }
 
@@ -1419,8 +1469,17 @@ function WorkspaceApp({
     name: string,
     color: string,
     appearance: Appearance,
+    spaceId?: string,
   ) {
-    const id = await repositories.projects.create(name, color, appearance);
+    const target = overview?.spaces.find((s) => s.id === spaceId);
+    if (overview && !target)
+      throw new Error("Elige un espacio para el proyecto.");
+    const id = await (target?.repositories ?? repositories).projects.create(
+      name,
+      color,
+      appearance,
+    );
+    if (target) changeWorkspace(target.shared ? target.id : undefined);
     navigate("all", id);
     setNotice("Proyecto creado.");
   }
@@ -1432,13 +1491,25 @@ function WorkspaceApp({
     }, "Estado actualizado.");
   }
 
-  const projectOrderKey =
-    selectedSpaceId ?? (database === legacyDatabase ? "personal" : database);
-  const boardKey = JSON.stringify([database, projectOrderKey, projectId]);
-  const projects = orderProjects(
-    snapshot?.projects ?? [],
-    viewPreferences.projectOrder[projectOrderKey] ?? [],
-  );
+  const accountKey = database === legacyDatabase ? "personal" : database;
+  const boardKey = JSON.stringify([
+    database,
+    selectedSpaceId ?? accountKey,
+    projectId,
+  ]);
+  const visibleSpaces = overview?.spaces ?? (activeData ? [activeData] : []);
+  const groups = projectGroups(visibleSpaces, accountKey, viewPreferences);
+  const projects = overview
+    ? orderById(
+        overview.snapshot.projects,
+        groups.flatMap(({ space, projects }) =>
+          projects.map(({ id }) => viewId(space, id)),
+        ),
+      )
+    : (groups[0]?.projects ?? []);
+  const hiddenSpaces = viewPreferences.hiddenSidebarSpaces[accountKey] ?? [];
+  const collapsedSpaces =
+    viewPreferences.collapsedSidebarSpaces[accountKey] ?? [];
   const scopedEvents =
     (projectId
       ? snapshot?.events.filter((event) => event.projectId === projectId)
@@ -1459,12 +1530,16 @@ function WorkspaceApp({
         .title
     : personalSnapshot?.items.find((item) => item.id === reminderAlert)?.title;
   const today = new Date(now);
-  const todayItems =
-    snapshot?.items.filter((item) => matchesInbox(item, "today", today)) ?? [];
+  const dayStart = new Date(now).setHours(0, 0, 0, 0);
+  const todayItems = useMemo(
+    () => tasksForDay(snapshot?.items ?? [], new Date(dayStart)),
+    [snapshot, dayStart],
+  );
   const doneToday = todayItems.filter((item) => item.status === "done").length;
   const activeInbox = inbox;
+  const isToday = section === "tasks" && !projectId && activeInbox === "today";
   const visible = sortTasks(
-    snapshot?.items.filter(
+    (isToday ? todayItems : snapshot?.items)?.filter(
       (item) =>
         (!projectId || item.projectId === projectId) &&
         (!statusFilter || item.status === statusFilter) &&
@@ -1472,15 +1547,7 @@ function WorkspaceApp({
         item.title
           .toLocaleLowerCase("es")
           .includes(taskSearch.trim().toLocaleLowerCase("es")) &&
-        matchesInbox(
-          item,
-          activeInbox,
-          today,
-          activeInbox === "in-progress" &&
-            taskDuration(item, "estimatedMinutes")
-            ? latestTaskStart(item, today)
-            : item.start,
-        ),
+        (isToday || matchesTaskInbox(item, activeInbox, today)),
     ) ?? [],
     viewPreferences.taskSort,
     viewPreferences.taskSortDescending,
@@ -1494,6 +1561,36 @@ function WorkspaceApp({
     const item = visible.find((item) => item.id === id);
     if (item) setDeletion({ item });
   });
+  function focusCapture() {
+    if (floating?.kind === "task") return;
+    if (section === "home") navigate("all");
+    else if (selectedId) setSelectedId(undefined);
+    if (floatingTasks) setFloatingCaptureOpen(true);
+    if (selectedId || floatingTasks)
+      requestAnimationFrame(() => capture.current?.focus());
+    else capture.current?.focus();
+    return true;
+  }
+
+  function taskShortcut(
+    action: ShortcutAction,
+    item: Item,
+    anchor: HTMLElement,
+  ) {
+    if (action === "tag") {
+      setTagTarget({ id: item.id, anchor: anchor.getBoundingClientRect() });
+    } else if (action === "mark") {
+      if (layout !== "list" || floating?.kind === "task") return;
+      toggleMark(item.id);
+    } else if (action === "edit") void openTask(item.id, true);
+    else if (action === "rename") setRenameId(item.id);
+    else if (action === "delete") setDeletion({ item });
+    else if (action === "duplicate") void duplicateTask(item.id);
+    else if (action === "create") return focusCapture();
+    else return;
+    return true;
+  }
+
   useWorkspaceShortcuts(
     bindings,
     (action) => {
@@ -1507,32 +1604,12 @@ function WorkspaceApp({
       }
       if (navigation.current?.open) return;
       if (!snapshot || floating?.kind === "task" || !showTasks) return;
-      if (action === "create") {
-        if (floatingTasks) {
-          setFloatingCaptureOpen(true);
-          requestAnimationFrame(() => capture.current?.focus());
-        } else capture.current?.focus();
-        return true;
-      }
+      if (action === "create") return focusCapture();
       const hovered = shortcutTarget("task");
       const item = visible.find(
         (item) => item.id === hovered?.dataset.taskShortcut,
       );
-      if (!item) return;
-      if (action === "tag" && hovered) {
-        setTagTarget({ id: item.id, anchor: hovered.getBoundingClientRect() });
-        return true;
-      }
-      if (action === "mark") {
-        if (layout !== "list") return;
-        toggleMark(item.id);
-        return true;
-      }
-      if (action === "edit") openTask(item.id, true);
-      if (action === "rename") setRenameId(item.id);
-      if (action === "delete") setDeletion({ item });
-      if (action === "duplicate") void duplicateTask(item.id);
-      return true;
+      if (item && hovered) return taskShortcut(action, item, hovered);
     },
     navigation,
   );
@@ -1551,7 +1628,6 @@ function WorkspaceApp({
               : section === "calendar"
                 ? "Calendario"
                 : inboxes.find(({ id }) => id === activeInbox)?.label));
-  const isToday = section === "tasks" && !projectId && activeInbox === "today";
   const openCount = visible.filter((item) => item.status !== "done").length;
   const allCommands: { label: string; run: () => void; disabled?: boolean }[] =
     [
@@ -1657,7 +1733,11 @@ function WorkspaceApp({
       shared={Boolean(selected.space.shared)}
       database={database}
       projects={overview ? selected.space.snapshot.projects : projects}
-      startEditing={startEditing}
+      initialMode={taskMode}
+      bindings={bindings}
+      onShortcut={(action, anchor) =>
+        taskShortcut(action, { ...selected.item, id: selectedId }, anchor)
+      }
       feedback={
         <>
           {feedback}
@@ -1841,7 +1921,9 @@ function WorkspaceApp({
       )}
       {layout === "calendar" && (
         <CalendarView
-          overview={overview}
+          overview={
+            viewPreferences.hideCalendarWorkspaceNames ? undefined : overview
+          }
           items={visible}
           tags={viewPreferences.hideTaskTags ? [] : tagProps.tags}
           events={scopedEvents}
@@ -1927,6 +2009,8 @@ function WorkspaceApp({
             )}
           </main>
         )}
+        {renameDialog}
+        {quickTags}
         {deleteConfirmation}
       </>
     );
@@ -2109,6 +2193,22 @@ function WorkspaceApp({
               aria-label="Espacio de trabajo"
               className="grid min-w-0 content-start gap-1"
             >
+              <button
+                type="button"
+                className="nav-link flex items-center gap-2.5"
+                aria-current={isToday ? "page" : undefined}
+                onClick={() => navigate("today")}
+              >
+                <InterfaceIcon name="sun" /> Hoy
+                {snapshot && (
+                  <span
+                    className="task-count ml-auto"
+                    aria-label={`${todayItems.length - doneToday} tareas pendientes`}
+                  >
+                    {todayItems.length - doneToday}
+                  </span>
+                )}
+              </button>
               <details
                 className="task-nav-group"
                 open={tasksOpen}
@@ -2123,30 +2223,29 @@ function WorkspaceApp({
                   />
                 </summary>
                 <div className="grid gap-1 pl-3">
-                  {inboxes.map(({ id, label }) => (
-                    <button
-                      type="button"
-                      key={id}
-                      aria-current={
-                        section === "tasks" && !projectId && activeInbox === id
-                          ? "page"
-                          : undefined
-                      }
-                      className="nav-link flex w-full min-w-0 items-center gap-2.5"
-                      onClick={() => navigate(id)}
-                    >
-                      <InterfaceIcon
-                        name={inboxIcons[id]}
-                        className="size-4 shrink-0"
-                      />
-                      <span>{label}</span>
-                      {id === "today" && snapshot && (
-                        <span className="task-count ml-auto">
-                          {todayItems.length - doneToday}
-                        </span>
-                      )}
-                    </button>
-                  ))}
+                  {inboxes
+                    .filter(({ id }) => id !== "today")
+                    .map(({ id, label }) => (
+                      <button
+                        type="button"
+                        key={id}
+                        aria-current={
+                          section === "tasks" &&
+                          !projectId &&
+                          activeInbox === id
+                            ? "page"
+                            : undefined
+                        }
+                        className="nav-link flex w-full min-w-0 items-center gap-2.5"
+                        onClick={() => navigate(id)}
+                      >
+                        <InterfaceIcon
+                          name={inboxIcons[id]}
+                          className="size-4 shrink-0"
+                        />
+                        <span>{label}</span>
+                      </button>
+                    ))}
                 </div>
               </details>
               <button
@@ -2185,75 +2284,65 @@ function WorkspaceApp({
           <div className="grid gap-2">
             <div className="flex items-center justify-between gap-2">
               <h2 className="sidebar-label">Proyectos</h2>
-              {!overview && (
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    className="nav-link grid size-9 place-items-center p-0"
-                    aria-label="Reordenar proyectos"
-                    title="Reordenar proyectos"
-                    disabled={!snapshot || projects.length < 2}
-                    onClick={() => {
-                      navigation.current?.close();
-                      setProjectOrderingOpen(true);
-                    }}
-                  >
-                    <InterfaceIcon name="reorder" />
-                  </button>
-                  <button
-                    type="button"
-                    className="nav-link grid size-9 place-items-center p-0"
-                    aria-label="Crear proyecto"
-                    title="Crear proyecto"
-                    disabled={!snapshot}
-                    onClick={openProjectCreation}
-                  >
-                    <InterfaceIcon name="plus" />
-                  </button>
-                </div>
-              )}
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  className="nav-link grid size-9 place-items-center p-0"
+                  aria-label="Reordenar proyectos"
+                  title="Reordenar proyectos"
+                  disabled={!groups.length}
+                  onClick={() => {
+                    navigation.current?.close();
+                    setProjectOrderingOpen(true);
+                  }}
+                >
+                  <InterfaceIcon name="reorder" />
+                </button>
+                <button
+                  type="button"
+                  className="nav-link grid size-9 place-items-center p-0"
+                  aria-label="Crear proyecto"
+                  title="Crear proyecto"
+                  disabled={!snapshot}
+                  onClick={openProjectCreation}
+                >
+                  <InterfaceIcon name="plus" />
+                </button>
+              </div>
             </div>
-            {overview ? (
-              overview.spaces.map(
-                (s) =>
-                  s.snapshot.projects.length > 0 && (
-                    <div key={s.id} className="grid gap-1">
-                      <h3 className="px-2 text-xs font-medium wrap-anywhere text-muted">
-                        {s.name}
-                      </h3>
-                      {s.snapshot.projects.map((p) => (
-                        <button
-                          type="button"
-                          className="nav-link flex min-w-0 items-center gap-2 text-left"
-                          key={p.id}
-                          onClick={() => openProject(viewId(s, p.id))}
-                        >
-                          <span
-                            className="project-dot"
-                            style={{ backgroundColor: p.color }}
-                          />
-                          <span className="wrap-anywhere">{p.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  ),
-              )
-            ) : (
-              <SidebarProjectList
-                key={`${selectedSpaceId ?? "personal"}-${viewPreferences.sidebarProjectLimit}`}
-                projects={projects}
-                limit={viewPreferences.sidebarProjectLimit}
-                activeId={projectId}
-                open={openProject}
-                save={(id, changes) =>
-                  repositories.projects.update(id, changes)
-                }
-                remove={(project) => {
-                  navigation.current?.close();
-                  setProjectDeletion(project);
-                }}
-              />
-            )}
+            {groups.map((group) => {
+              if (overview && hiddenSpaces.includes(group.id)) return null;
+              return (
+                <SidebarProjectList
+                  key={JSON.stringify([
+                    allSpaces,
+                    group.id,
+                    viewPreferences.sidebarProjectLimit,
+                  ])}
+                  group={group}
+                  hidden={viewPreferences.hiddenSidebarProjects}
+                  limit={viewPreferences.sidebarProjectLimit}
+                  activeId={projectId}
+                  open={openProject}
+                  collapsed={allSpaces && collapsedSpaces.includes(group.id)}
+                  toggle={
+                    overview
+                      ? () =>
+                          viewPreferences.save({
+                            collapsedSidebarSpaces: {
+                              ...viewPreferences.collapsedSidebarSpaces,
+                              [accountKey]: toggleId(collapsedSpaces, group.id),
+                            },
+                          })
+                      : undefined
+                  }
+                  remove={(project) => {
+                    navigation.current?.close();
+                    setProjectDeletion(project);
+                  }}
+                />
+              );
+            })}
           </div>
         </WorkspaceSidebar>
         {!compactNavigation && sidebarCollapsed && (
@@ -2290,37 +2379,49 @@ function WorkspaceApp({
                 }}
               />
             ))}
-          {(overview?.spaces ?? (activeData ? [activeData] : [])).flatMap(
-            (origin) =>
-              (origin.snapshot.moveConflicts ?? []).map((item) => (
-                <div
-                  key={viewId(origin, item.id)}
-                  role="alert"
-                  className="mb-3 rounded-lg border border-line p-3 text-sm"
+          {visibleSpaces.flatMap((origin) =>
+            (origin.snapshot.moveConflicts ?? []).map((item) => (
+              <div
+                key={viewId(origin, item.id)}
+                role="alert"
+                className="mb-3 rounded-lg border border-line p-3 text-sm"
+              >
+                <strong>
+                  Hay cambios en «{item.title}» después del traslado.
+                </strong>
+                <p>
+                  Se guardaron en «{origin.name}». Puedes recuperar la tarea
+                  aquí para revisarlos sin modificar el destino.
+                </p>
+                <button
+                  className="nav-link"
+                  onClick={() =>
+                    void write(
+                      () => origin.repositories.transfer.recoverMove(item.id),
+                      "Tarea recuperada en «" + origin.name + "».",
+                    )
+                  }
                 >
-                  <strong>
-                    Hay cambios en «{item.title}» después del traslado.
-                  </strong>
-                  <p>
-                    Se guardaron en «{origin.name}». Puedes recuperar la tarea
-                    aquí para revisarlos sin modificar el destino.
-                  </p>
-                  <button
-                    className="nav-link"
-                    onClick={() =>
-                      void write(
-                        () => origin.repositories.transfer.recoverMove(item.id),
-                        "Tarea recuperada en «" + origin.name + "».",
-                      )
-                    }
-                  >
-                    Recuperar en origen
-                  </button>
-                </div>
-              )),
+                  Recuperar en origen
+                </button>
+              </div>
+            )),
           )}
           {section === "home" && (
             <HomeDashboard
+              routineWidget={
+                <RoutineWidget
+                  spaces={visibleSpaces}
+                  combined={allSpaces}
+                  now={now}
+                  loading={
+                    visibleSpaces.length <
+                    (allSpaces ? transferDestinations.length : 1)
+                  }
+                  readError={readError}
+                  onOpen={openRoutines}
+                />
+              }
               cloudIntro={
                 !sync?.projectUrl &&
                 !viewPreferences.dismissedCloudIntro && (
@@ -2341,18 +2442,17 @@ function WorkspaceApp({
               selectedSpaceId={selectedSpaceId}
               projects={projects}
               items={snapshot?.items ?? []}
+              todayItems={todayItems}
               events={snapshot?.events ?? []}
               now={today}
               loading={sharedWorkspaces.loading}
               error={Boolean(sharedWorkspaces.error)}
-              widgets={viewPreferences.dashboardWidgets}
-              onWidgetsChange={(widgets) =>
-                viewPreferences.save({ dashboardWidgets: widgets })
-              }
+              panelPreferences={viewPreferences}
               canAddWorkspace={Boolean(workspaceSession)}
               onSelectSpace={(id) => changeWorkspace(id, "default")}
               onChangeSpace={(id) => changeWorkspace(id, "home")}
-              onSelectProject={(id) => navigate("all", id)}
+              overview={overview}
+              onSelectProject={openProject}
               onAddProject={openProjectCreation}
               onDeleteProject={setProjectDeletion}
               onAddWorkspace={() =>
@@ -2366,7 +2466,9 @@ function WorkspaceApp({
               onProjectRowsChange={(rows) =>
                 viewPreferences.save({ dashboardProjectRows: rows })
               }
+              onOpenTask={openTask}
               onOpenInbox={(id) => navigate(id)}
+              onOpenEvent={openOccurrence}
               onOpenAgenda={openEvents}
               onOpenCalendar={() => openSection("calendar")}
             />
@@ -2412,7 +2514,7 @@ function WorkspaceApp({
                 ))}
               </nav>
             )}
-            {!space && snapshot && isToday && (
+            {snapshot && isToday && (
               <section className="focus-card" aria-labelledby="focus-title">
                 <div className="relative z-10">
                   <span className="flex items-center gap-1.5 text-xs font-semibold text-accent-ink">
@@ -2423,7 +2525,7 @@ function WorkspaceApp({
                     id="focus-title"
                     className="mt-2 text-2xl font-semibold tracking-tight"
                   >
-                    Tareas de hoy
+                    Tu día
                   </h2>
                   <div className="mt-4 flex flex-wrap items-center gap-2.5 text-xs text-muted">
                     <progress
@@ -2433,7 +2535,7 @@ function WorkspaceApp({
                       max={todayItems.length || 1}
                     />
                     <span>
-                      {doneToday} de {todayItems.length} completadas
+                      {doneToday} de {todayItems.length} tareas completadas
                     </span>
                   </div>
                 </div>
@@ -2454,10 +2556,11 @@ function WorkspaceApp({
                 </div>
               </section>
             )}
-            {showEvents &&
+            {(showEvents || isToday) &&
               (snapshot ? (
                 <EventsAgenda
-                  key={projectId ?? "all"}
+                  key={isToday ? "today" : (projectId ?? "all")}
+                  day={isToday ? today : undefined}
                   events={scopedEvents}
                   workspaceName={
                     overview
@@ -2482,11 +2585,17 @@ function WorkspaceApp({
               overview.spaces.map(
                 (s) =>
                   (showRoutines || s.snapshot.routines.length > 0) && (
-                    <section key={s.id} className="mb-4">
-                      <h2 className="mb-2 text-sm font-semibold text-accent-ink">
-                        {s.name}
-                      </h2>
+                    <section
+                      key={s.id}
+                      className={showRoutines ? "mb-4" : "empty:hidden"}
+                    >
+                      {showRoutines && (
+                        <h2 className="mb-2 text-sm font-semibold text-accent-ink">
+                          {s.name}
+                        </h2>
+                      )}
                       <RoutinesWorkspace
+                        workspaceName={s.name}
                         mode={isToday ? "today" : "routines"}
                         routines={s.snapshot.routines}
                         projects={s.snapshot.projects}
@@ -2942,23 +3051,18 @@ function WorkspaceApp({
 
       {projectCreationOpen && (
         <ProjectCreationDialog
+          spaces={overview?.spaces}
           save={createProject}
           close={() => setProjectCreationOpen(false)}
         />
       )}
       {projectOrderingOpen && (
         <ProjectOrderDialog
-          key={projectOrderKey}
-          projects={projects}
+          groups={groups}
+          combined={allSpaces}
+          account={accountKey}
+          preferences={viewPreferences}
           close={() => setProjectOrderingOpen(false)}
-          save={(ids) =>
-            viewPreferences.save({
-              projectOrder: {
-                ...viewPreferences.projectOrder,
-                [projectOrderKey]: ids,
-              },
-            })
-          }
         />
       )}
       {taskDetail}
@@ -2998,15 +3102,23 @@ function WorkspaceApp({
           confirmLabel="Borrar proyecto"
           onCancel={() => setProjectDeletion(undefined)}
           onConfirm={async () => {
-            const ids = await repositories.projects.remove(projectDeletion.id);
+            const source = overview?.projects.get(projectDeletion.id);
+            if (overview && !source)
+              throw new Error("El proyecto ya no está disponible.");
+            const ids = await (
+              source?.space.repositories ?? repositories
+            ).projects.remove(source?.project.id ?? projectDeletion.id);
+            const removed = new Set(
+              source ? ids.map((id) => viewId(source.space, id)) : ids,
+            );
             setProjectDeletion(undefined);
             if (projectId === projectDeletion.id) navigate("all");
             setMarked(
               (current) =>
-                new Set([...current].filter((id) => !ids.includes(id))),
+                new Set([...current].filter((id) => !removed.has(id))),
             );
             setNotice("Proyecto y contenido eliminados.");
-            if (!space) {
+            if (!space && !source?.space.shared) {
               try {
                 await cancelReminders(ids, database);
               } catch {
@@ -3017,9 +3129,11 @@ function WorkspaceApp({
             }
           }}
         >
-          Se borrará «{projectDeletion.name}» con todas sus tareas, rutinas y
-          series de eventos asociadas. El cambio se propagará a los dispositivos
-          sincronizados.
+          Se borrará «{projectDeletion.name}»
+          {overview &&
+            ` de ${overview.projects.get(projectDeletion.id)?.space.name}`}{" "}
+          con todas sus tareas, rutinas y series de eventos asociadas. El cambio
+          se propagará a los dispositivos sincronizados.
         </DeleteConfirmation>
       )}
 
