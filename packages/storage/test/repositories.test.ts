@@ -4,6 +4,30 @@ import { expect, it } from "vitest";
 import * as Y from "yjs";
 import { createTaskRepositories, type TaskRepositories } from "../src/index";
 
+it("solo borra las tareas confirmadas que siguen hechas y replica el borrado", async () => {
+  const store = repo();
+  const peer = repo();
+  const done = await store.items.create({ title: "Hecha" });
+  const reopened = await store.items.create({ title: "Reabierta" });
+  const later = await store.items.create({ title: "Terminada después" });
+  for (const id of [done, reopened, later]) await store.items.move(id, "done");
+  await store.items.move(reopened, "doing");
+  const before = await store.sync.pending(100);
+  await peer.sync.apply(before, "1");
+  await store.sync.acknowledge(before.map((op) => op.id));
+  expect(await store.items.removeMany([done, reopened], "done")).toEqual([
+    done,
+  ]);
+  const ops = await store.sync.pending(100);
+  expect(ops).toMatchObject([{ v: 1, kind: "delete", entityId: done }]);
+  await peer.sync.apply(ops, "2");
+  for (const db of [store, peer]) {
+    expect((await snapshot(db)).items.map((item) => item.id).sort()).toEqual(
+      [reopened, later].sort(),
+    );
+  }
+});
+
 function document(
   store: TaskRepositories,
   id: string,

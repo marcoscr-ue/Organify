@@ -307,16 +307,22 @@ export function createTaskRepositories(
     };
   }
 
-  function removeItems(ids: readonly Id[]) {
+  function removeItems(ids: readonly Id[], requiredStatus?: Item["status"]) {
     return db.transaction("rw", writeTables, async () => {
       const deletedAt = new Date().toISOString();
+      const removed: Id[] = [];
       for (const id of ids) {
         const item = await db.items.get(id);
         if (!item || item.deletedAt) continue;
+        // A task can be reopened while the confirmation dialog is open.
+        if (requiredStatus !== undefined && item.status !== requiredStatus)
+          continue;
         const next = { ...item, deletedAt };
         await db.items.put(next);
         await record(db, "item", next, item);
+        removed.push(id);
       }
+      return removed;
     });
   }
 
@@ -1521,7 +1527,9 @@ export function createTaskRepositories(
           await record(db, "item", next, item);
         });
       },
-      remove: (id) => removeItems([id]),
+      async remove(id) {
+        await removeItems([id]);
+      },
       removeMany: removeItems,
     },
     projects: {

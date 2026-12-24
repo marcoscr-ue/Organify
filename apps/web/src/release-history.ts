@@ -16,6 +16,27 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    version: "0.23.2",
+    date: "2026-12-23",
+    changes: [
+      introduced(
+        "Del 15 de diciembre al 13 de enero, Organify se viste de Navidad con luces en el logo, un copo en Hoy y un paisaje nevado en la cabecera. La primera vez que entres cada temporada verás una felicitación.",
+      ),
+      introduced(
+        "En Ajustes → General, debajo de Decoración de Navidad, marca Reducir movimiento para mantener fijas las luces y el paisaje. También puedes desactivar toda la decoración.",
+      ),
+      updated(
+        "En la vista previa, pulsa el círculo junto al título para completar o reabrir una tarea. Al completarla, el título se tacha y la marca se vuelve verde.",
+      ),
+      introduced(
+        "En Comandos → Borrar tareas hechas puedes eliminar las tareas completadas de todo el espacio activo, incluidas las ocultas por filtros. Verás el total antes de confirmar.",
+      ),
+      introduced(
+        "Android y la web muestran las novedades al abrir Organify después de actualizar. En Ajustes → General puedes activar o desactivar las notas de lanzamiento automáticas en este dispositivo.",
+      ),
+    ],
+  },
+  {
     version: "0.23.1",
     date: "2026-12-22",
     changes: [

@@ -53,7 +53,7 @@ import { CalendarView, type CalendarPosition } from "./calendar-view";
 import {
   AppControls,
   type SettingsSection,
-  AutomaticReleaseNotes,
+  StartupDialog,
   CloseDialogButton,
   DeleteConfirmation,
   RenameDialog,
@@ -100,6 +100,8 @@ import {
 } from "./task-controls";
 import { ProjectCreationDialog } from "./project-creation-dialog";
 import { SidebarProjectList } from "./sidebar-project-list";
+import { christmasSeason } from "./christmas";
+import { ChristmasScene } from "./christmas-scene";
 import { ProjectOrderDialog } from "./project-order-dialog";
 import { projectGroups, orderById, toggleId } from "./sidebar-projects";
 import { InterfaceIcon } from "./interface-icon";
@@ -241,6 +243,8 @@ function TaskDetail({
   }>(null);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [editing, setEditing] = useState(initialMode !== "preview");
+  const done = item.status === "done";
+  const completionLabel = done ? "Reabrir tarea" : "Completar tarea";
   const noteDraft = useMemo(() => createNoteDraft(documents), [documents]);
   const [noteSession, setNoteSession] = useState(0);
   const [title, setTitle] = useState<string>();
@@ -477,14 +481,38 @@ function TaskDetail({
         }}
       >
         <div className="min-w-0">
-          <h2
-            ref={dialogHeading}
-            tabIndex={-1}
-            id={titleId}
-            className="text-xl font-semibold wrap-anywhere outline-none"
-          >
-            {editing ? "Editar tarea" : item.title}
-          </h2>
+          <div className="flex items-start gap-2">
+            {!editing && (
+              <button
+                type="button"
+                className="group -m-2 grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-primary"
+                aria-label={completionLabel}
+                title={completionLabel}
+                aria-pressed={done}
+                disabled={saving}
+                onClick={async () => {
+                  setSaving(true);
+                  try {
+                    await toggleDone();
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+              >
+                <span className="grid size-6 place-items-center rounded-full border-2 border-control-line text-muted/50 group-hover:border-primary group-hover:text-primary group-aria-pressed:border-primary group-aria-pressed:bg-success-tint group-aria-pressed:text-success">
+                  <InterfaceIcon name="check" className="size-4 stroke-3" />
+                </span>
+              </button>
+            )}
+            <h2
+              ref={dialogHeading}
+              tabIndex={-1}
+              id={titleId}
+              className={`min-w-0 text-xl font-semibold wrap-anywhere outline-none ${!editing && done ? "text-muted line-through" : ""}`}
+            >
+              {editing ? "Editar tarea" : item.title}
+            </h2>
+          </div>
           {!editing && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
               {workspaceName && (
@@ -508,29 +536,6 @@ function TaskDetail({
                   {dateLabel(item)}
                 </span>
               )}
-              <button
-                type="button"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2 py-1 font-medium text-accent-ink hover:bg-tint"
-                disabled={saving}
-                aria-pressed={item.status === "done"}
-                onClick={async () => {
-                  setSaving(true);
-                  try {
-                    await toggleDone();
-                  } finally {
-                    setSaving(false);
-                  }
-                }}
-              >
-                <span
-                  className="task-check"
-                  data-done={item.status === "done"}
-                  aria-hidden="true"
-                >
-                  {item.status === "done" && <InterfaceIcon name="check" />}
-                </span>
-                {item.status === "done" ? "Reabrir tarea" : "Completar tarea"}
-              </button>
               <span>{statusLabels[item.status]}</span>
               {taskDurationFields.map((field) => {
                 const minutes = taskDuration(item, field);
@@ -950,7 +955,9 @@ function WorkspaceApp({
   const showEvents = section === "events";
   const [tasksOpen, setTasksOpen] = useState(true);
   const [deletion, setDeletion] = useState<
-    { item: Item } | { ids: Id[]; marked?: boolean }
+    | { item: Item }
+    | { ids: Id[]; scope: "marked" | "all" }
+    | { ids: Id[]; scope: "done"; recurring: boolean }
   >();
   const [marked, setMarked] = useState<Set<Id>>(new Set());
   const [projectDeletion, setProjectDeletion] = useState<Project>();
@@ -1323,12 +1330,20 @@ function WorkspaceApp({
     }
     setError("");
     let remindersCancelled = true;
+    const onlyDone = "scope" in target && target.scope === "done";
+    const deletedIds = new Set(onlyDone ? [] : ids);
     const results = await Promise.allSettled(
       [...groups].map(async ([store, keys]) => {
-        await store.items.removeMany(keys);
+        const deleted = await store.items.removeMany(
+          keys,
+          onlyDone ? "done" : undefined,
+        );
+        if (onlyDone) {
+          for (const id of deleted) deletedIds.add(id);
+        }
         if (store !== personalRepositories) return;
         try {
-          await cancelReminders(keys, database);
+          await cancelReminders(onlyDone ? deleted : keys, database);
         } catch {
           remindersCancelled = false;
           setError(
@@ -1341,10 +1356,16 @@ function WorkspaceApp({
       throw new Error(
         "No se pudieron eliminar todas las tareas. Revisa las que quedan antes de volver a intentarlo.",
       );
-    setNotice("item" in target ? "Tarea eliminada." : "Tareas eliminadas.");
-    setSelectedId((id) => (id && ids.includes(id) ? undefined : id));
+    setNotice(
+      onlyDone
+        ? `Tareas hechas eliminadas: ${deletedIds.size}.`
+        : "item" in target
+          ? "Tarea eliminada."
+          : "Tareas eliminadas.",
+    );
+    setSelectedId((id) => (id && deletedIds.has(id) ? undefined : id));
     setMarked(
-      (current) => new Set([...current].filter((id) => !ids.includes(id))),
+      (current) => new Set([...current].filter((id) => !deletedIds.has(id))),
     );
     setDeletion(undefined);
     if (remindersCancelled && floating?.kind === "task")
@@ -1530,6 +1551,10 @@ function WorkspaceApp({
         .title
     : personalSnapshot?.items.find((item) => item.id === reminderAlert)?.title;
   const today = new Date(now);
+  const season = viewPreferences.christmasDecorations
+    ? christmasSeason(today)
+    : undefined;
+  const christmas = season !== undefined;
   const dayStart = new Date(now).setHours(0, 0, 0, 0);
   const todayItems = useMemo(
     () => tasksForDay(snapshot?.items ?? [], new Date(dayStart)),
@@ -1661,15 +1686,34 @@ function WorkspaceApp({
       })),
       {
         label: "Borrar tareas marcadas",
-        run: () => setDeletion({ ids: markedIds, marked: true }),
+        run: () => setDeletion({ ids: markedIds, scope: "marked" }),
         disabled: !markedIds.length,
+      },
+      {
+        label: "Borrar tareas hechas",
+        disabled:
+          allSpaces || !snapshot?.items.some((item) => item.status === "done"),
+        run: () => {
+          if (!snapshot || allSpaces) return;
+          const completed = snapshot.items.filter(
+            (item) => item.status === "done",
+          );
+          setDeletion({
+            scope: "done",
+            ids: completed.map((item) => item.id),
+            recurring: completed.some((item) => Boolean(item.recurrence)),
+          });
+        },
       },
       {
         label: "Borrar todas las tareas",
         run: () => {
           if (!snapshot || overview) return;
           if (snapshot.items.length) {
-            setDeletion({ ids: snapshot.items.map(({ id }) => id) });
+            setDeletion({
+              ids: snapshot.items.map(({ id }) => id),
+              scope: "all",
+            });
           } else {
             setError("");
             setNotice("No hay tareas que borrar.");
@@ -1769,28 +1813,27 @@ function WorkspaceApp({
     />
   );
 
+  const deleteLabel =
+    !deletion || "item" in deletion
+      ? "Eliminar tarea"
+      : {
+          marked: "Borrar tareas marcadas",
+          done: "Borrar tareas hechas",
+          all: "Borrar todas las tareas",
+        }[deletion.scope];
   const deleteConfirmation = deletion && (
     <DeleteConfirmation
-      title={
-        "item" in deletion
-          ? "¿Eliminar tarea?"
-          : deletion.marked
-            ? "¿Borrar tareas marcadas?"
-            : "¿Borrar todas las tareas?"
-      }
-      confirmLabel={
-        "item" in deletion
-          ? "Eliminar tarea"
-          : deletion.marked
-            ? "Borrar tareas marcadas"
-            : "Borrar todas las tareas"
-      }
+      title={`¿${deleteLabel}?`}
+      confirmLabel={deleteLabel}
       onCancel={() => setDeletion(undefined)}
       onConfirm={() => confirmDeletion(deletion)}
     >
       {"item" in deletion
-        ? `Se eliminará «${deletion.item.title}». El cambio se propagará a los dispositivos sincronizados.`
-        : `Se borrarán ${deletion.ids.length} tareas ${deletion.marked ? "marcadas, incluidas las ocultas por los filtros" : "de todo el espacio de trabajo, incluidas las de otros proyectos"}. El cambio se propagará a los dispositivos sincronizados.`}
+        ? `Se eliminará «${deletion.item.title}».`
+        : deletion.scope === "done"
+          ? `${deletion.ids.length === 1 ? "Se borrará 1 tarea hecha" : `Se borrarán ${deletion.ids.length} tareas hechas`} de «${transferSource.name}». Se incluyen todos los proyectos y las tareas ocultas por los filtros.${deletion.recurring ? " Las tareas recurrentes se borrarán con todas sus repeticiones." : ""}`
+          : `Se borrarán ${deletion.ids.length} tareas ${deletion.scope === "marked" ? "marcadas, incluidas las ocultas por los filtros" : "de todo el espacio de trabajo, incluidas las de otros proyectos"}.`}{" "}
+      El cambio se propagará a los dispositivos sincronizados.
     </DeleteConfirmation>
   );
   const tagItem = taskSource(tagTarget?.id);
@@ -2057,7 +2100,7 @@ function WorkspaceApp({
 
   return (
     <div className="min-h-svh">
-      <AutomaticReleaseNotes />
+      <StartupDialog season={season} />
       <div
         className={`app-shell${sidebarCollapsed ? " sidebar-collapsed" : ""}`}
       >
@@ -2101,12 +2144,18 @@ function WorkspaceApp({
               </span>
             </div>
           </div>
-          {desktopWindow && (
+          {(desktopWindow || christmas) && (
             <div
               aria-hidden="true"
               data-tauri-drag-region
-              className="min-w-2 flex-1 self-stretch"
-            />
+              className={`relative flex-1 self-stretch ${desktopWindow ? "min-w-2" : "-mx-1 min-w-0"}`}
+            >
+              {christmas && (
+                <ChristmasScene
+                  reduceMotion={viewPreferences.reduceChristmasMotion}
+                />
+              )}
+            </div>
           )}
           <div className="flex shrink-0 items-center gap-2">
             <button
@@ -2172,6 +2221,8 @@ function WorkspaceApp({
           {desktopWindow && <DesktopWindowControls />}
         </header>
         <WorkspaceSidebar
+          christmas={christmas}
+          reduceChristmasMotion={viewPreferences.reduceChristmasMotion}
           cloud={
             !viewPreferences.hideCloudUsage && (
               <CloudShortcut
@@ -2199,7 +2250,7 @@ function WorkspaceApp({
                 aria-current={isToday ? "page" : undefined}
                 onClick={() => navigate("today")}
               >
-                <InterfaceIcon name="sun" /> Hoy
+                <InterfaceIcon name={christmas ? "snowflake" : "sun"} /> Hoy
                 {snapshot && (
                   <span
                     className="task-count ml-auto"
@@ -2827,7 +2878,7 @@ function WorkspaceApp({
               <div className="min-w-0">
                 {boardOrCalendar}
                 {snapshot &&
-                  layout === "list" &&
+                  section === "tasks" &&
                   (visible.length ? (
                     <ul {...swipeHandlers}>
                       {visible.map((item) => {
@@ -2911,6 +2962,121 @@ function WorkspaceApp({
                             <Dropdown
                               className="task-row-menu relative"
                               name="task-actions"
+                              renderPanel={() => (
+                                <div className="action-popover p-1">
+                                  <button
+                                    type="button"
+                                    className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
+                                    onClick={(event) => {
+                                      const anchor =
+                                        event.currentTarget.closest<HTMLElement>(
+                                          "[data-task-shortcut]",
+                                        );
+                                      closeDisclosure(event.currentTarget);
+                                      if (anchor)
+                                        setTagTarget({
+                                          id: item.id,
+                                          anchor:
+                                            anchor.getBoundingClientRect(),
+                                        });
+                                    }}
+                                  >
+                                    <InterfaceIcon name="tag" />
+                                    Etiquetar tarea
+                                    {bindings?.tag && (
+                                      <kbd
+                                        aria-hidden="true"
+                                        className="shortcut-key ml-auto hidden lg:inline"
+                                      >
+                                        {bindings.tag.toUpperCase()}
+                                      </kbd>
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
+                                    onClick={(event) => {
+                                      closeDisclosure(event.currentTarget);
+                                      toggleMark(item.id);
+                                    }}
+                                  >
+                                    <InterfaceIcon name="check" />
+                                    {marked.has(item.id)
+                                      ? "Desmarcar tarea"
+                                      : "Marcar tarea"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
+                                    onClick={(event) => {
+                                      closeDisclosure(event.currentTarget);
+                                      void duplicateTask(item.id);
+                                    }}
+                                  >
+                                    <InterfaceIcon name="copy" />
+                                    Duplicar tarea
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
+                                    onClick={(event) => {
+                                      closeDisclosure(event.currentTarget);
+                                      openTask(item.id, true);
+                                    }}
+                                  >
+                                    <InterfaceIcon name="edit" />
+                                    Editar tarea
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
+                                    onClick={(event) => {
+                                      closeDisclosure(event.currentTarget);
+                                      setRenameId(item.id);
+                                    }}
+                                  >
+                                    <InterfaceIcon name="edit" />
+                                    Renombrar tarea
+                                  </button>
+                                  {canMove && (
+                                    <button
+                                      type="button"
+                                      className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
+                                      onClick={(e) => {
+                                        closeDisclosure(e.currentTarget);
+                                        setMovingId(item.id);
+                                      }}
+                                    >
+                                      <InterfaceIcon name="move" />
+                                      Mover a otro espacio
+                                    </button>
+                                  )}
+                                  {!selectedSpaceId && desktopWindow && (
+                                    <button
+                                      type="button"
+                                      className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
+                                      onClick={(event) => {
+                                        closeDisclosure(event.currentTarget);
+                                        void floatTask(item);
+                                      }}
+                                    >
+                                      <InterfaceIcon name="popout" />
+                                      Abrir en ventana
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="nav-link flex w-full items-center gap-2 whitespace-nowrap text-danger"
+                                    onClick={(event) => {
+                                      closeDisclosure(event.currentTarget);
+                                      setDeletion({ item });
+                                    }}
+                                  >
+                                    <InterfaceIcon name="trash" />
+                                    Eliminar tarea
+                                  </button>
+                                </div>
+                              )}
                             >
                               <summary
                                 className="nav-link disclosure-trigger grid size-9 place-items-center p-0"
@@ -2921,118 +3087,6 @@ function WorkspaceApp({
                                   className="size-5 text-foreground [stroke-width:3]"
                                 />
                               </summary>
-                              <div className="action-popover p-1">
-                                <button
-                                  type="button"
-                                  className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
-                                  onClick={(event) => {
-                                    const anchor =
-                                      event.currentTarget.closest<HTMLElement>(
-                                        "[data-task-shortcut]",
-                                      );
-                                    closeDisclosure(event.currentTarget);
-                                    if (anchor)
-                                      setTagTarget({
-                                        id: item.id,
-                                        anchor: anchor.getBoundingClientRect(),
-                                      });
-                                  }}
-                                >
-                                  <InterfaceIcon name="tag" />
-                                  Etiquetar tarea
-                                  {bindings?.tag && (
-                                    <kbd
-                                      aria-hidden="true"
-                                      className="shortcut-key ml-auto hidden lg:inline"
-                                    >
-                                      {bindings.tag.toUpperCase()}
-                                    </kbd>
-                                  )}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
-                                  onClick={(event) => {
-                                    closeDisclosure(event.currentTarget);
-                                    toggleMark(item.id);
-                                  }}
-                                >
-                                  <InterfaceIcon name="check" />
-                                  {marked.has(item.id)
-                                    ? "Desmarcar tarea"
-                                    : "Marcar tarea"}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
-                                  onClick={(event) => {
-                                    closeDisclosure(event.currentTarget);
-                                    void duplicateTask(item.id);
-                                  }}
-                                >
-                                  <InterfaceIcon name="copy" />
-                                  Duplicar tarea
-                                </button>
-                                <button
-                                  type="button"
-                                  className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
-                                  onClick={(event) => {
-                                    closeDisclosure(event.currentTarget);
-                                    openTask(item.id, true);
-                                  }}
-                                >
-                                  <InterfaceIcon name="edit" />
-                                  Editar tarea
-                                </button>
-                                <button
-                                  type="button"
-                                  className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
-                                  onClick={(event) => {
-                                    closeDisclosure(event.currentTarget);
-                                    setRenameId(item.id);
-                                  }}
-                                >
-                                  <InterfaceIcon name="edit" />
-                                  Renombrar tarea
-                                </button>
-                                {canMove && (
-                                  <button
-                                    type="button"
-                                    className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
-                                    onClick={(e) => {
-                                      closeDisclosure(e.currentTarget);
-                                      setMovingId(item.id);
-                                    }}
-                                  >
-                                    <InterfaceIcon name="move" />
-                                    Mover a otro espacio
-                                  </button>
-                                )}
-                                {!selectedSpaceId && desktopWindow && (
-                                  <button
-                                    type="button"
-                                    className="nav-link flex w-full items-center gap-2 whitespace-nowrap"
-                                    onClick={(event) => {
-                                      closeDisclosure(event.currentTarget);
-                                      void floatTask(item);
-                                    }}
-                                  >
-                                    <InterfaceIcon name="popout" />
-                                    Abrir en ventana
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  className="nav-link flex w-full items-center gap-2 whitespace-nowrap text-danger"
-                                  onClick={(event) => {
-                                    closeDisclosure(event.currentTarget);
-                                    setDeletion({ item });
-                                  }}
-                                >
-                                  <InterfaceIcon name="trash" />
-                                  Eliminar tarea
-                                </button>
-                              </div>
                             </Dropdown>
                           </li>
                         );

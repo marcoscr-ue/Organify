@@ -209,6 +209,25 @@ No hace falta regenerar el proyecto Android ni reinstalar Rust por cada cambio. 
 
 Los tests de repositorios usan `fake-indexeddb` como dependencia exclusiva de desarrollo; comprueban cascadas, reconstrucción en otro cliente, notas independientes y reversión de la transacción si fallan las notas. No se incluye en web, Windows o Android.
 
+### Verificar la vista previa y el borrado de tareas hechas (0.23.2)
+
+1. Abre una tarea con título largo. Completa y reabre con el círculo junto al título. Verifica la marca verde y el tachado solo en estado Hecha.
+2. En un espacio de prueba, deja una tarea pendiente y dos hechas en proyectos distintos. Oculta una con un filtro. Usa **Comandos → Borrar tareas hechas** y comprueba el recuento. Cancela y repite. Reabre una de las hechas desde otra ventana antes de confirmar. Comprueba que se conserva junto con la pendiente.
+
+### Verificar la decoración de Navidad (0.23.2)
+
+1. Con fecha local del 15 de diciembre al 13 de enero, comprueba las guirnaldas, el copo de Hoy y el paisaje en ambos temas. Prueba la barra lateral móvil y un título largo. En Windows, arrastra la ventana desde el paisaje.
+2. Marca **Ajustes → General → Decoración de Navidad → Reducir movimiento** y recarga. Verifica que las luces y el paisaje quedan fijos. Repite con la casilla desmarcada y la reducción de movimiento del sistema activada. Desmarca **Decoración de Navidad**, recarga y comprueba que desaparecen todos los adornos.
+3. Vuelve a activar la opción. Simula el paso del 13 al 14 de enero y verifica que desaparece la decoración sin cambiar la preferencia.
+4. En un perfil de prueba nuevo, abre Organify el 24 de diciembre y cierra la felicitación. Recarga y vuelve a abrir el 6 de enero. No debe repetirse hasta la siguiente temporada. Comprueba también una primera entrada con la decoración desactivada y otra en una ventana flotante.
+5. Si hay notas de lanzamiento pendientes, comprueba que se muestran en la misma tarjeta que la felicitación. Ocultar las notas automáticas solo afecta a las notas.
+
+### Verificar las notas de Android y PWA (0.23.2)
+
+1. Usa una compilación de producción. En un perfil de prueba nuevo comprueba que la instalación inicial no abre las notas y que el historial sigue en el botón de versión.
+2. Actualiza desde la 0.23.1 conservando los datos. En la PWA, aplica la actualización para cargar la compilación nueva. En Android, abre el APK actualizado. Las notas deben aparecer una vez. Cierra y vuelve a abrir para comprobar que no se repiten.
+3. En una actualización posterior, marca **Ocultar las notas automáticas**. Comprueba que otra actualización respeta la selección y que se mantiene el acceso al historial. Reactiva **Ajustes → General → Mostrar las notas de lanzamiento automáticamente**. Las notas deben volver con la siguiente versión, sin repetir las de la actual.
+
 ### Verificar Inicio, Hoy y atajos (0.23.1)
 
 1. Selecciona **Todos los espacios** desde Inicio. Abre Hoy y vuelve con el logotipo. Comprueba que se conserva la selección. Crea un proyecto en el espacio de prueba desde Inicio y comprueba su origen al abrir su tarjeta.
