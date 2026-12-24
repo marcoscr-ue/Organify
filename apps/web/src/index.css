@@ -2,6 +2,7 @@
 @import "tailwindcss";
 @import "./routines.css";
 @import "./board.css";
+@import "./christmas.css";
 
 :root {
   color-scheme: light;
@@ -445,7 +446,7 @@ dialog.quick-tags::backdrop {
   }
 
   .task-check {
-    @apply grid size-5 shrink-0 place-items-center rounded-full border border-control-line text-primary-foreground hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:border-primary aria-pressed:bg-primary data-[done=true]:border-primary data-[done=true]:bg-primary;
+    @apply grid size-5 shrink-0 place-items-center rounded-full border border-control-line text-primary-foreground hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:border-primary aria-pressed:bg-primary;
   }
 
   .disclosure-trigger {

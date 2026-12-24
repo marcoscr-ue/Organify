@@ -1,0 +1,95 @@
+/* Keep the scene inside the free space, leaving the title bar draggable. */
+.christmas-scene {
+  position: absolute;
+  inset: 50% 0 auto;
+  margin: auto;
+  max-width: 336px;
+  transform: translateY(-50%);
+  height: 60px;
+  pointer-events: none;
+  overflow: hidden;
+  container-type: inline-size;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 12%,
+    black 88%,
+    transparent
+  );
+}
+
+.christmas-scene svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(336px, 240cqw);
+  max-width: none;
+}
+
+/* On narrow screens frame just the tree and presents. */
+@container (width < 84px) {
+  .christmas-scene svg {
+    width: 224px;
+    margin-left: 26px;
+    mask-image: linear-gradient(to right, black 44%, transparent 51%);
+  }
+}
+
+@container (width < 44px) {
+  .christmas-scene svg {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-scene[data-reduce-motion="false"] {
+    .snow {
+      animation: christmas-drift 6s linear infinite;
+    }
+    .near {
+      animation-duration: 4.5s;
+      animation-delay: -2s;
+    }
+    .gust {
+      animation: christmas-breeze 9s ease-in-out infinite;
+    }
+    .second {
+      animation-delay: -4s;
+    }
+    .star {
+      animation: christmas-glow 3s ease-in-out infinite alternate;
+    }
+    .scarf {
+      transform-origin: 204px 33px;
+      animation: christmas-flutter 2.4s ease-in-out infinite alternate;
+    }
+  }
+}
+@keyframes christmas-drift {
+  from {
+    transform: translate(-14px, -30px);
+  }
+  to {
+    transform: translate(14px, 30px);
+  }
+}
+@keyframes christmas-breeze {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  36%,
+  100% {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes christmas-glow {
+  to {
+    opacity: 0.25;
+  }
+}
+@keyframes christmas-flutter {
+  to {
+    transform: rotate(12deg);
+  }
+}

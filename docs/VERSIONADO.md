@@ -6,6 +6,16 @@ Los parches exclusivos de Windows pueden avanzar la versión técnica de escrito
 
 ## Cambios de sincronización
 
+### 0.23.2
+
+Web, Windows y Android usan `0.23.2`. Android genera `versionCode` 23002. Las preferencias `christmasDecorations` y `reduceChristmasMotion` de `organify.view-preferences` se guardan por dispositivo. Los clientes anteriores las ignoran y pueden omitirlas al guardar sus ajustes.
+
+La clave local `organify.christmas-greeting-season` guarda el año de inicio de la última temporada en la que se mostró la felicitación. Los clientes anteriores la ignoran. Es independiente del aviso de actualización de Windows.
+
+Android y la web guardan en `organify.last-opened-version` la versión más reciente del historial que se ha abierto en producción. La primera instalación registra la versión sin mostrar las notas. Al actualizar desde un cliente sin esa clave, se comprueba si ya existía la base personal antes de abrirla. Si el navegador no permite enumerar bases, se usan las preferencias de vista como indicio de uso previo. Una pestaña con una versión anterior no hace retroceder la marca. Se respeta `organify.hide-automatic-release-notes` y se conserva el mecanismo del instalador en Windows.
+
+El botón de la vista previa reutiliza los estados existentes. El borrado de tareas hechas comprueba el estado dentro de la transacción local y emite una operación de borrado por tarea eliminada. Se mantienen el protocolo 1, el cifrado, IndexedDB y las RPC. Los clientes siguen intercambiando las operaciones guardadas y las nuevas sin migraciones adicionales de Supabase ni despliegue simultáneo.
+
 ### 0.23.1
 
 Web, Windows y Android usan `0.23.1`. Android genera `versionCode` 23001. La preferencia `hideCalendarWorkspaceNames` de `organify.view-preferences` se guarda por dispositivo y se activa por defecto. Los clientes anteriores la ignoran y pueden omitirla al guardar sus ajustes.

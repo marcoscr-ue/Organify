@@ -1,6 +1,7 @@
 import { Dialog } from "@/components/ui/dialog";
 import { useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import sidebarLogo from "../../../organify_logo_sidebar_beta.png";
+import garland from "./christmas-garland.svg";
 import { ReleaseNotes } from "./app-overlays";
 import { InterfaceIcon } from "./interface-icon";
 
@@ -21,6 +22,8 @@ export function useCompactNavigation() {
 
 export function WorkspaceSidebar({
   compact,
+  christmas,
+  reduceChristmasMotion,
   cloud,
   drawer,
   children,
@@ -28,6 +31,8 @@ export function WorkspaceSidebar({
   onCollapse,
 }: {
   compact: boolean;
+  christmas: boolean;
+  reduceChristmasMotion: boolean;
   cloud?: ReactNode;
   drawer: RefObject<HTMLDialogElement | null>;
   children: ReactNode;
@@ -43,13 +48,31 @@ export function WorkspaceSidebar({
           aria-label="Ir a Inicio"
           className="min-w-0 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent md:w-full"
         >
-          <img
-            src={sidebarLogo}
-            alt="Organify"
-            width={2172}
-            height={724}
-            className="sidebar-logo h-auto w-40 object-contain md:mb-3 md:w-full md:max-w-53"
-          />
+          <span className="relative block w-40 max-w-full md:mb-3 md:w-full md:max-w-53">
+            <img
+              src={sidebarLogo}
+              alt="Organify"
+              width={2172}
+              height={724}
+              className="sidebar-logo h-auto w-full object-contain"
+            />
+            {christmas && (
+              <picture className="pointer-events-none absolute inset-0">
+                {!reduceChristmasMotion && (
+                  <source
+                    media="(prefers-reduced-motion: no-preference)"
+                    srcSet={`${garland}#animated`}
+                  />
+                )}
+                <img
+                  src={garland}
+                  alt=""
+                  draggable={false}
+                  className="w-full"
+                />
+              </picture>
+            )}
+          </span>
         </button>
         {compact && (
           <button

@@ -4,6 +4,18 @@ function saved(values: unknown) {
   vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(values) });
 }
 afterEach(() => vi.unstubAllGlobals());
+it("activa la decoración navideña por defecto y recuerda si se desactiva", () => {
+  saved({});
+  expect(readPreferences().christmasDecorations).toBe(true);
+  saved({ christmasDecorations: false });
+  expect(readPreferences().christmasDecorations).toBe(false);
+});
+it("recuerda la reducción de movimiento aunque se oculte la decoración", () => {
+  saved({ christmasDecorations: true });
+  expect(readPreferences().reduceChristmasMotion).toBe(false);
+  saved({ christmasDecorations: false, reduceChristmasMotion: true });
+  expect(readPreferences().reduceChristmasMotion).toBe(true);
+});
 it("solo interpreta fechas por petición y recuerda etiquetas y avisos", () => {
   saved({ detectDates: "true" });
   expect(readPreferences()).toMatchObject({

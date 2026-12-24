@@ -108,6 +108,8 @@ export function readPreferences() {
       : undefined;
   return {
     backToTop: saved?.backToTop === true,
+    christmasDecorations: saved?.christmasDecorations !== false,
+    reduceChristmasMotion: saved?.reduceChristmasMotion === true,
     hideCloudUsage: saved?.hideCloudUsage === true,
     cloudScope,
     dismissedCloudIntro: saved?.dismissedCloudIntro === true,
