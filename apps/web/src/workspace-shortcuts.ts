@@ -3,6 +3,7 @@ import { Capacitor } from "@capacitor/core";
 import { desktopWindow } from "./desktop-windows";
 
 export const shortcutActions = [
+  { id: "save", label: "Guardar tarea, rutina o evento", key: "g" },
   { id: "edit", label: "Editar tarea, rutina o evento", key: "e" },
   { id: "rename", label: "Renombrar tarea, rutina o evento", key: "r" },
   { id: "delete", label: "Borrar tarea, rutina o evento", key: "c" },
@@ -51,6 +52,7 @@ export function readShortcuts(): ShortcutBindings {
     delete saved.delete;
   }
   const bindings: ShortcutBindings = {
+    save: null,
     edit: null,
     rename: null,
     delete: null,
@@ -125,6 +127,7 @@ export function useWorkspacePreferences() {
 
   const keyboardShortcuts =
     Boolean(desktopWindow) || !Capacitor.isNativePlatform();
+  useSaveShortcut(keyboardShortcuts ? bindings.save : null);
   return {
     mobile,
     keyboardShortcuts,
@@ -147,9 +150,50 @@ export function shortcutTarget(attribute: string) {
   );
 }
 
+function isWriting(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.closest("input, textarea, select, [role='textbox']"))
+  );
+}
+
+// Only the active editor can submit. Use its button to preserve validation,
+// disabled states and the confirmation steps for recurring events.
+function useSaveShortcut(key: string | null) {
+  useEffect(() => {
+    if (!key) return;
+    function save(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        event.shiftKey ||
+        letterKey(event.key) !== key ||
+        (!(event.ctrlKey || event.metaKey) && isWriting(event.target))
+      )
+        return;
+
+      const dialogs = document.querySelectorAll("dialog[open]");
+      const dialog =
+        (event.target instanceof Element &&
+          event.target.closest("dialog[open]")) ||
+        (dialogs.length === 1 ? dialogs[0] : null);
+      const button = dialog?.querySelector<HTMLButtonElement>(
+        "button[data-quick-save]",
+      );
+      if (!button) return;
+      event.preventDefault();
+      if (!event.repeat && !button.matches(":disabled")) button.click();
+    }
+    window.addEventListener("keydown", save);
+    return () => window.removeEventListener("keydown", save);
+  }, [key]);
+}
+
 export function useWorkspaceShortcuts(
   bindings: ShortcutBindings | undefined,
-  run: (action: ShortcutAction) => boolean | void,
+  run: (action: Exclude<ShortcutAction, "save">) => boolean | void,
   allowedDialog?: RefObject<HTMLDialogElement | null>,
 ) {
   useEffect(() => {
@@ -164,9 +208,7 @@ export function useWorkspaceShortcuts(
         event.metaKey ||
         event.altKey ||
         event.shiftKey ||
-        (target instanceof HTMLElement &&
-          (target.isContentEditable ||
-            target.closest("input, textarea, select, [role='textbox']"))) ||
+        isWriting(target) ||
         Array.from(document.querySelectorAll("dialog[open]")).some(
           (dialog) => dialog !== allowedDialog?.current,
         )
@@ -175,7 +217,8 @@ export function useWorkspaceShortcuts(
 
       const key = letterKey(event.key);
       const action = shortcutActions.find(({ id }) => key === bindings?.[id]);
-      if (action && run(action.id)) event.preventDefault();
+      if (action && action.id !== "save" && run(action.id))
+        event.preventDefault();
     }
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);

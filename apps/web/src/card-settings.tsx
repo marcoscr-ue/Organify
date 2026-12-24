@@ -7,7 +7,7 @@ export function CardSettings({
 }) {
   return (
     <fieldset className="grid min-w-0 gap-4 border-t border-line pt-4">
-      <legend className="pt-4 font-medium">Tarjetas y barra lateral</legend>
+      <legend className="pt-4 font-medium">Tarjetas de Inicio</legend>
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
@@ -60,26 +60,6 @@ export function CardSettings({
             ratón o al usar el teclado. También puedes activar un espacio desde
             su menú.
           </span>
-        </span>
-      </label>
-      <label className="grid gap-1 text-sm">
-        Proyectos visibles en la barra lateral
-        <input
-          type="number"
-          min={0}
-          max={50}
-          step={1}
-          className="field min-w-0"
-          value={preferences.sidebarProjectLimit}
-          onChange={(event) => {
-            const limit = event.target.valueAsNumber;
-            if (Number.isInteger(limit) && limit >= 0 && limit <= 50)
-              preferences.save({ sidebarProjectLimit: limit });
-          }}
-        />
-        <span className="text-xs text-muted">
-          0 muestra todos. El proyecto abierto permanece visible aunque esté
-          fuera del límite.
         </span>
       </label>
     </fieldset>

@@ -1,41 +1,95 @@
 import { useId, useState } from "react";
-import type { Project, ProjectChanges } from "@organify/core";
+import type { Project } from "@organify/core";
+import { InterfaceIcon } from "./interface-icon";
 import { ProjectNavigation } from "./project-navigation";
-import { compactProjects } from "./sidebar-projects";
+import {
+  compactProjects,
+  visibleProjects,
+  type ProjectGroup,
+} from "./sidebar-projects";
+import { viewId } from "./workspace-overview";
 
 export function SidebarProjectList({
-  projects,
+  group,
+  hidden,
   limit,
   activeId,
   open,
-  save,
   remove,
+  collapsed,
+  toggle,
 }: {
-  projects: Project[];
+  group: ProjectGroup;
+  hidden: Record<string, string[]>;
   limit: number;
   activeId?: string;
   open: (id: string) => void;
-  save: (id: string, changes: ProjectChanges) => Promise<void>;
   remove: (project: Project) => void;
+  collapsed?: boolean;
+  toggle?: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
+  const projects = visibleProjects(group, hidden);
+  if (!projects.length) return null;
   const { visible, remaining } = compactProjects(projects, limit, activeId);
   return (
-    <nav aria-label="Proyectos" className="grid min-w-0 gap-1">
-      <div id={listId} className="grid min-w-0 gap-1">
-        {(expanded ? projects : visible).map((project) => (
-          <ProjectNavigation
-            key={project.id}
-            project={project}
-            active={activeId === project.id}
-            open={() => open(project.id)}
-            save={(changes) => save(project.id, changes)}
-            remove={() => remove(project)}
+    <nav
+      aria-label={toggle ? `Proyectos de ${group.name}` : "Proyectos"}
+      className="grid min-w-0 gap-1"
+    >
+      {toggle && (
+        <button
+          type="button"
+          className="nav-link flex min-w-0 items-center gap-2 text-left text-xs font-medium text-muted"
+          aria-expanded={!collapsed}
+          aria-controls={listId}
+          onClick={toggle}
+        >
+          <InterfaceIcon
+            name="chevron"
+            className={`size-3.5 shrink-0 ${collapsed ? "-rotate-90" : ""}`}
           />
-        ))}
+          <span className="min-w-0 flex-1 wrap-anywhere">{group.name}</span>
+          <span className="text-xs tabular-nums" aria-hidden="true">
+            {projects.length}
+          </span>
+        </button>
+      )}
+      <div
+        id={listId}
+        hidden={collapsed}
+        className={`grid min-w-0 gap-1 ${toggle ? "ml-3 border-l border-line pl-1" : ""}`}
+      >
+        {(expanded ? projects : visible).map((project) =>
+          toggle ? (
+            <button
+              type="button"
+              className="nav-link flex min-w-0 items-center gap-2 text-left"
+              key={project.id}
+              onClick={() => open(viewId(group.space, project.id))}
+            >
+              <span
+                className="project-dot shrink-0"
+                style={{ backgroundColor: project.color }}
+              />
+              <span className="min-w-0 wrap-anywhere">{project.name}</span>
+            </button>
+          ) : (
+            <ProjectNavigation
+              key={project.id}
+              project={project}
+              active={activeId === project.id}
+              open={() => open(project.id)}
+              save={(changes) =>
+                group.space.repositories.projects.update(project.id, changes)
+              }
+              remove={() => remove(project)}
+            />
+          ),
+        )}
       </div>
-      {remaining.length > 0 && (
+      {!collapsed && remaining.length > 0 && (
         <button
           type="button"
           className="nav-link text-sm text-muted"

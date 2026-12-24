@@ -1,231 +1,116 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
-import {
-  closestCenter,
-  DndContext,
-  PointerSensor,
-  useDraggable,
-  useDroppable,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import type { Project } from "@organify/core";
-import { Dialog } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { CloseDialogButton } from "./app-overlays";
-import { InterfaceIcon } from "./interface-icon";
-import { moveProject, orderProjects } from "./sidebar-projects";
-
-function ProjectOrderRow({
-  project,
-  index,
-  total,
-  disabled,
-  move,
-}: {
-  project: Project;
-  index: number;
-  total: number;
-  disabled: boolean;
-  move: (offset: number) => void;
-}) {
-  const {
-    setNodeRef: dragRef,
-    setActivatorNodeRef,
-    attributes,
-    listeners,
-    transform,
-    isDragging,
-  } = useDraggable({ id: project.id, disabled });
-  const { setNodeRef: dropRef, isOver } = useDroppable({
-    id: project.id,
-    disabled,
-  });
-  return (
-    <li
-      ref={(node) => {
-        dragRef(node);
-        dropRef(node);
-      }}
-      className={`relative flex min-w-0 items-center gap-2 rounded-lg border bg-paper p-2 ${isDragging ? "z-10 opacity-80 shadow-lg" : ""} ${isOver ? "border-primary" : "border-line"}`}
-      style={{
-        transform: transform
-          ? `translate3d(${transform.x}px, ${transform.y}px, 0)`
-          : undefined,
-      }}
-    >
-      <button
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...listeners}
-        type="button"
-        className="nav-link grid size-9 shrink-0 touch-none cursor-grab place-items-center p-0 active:cursor-grabbing"
-        aria-label={`Arrastrar ${project.name}`}
-        title="Arrastra para reordenar"
-        disabled={disabled}
-      >
-        <InterfaceIcon name="menu" />
-      </button>
-      <span
-        aria-hidden="true"
-        className="w-5 shrink-0 text-center text-xs tabular-nums text-muted"
-      >
-        {index + 1}
-      </span>
-      <span
-        aria-hidden="true"
-        className="project-dot shrink-0"
-        style={{ backgroundColor: project.color }}
-      />
-      <span className="min-w-0 flex-1 break-words text-sm">{project.name}</span>
-      <div className="flex shrink-0 gap-1">
-        <button
-          type="button"
-          className="nav-link grid size-9 place-items-center p-0 disabled:opacity-30"
-          disabled={disabled || index === 0}
-          aria-label={`Subir ${project.name}`}
-          onClick={() => move(-1)}
-        >
-          <InterfaceIcon name="up" />
-        </button>
-        <button
-          type="button"
-          className="nav-link grid size-9 place-items-center p-0 disabled:opacity-30"
-          disabled={disabled || index === total - 1}
-          aria-label={`Bajar ${project.name}`}
-          onClick={() => move(1)}
-        >
-          <InterfaceIcon name="down" />
-        </button>
-      </div>
-    </li>
-  );
-}
+import { useState } from "react";
+import { OrderDialog, OrderList } from "./order-dialog";
+import { orderById, toggleId, type ProjectGroup } from "./sidebar-projects";
+import type { ViewPreferences } from "./view-preferences";
 
 export function ProjectOrderDialog({
-  projects,
-  save,
+  groups,
+  combined,
+  account,
+  preferences,
   close,
 }: {
-  projects: Project[];
-  save: (ids: string[]) => void;
+  groups: ProjectGroup[];
+  combined: boolean;
+  account: string;
+  preferences: ViewPreferences;
   close: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const [ids, setIds] = useState(() => projects.map(({ id }) => id));
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [announcement, setAnnouncement] = useState("");
-  const ordered = orderProjects(projects, ids);
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+  const [limit, setLimit] = useState(String(preferences.sidebarProjectLimit));
+  const [orders, setOrders] = useState<Record<string, string[]>>({});
+  const [hidden, setHidden] = useState<Record<string, string[]>>({});
+  const [spaceOrder, setSpaceOrder] = useState<string[]>();
+  const [hiddenSpaces, setHiddenSpaces] = useState(
+    preferences.hiddenSidebarSpaces[account] ?? [],
   );
-  useLayoutEffect(() => {
-    const modal = dialog.current;
-    modal?.showModal();
-    return () => modal?.close();
-  }, []);
-  function move(id: string, targetId: string) {
-    if (saving || id === targetId) return;
-    const next = moveProject(ordered, id, targetId);
-    setIds(next.map(({ id }) => id));
-    const position = next.findIndex((project) => project.id === id);
-    if (position >= 0)
-      setAnnouncement(
-        `${next[position].name}: posición ${position + 1} de ${next.length}.`,
+  function projectList(group: ProjectGroup) {
+    if (!group.projects.length)
+      return (
+        <p className="p-2 text-sm text-muted">
+          No hay proyectos en este espacio.
+        </p>
       );
+    const ids =
+      hidden[group.id] ?? preferences.hiddenSidebarProjects[group.id] ?? [];
+    return (
+      <OrderList
+        label={`Proyectos de ${group.name}`}
+        entries={orderById(group.projects, orders[group.id] ?? [])}
+        hidden={ids}
+        toggle={(id) => setHidden({ ...hidden, [group.id]: toggleId(ids, id) })}
+        reorder={(order) => setOrders({ ...orders, [group.id]: order })}
+      />
+    );
   }
+
   return (
-    <Dialog
-      ref={dialog}
-      aria-labelledby={titleId}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(34rem,calc(100%-2rem))] overflow-y-auto rounded-xl border border-line bg-paper p-4 text-foreground shadow-xl backdrop:bg-black/35 sm:p-5"
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!saving) close();
+    <OrderDialog
+      title="Reordenar proyectos"
+      description={
+        (combined
+          ? "Despliega cada espacio para organizar sus proyectos. "
+          : "") +
+        "Arrastra o usa las flechas para ordenar. El orden de los proyectos se refleja en Inicio. El ojo solo cambia la visibilidad en la barra lateral."
+      }
+      close={close}
+      save={() => {
+        preferences.save({
+          sidebarProjectLimit: Number(limit),
+          projectOrder: { ...preferences.projectOrder, ...orders },
+          hiddenSidebarProjects: {
+            ...preferences.hiddenSidebarProjects,
+            ...hidden,
+          },
+          ...(combined && {
+            hiddenSidebarSpaces: {
+              ...preferences.hiddenSidebarSpaces,
+              [account]: hiddenSpaces,
+            },
+          }),
+          ...(spaceOrder && {
+            sidebarSpaceOrder: {
+              ...preferences.sidebarSpaceOrder,
+              [account]: spaceOrder,
+            },
+          }),
+        });
       }}
     >
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 id={titleId} className="text-lg font-semibold">
-          Reordenar proyectos
-        </h2>
-        <CloseDialogButton onClick={close} disabled={saving} />
+      <label className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-panel px-3 py-2 text-sm">
+        <span>
+          Proyectos visibles por espacio
+          <span className="mt-1 block text-xs text-muted">
+            Usa 0 para mostrar todos los que no hayas ocultado.
+          </span>
+        </span>
+        <input
+          type="number"
+          min={0}
+          max={50}
+          step={1}
+          required
+          className="field w-20 shrink-0"
+          value={limit}
+          onChange={(event) => setLimit(event.target.value)}
+        />
+      </label>
+      <div className="max-h-[48dvh] min-w-0 overflow-y-auto p-1">
+        {combined ? (
+          <OrderList
+            label="Orden de los espacios"
+            entries={orderById(groups, spaceOrder ?? []).map((group) => ({
+              id: group.id,
+              name: group.name,
+              projects: projectList(group),
+            }))}
+            hidden={hiddenSpaces}
+            toggle={(id) => setHiddenSpaces(toggleId(hiddenSpaces, id))}
+            reorder={setSpaceOrder}
+          />
+        ) : (
+          groups[0] && projectList(groups[0])
+        )}
       </div>
-      <p className="mb-4 text-sm text-muted">
-        Arrastra un proyecto o usa las flechas para cambiar su posición. Este
-        orden se aplica a la barra lateral y a Inicio en este dispositivo.
-      </p>
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        accessibility={{
-          screenReaderInstructions: {
-            draggable:
-              "Para reordenar con el teclado, utiliza los botones Subir y Bajar de cada proyecto.",
-          },
-        }}
-        onDragEnd={({ active, over }) => {
-          if (over) move(String(active.id), String(over.id));
-        }}
-      >
-        <ol
-          aria-label="Orden de los proyectos"
-          className="grid max-h-[55dvh] min-w-0 gap-2 overflow-y-auto p-1"
-        >
-          {ordered.map((project, index) => (
-            <ProjectOrderRow
-              key={project.id}
-              project={project}
-              index={index}
-              total={ordered.length}
-              disabled={saving}
-              move={(offset) => {
-                const target = ordered[index + offset];
-                if (target) move(project.id, target.id);
-              }}
-            />
-          ))}
-        </ol>
-      </DndContext>
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          {error}
-        </p>
-      )}
-      <div className="mt-4 flex justify-end gap-2">
-        <Button
-          type="button"
-          className="border border-line bg-paper text-foreground hover:bg-panel"
-          disabled={saving}
-          onClick={close}
-        >
-          Cancelar
-        </Button>
-        <Button
-          type="button"
-          disabled={saving}
-          onClick={() => {
-            setSaving(true);
-            setError("");
-            try {
-              save(ordered.map(({ id }) => id));
-              close();
-            } catch (cause) {
-              setError(
-                cause instanceof Error
-                  ? cause.message
-                  : "No se pudo guardar el orden.",
-              );
-              setSaving(false);
-            }
-          }}
-        >
-          {saving ? "Guardando…" : "Guardar orden"}
-        </Button>
-      </div>
-    </Dialog>
+    </OrderDialog>
   );
 }

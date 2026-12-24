@@ -15,6 +15,7 @@ export const dashboardWidgetIds = [
   "today",
   "in-progress",
   "agenda",
+  "routines",
   "calendar",
 ] as const;
 export type DashboardWidgetId = (typeof dashboardWidgetIds)[number];
@@ -26,7 +27,10 @@ const defaultDashboardWidgets: DashboardWidgetId[] = [
 ];
 
 export const workspaceViews = [
-  ...inboxes.map(({ id, label }) => ({ id, label: `Tareas / ${label}` })),
+  ...inboxes.map(({ id, label }) => ({
+    id,
+    label: id === "today" ? label : `Tareas / ${label}`,
+  })),
   { id: "routines", label: "Rutinas" },
   { id: "events", label: "Eventos" },
   { id: "board", label: "Tablero" },
@@ -44,6 +48,32 @@ export type CloudScope = "project" | "account";
 
 const storageKey = "organify.view-preferences";
 
+function idLists(value: unknown): Record<string, string[]> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, ids]) => Array.isArray(ids))
+      .map(([key, ids]) => [
+        key,
+        [
+          ...new Set(
+            (ids as unknown[]).filter(
+              (id): id is string => typeof id === "string",
+            ),
+          ),
+        ],
+      ]),
+  );
+}
+
+function widgetIds(value: unknown): DashboardWidgetId[] {
+  return Array.isArray(value)
+    ? value.filter((id): id is DashboardWidgetId =>
+        dashboardWidgetIds.includes(id),
+      )
+    : [];
+}
+
 export function readPreferences() {
   let saved: Record<string, unknown> | null = null;
   try {
@@ -52,12 +82,16 @@ export function readPreferences() {
     // Use defaults if the stored preferences cannot be read.
   }
   const savedWidgets = Array.isArray(saved?.dashboardWidgets)
-    ? saved.dashboardWidgets.filter(
-        (widget): widget is DashboardWidgetId =>
-          typeof widget === "string" &&
-          dashboardWidgetIds.includes(widget as DashboardWidgetId),
-      )
-    : [...defaultDashboardWidgets];
+    ? widgetIds(saved.dashboardWidgets)
+    : defaultDashboardWidgets;
+  // Older preferences store just the visible modules, in display order.
+  const dashboardWidgetOrder = [
+    ...new Set([
+      ...widgetIds(saved?.dashboardWidgetOrder),
+      ...savedWidgets,
+      ...dashboardWidgetIds,
+    ]),
+  ];
 
   const savedView =
     workspaceViews.find(({ id }) => id === saved?.workspaceView)?.id ?? "all";
@@ -78,6 +112,7 @@ export function readPreferences() {
     cloudScope,
     dismissedCloudIntro: saved?.dismissedCloudIntro === true,
     detectDates: saved?.detectDates === true,
+    hideCalendarWorkspaceNames: saved?.hideCalendarWorkspaceNames !== false,
     hideTaskTags: saved?.hideTaskTags === true,
     showConfirmations: saved?.showConfirmations !== false,
     editAfterCreate: saved?.editAfterCreate === true,
@@ -98,34 +133,20 @@ export function readPreferences() {
       saved.sidebarProjectLimit <= 50
         ? saved.sidebarProjectLimit
         : 0,
-    projectOrder: Object.fromEntries(
-      Object.entries({
-        ...(saved?.sidebarFeaturedProjects &&
-        typeof saved.sidebarFeaturedProjects === "object" &&
-        !Array.isArray(saved.sidebarFeaturedProjects)
-          ? saved.sidebarFeaturedProjects
-          : {}),
-        ...(saved?.projectOrder &&
-        typeof saved.projectOrder === "object" &&
-        !Array.isArray(saved.projectOrder)
-          ? saved.projectOrder
-          : {}),
-      })
-        .filter(([, ids]) => Array.isArray(ids))
-        .map(([space, ids]) => [
-          space,
-          [
-            ...new Set(
-              (ids as unknown[]).filter(
-                (id): id is string => typeof id === "string",
-              ),
-            ),
-          ],
-        ]),
-    ) as Record<string, string[]>,
+    projectOrder: {
+      ...idLists(saved?.sidebarFeaturedProjects),
+      ...idLists(saved?.projectOrder),
+    },
+    hiddenSidebarProjects: idLists(saved?.hiddenSidebarProjects),
+    sidebarSpaceOrder: idLists(saved?.sidebarSpaceOrder),
+    hiddenSidebarSpaces: idLists(saved?.hiddenSidebarSpaces),
+    collapsedSidebarSpaces: idLists(saved?.collapsedSidebarSpaces),
     preserveWorkspaceRoute: saved?.preserveWorkspaceRoute !== false,
     workspaceView,
-    dashboardWidgets: [...new Set(savedWidgets)],
+    dashboardWidgetOrder,
+    dashboardWidgets: dashboardWidgetOrder.filter((id) =>
+      savedWidgets.includes(id),
+    ),
     dashboardWorkspaceRows:
       [0, 1, 2, 3, 4, 5].find(
         (rows) => rows === saved?.dashboardWorkspaceRows,

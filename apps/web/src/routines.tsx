@@ -23,6 +23,7 @@ import {
   RenameDialog,
 } from "./app-overlays";
 import { InterfaceIcon } from "./interface-icon";
+import { Checklist, checkedCount, routineEntries } from "./routine-checklist";
 import { DuplicateMenu } from "./duplicate-menu";
 import { ProjectSelect } from "./task-controls";
 import {
@@ -62,10 +63,6 @@ function periodLabel(cycle: RoutineCycle, history = false) {
     : format.formatRange(start, last);
 }
 
-function checkedCount(cycle: RoutineCycle) {
-  return cycle.steps.filter(({ id }) => cycle.checked.has(id)).length;
-}
-
 function streakLabel(streak: number, frequency: RoutineFrequency) {
   if (frequency === "weekly")
     return streak === 1 ? "1 semana seguida" : `${streak} semanas seguidas`;
@@ -85,32 +82,6 @@ function RoutineProgressBar({ cycle }: { cycle: RoutineCycle }) {
         {count} de {cycle.steps.length} pasos
       </span>
     </span>
-  );
-}
-
-function Checklist({
-  cycle,
-  busy,
-  onCheck,
-}: {
-  cycle: RoutineCycle;
-  busy: boolean;
-  onCheck: (id: string, checked: boolean) => void;
-}) {
-  return (
-    <div className="routine-checklist">
-      {cycle.steps.map(({ id, label }) => (
-        <label className="routine-step" key={id}>
-          <input
-            type="checkbox"
-            checked={cycle.checked.has(id)}
-            disabled={busy}
-            onChange={(event) => onCheck(id, event.currentTarget.checked)}
-          />
-          <span>{label}</span>
-        </label>
-      ))}
-    </div>
   );
 }
 
@@ -338,7 +309,7 @@ function RoutineEditor({
           >
             Cancelar
           </Button>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" data-quick-save disabled={busy}>
             {entry ? "Guardar cambios" : "Crear rutina"}
           </Button>
         </div>
@@ -491,6 +462,7 @@ function RoutineDetail({
 
 export function RoutinesWorkspace({
   mode,
+  workspaceName,
   routines,
   projects,
   projectId,
@@ -501,6 +473,7 @@ export function RoutinesWorkspace({
   bindings,
 }: {
   mode: "today" | "routines";
+  workspaceName?: string;
   routines: Routine[];
   projects: Project[];
   projectId?: string;
@@ -515,18 +488,18 @@ export function RoutinesWorkspace({
   const [expanded, setExpanded] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const entries = routines
-    .filter((routine) => !projectId || routine.projectId === projectId)
-    .map((routine) => ({ routine, ...routineProgress(routine, now) }));
-  const active = entries.filter(
-    ({ cycle, started }) => started && !cycle.paused,
+  const {
+    entries,
+    active,
+    pending: today,
+  } = routineEntries(
+    routines.filter((routine) => !projectId || routine.projectId === projectId),
+    now,
   );
   const ordered = [...entries].sort(
     (a, b) => Number(a.cycle.paused) - Number(b.cycle.paused),
   );
-  const today = [...active].sort(
-    (a, b) => Number(a.cycle.complete) - Number(b.cycle.complete),
-  );
+  const todayTitle = useId();
   const selected = entries.find(({ routine }) => routine.id === selectedId);
   const actionRoutine =
     action &&
@@ -678,20 +651,19 @@ export function RoutinesWorkspace({
   );
 
   if (mode === "today") {
-    if (!active.length) return null;
+    if (!today.length) return null;
     return (
-      <section className="today-routines" aria-labelledby="today-routine-title">
+      <section className="today-routines" aria-labelledby={todayTitle}>
         <div className="routine-summary">
           <span className="routine-symbol">
             <InterfaceIcon name="sparkles" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 id="today-routine-title" className="text-sm font-semibold">
-              Rutinas de hoy
+            <h2 id={todayTitle} className="text-sm font-semibold">
+              Rutinas pendientes{workspaceName && ` · ${workspaceName}`}
             </h2>
             <p className="text-xs text-muted">
-              {active.filter(({ cycle }) => cycle.complete).length} de{" "}
-              {active.length} completadas
+              {active.length - today.length} de {active.length} completadas
             </p>
           </div>
           <button
@@ -721,9 +693,7 @@ export function RoutinesWorkspace({
                   <span className="min-w-0 flex-1 font-medium wrap-anywhere">
                     {routine.name}
                   </span>
-                  <span
-                    className={cycle.complete ? "text-success" : "text-muted"}
-                  >
+                  <span className="text-muted">
                     {checkedCount(cycle)} de {cycle.steps.length}
                   </span>
                   <InterfaceIcon

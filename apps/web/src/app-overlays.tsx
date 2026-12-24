@@ -870,6 +870,25 @@ export function AppControls({
                     <input
                       type="checkbox"
                       className="mt-0.5 accent-primary"
+                      checked={viewPreferences.hideCalendarWorkspaceNames}
+                      onChange={(e) =>
+                        viewPreferences.save({
+                          hideCalendarWorkspaceNames: e.target.checked,
+                        })
+                      }
+                    />
+                    <span>
+                      Ocultar nombres de espacios en el calendario
+                      <span className="mt-1 block text-xs text-muted">
+                        Se aplica a las tareas y los eventos de «Todos los
+                        espacios».
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 accent-primary"
                       checked={viewPreferences.showConfirmations}
                       onChange={(e) =>
                         viewPreferences.save({

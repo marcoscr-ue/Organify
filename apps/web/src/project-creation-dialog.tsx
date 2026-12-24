@@ -8,12 +8,20 @@ import { AppearanceFields } from "./appearance-fields";
 export function ProjectCreationDialog({
   save,
   close,
+  spaces,
 }: {
-  save: (name: string, color: string, appearance: Appearance) => Promise<void>;
+  spaces?: { id: string; name: string }[];
+  save: (
+    name: string,
+    color: string,
+    appearance: Appearance,
+    spaceId?: string,
+  ) => Promise<void>;
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const [spaceId, setSpaceId] = useState("");
   const [name, setName] = useState("");
   const [color, setColor] = useState("#315abb");
   const [appearance, setAppearance] = useState<Appearance>({});
@@ -50,7 +58,7 @@ export function ProjectCreationDialog({
           setSaving(true);
           setError("");
           try {
-            await save(name.trim(), color, appearance);
+            await save(name.trim(), color, appearance, spaceId);
             close();
           } catch (cause) {
             setError(
@@ -73,6 +81,25 @@ export function ProjectCreationDialog({
             onChange={(event) => setName(event.target.value)}
           />
         </label>
+        {spaces && (
+          <label className="grid gap-1 text-sm">
+            Espacio de trabajo
+            <select
+              className="field"
+              required
+              disabled={saving}
+              value={spaceId}
+              onChange={(e) => setSpaceId(e.target.value)}
+            >
+              <option value="">Elige un espacio</option>
+              {spaces.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="flex items-center gap-3 text-sm">
           <input
             type="color"
