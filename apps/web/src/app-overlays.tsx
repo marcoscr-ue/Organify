@@ -5,13 +5,24 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
   type RefObject,
 } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Button } from "@/components/ui/button";
-import { version as desktopVersion } from "../../desktop/package.json";
 import { appVersion } from "./app-version";
+import { readActiveAccount } from "./account-databases";
+import {
+  automaticNotesEnabled,
+  claimUpdateNotes,
+  hadInstallation,
+  releaseForVersion,
+  setAutomaticNotes,
+  subscribeToAutomaticNotes,
+} from "./startup-notes";
+import { rememberGreeting, shouldGreet } from "./christmas";
+import christmasBanner from "./christmas-banner.svg";
 import {
   DesktopPreference,
   ExperimentalUpdates,
@@ -361,16 +372,16 @@ function ReleaseChanges({ release }: { release: Release }) {
           return (
             <li
               key={text}
-              className="group grid grid-cols-[5rem_1.5rem_minmax(0,1fr)] items-start"
+              className="group grid items-start gap-y-1.5 sm:grid-cols-[5rem_1.5rem_minmax(0,1fr)]"
             >
               <span
-                className={`rounded-full px-1 py-0.5 text-center text-xs font-medium ${badge}`}
+                className={`w-20 rounded-full px-1 py-0.5 text-center text-xs font-medium ${badge}`}
               >
                 {label}
               </span>
               <span
                 aria-hidden="true"
-                className="relative w-px justify-self-center self-stretch bg-line"
+                className="relative hidden w-px justify-self-center self-stretch bg-line sm:block"
               >
                 <span
                   className={`absolute top-2.5 left-1/2 size-2 -translate-1/2 rounded-full ${dot}`}
@@ -385,39 +396,99 @@ function ReleaseChanges({ release }: { release: Release }) {
   );
 }
 
-const skipUpdateNotesKey = "organify.hide-automatic-release-notes";
+const previousInstallation =
+  import.meta.env.PROD && !window.__TAURI__
+    ? hadInstallation(readActiveAccount().database)
+    : undefined;
 
-export function AutomaticReleaseNotes() {
+export function StartupDialog({ season }: { season?: number }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const headingId = useId();
+  // Only greet on entry, never in the middle of a session or when changing settings.
+  const [entrySeason] = useState(season);
+  const [announcement, setAnnouncement] = useState<{
+    greeting: boolean;
+    notes?: Release;
+  }>();
   const [skip, setSkip] = useState(false);
-  const release = releases.find(
-    (entry) => entry.version === desktopVersion.split("-")[0],
-  );
 
   useEffect(() => {
     const core = window.__TAURI__?.core;
-    if (!import.meta.env.PROD || !core) return;
     let active = true;
-    void core
-      .invoke("pending_release_notes", { dismiss: false })
-      .then((pending) => {
-        if (!active || pending !== true) return;
-        if (!release || localStorage.getItem(skipUpdateNotesKey) === "true") {
-          return core.invoke("pending_release_notes", { dismiss: true });
+    let notes: Release | undefined;
+    let existing = false;
+
+    function present() {
+      // Check and mark the version once even if two PWA tabs start together.
+      if (previousInstallation && navigator.locks) {
+        void navigator.locks
+          .request("organify-startup-notes", show)
+          .catch(() => show());
+      } else show();
+    }
+
+    function show() {
+      if (!active || document.querySelector("dialog[open]")) return;
+      document.removeEventListener("close", present, true);
+      if (previousInstallation) {
+        try {
+          notes = claimUpdateNotes(appVersion(), existing);
+        } catch (error) {
+          console.error("No se pudo registrar la versión abierta.", error);
         }
-        dialog.current?.showModal();
-      })
+      }
+      const greeting = shouldGreet(entrySeason);
+      if (greeting || notes) setAnnouncement({ greeting, notes });
+    }
+
+    async function prepare() {
+      if (previousInstallation) {
+        existing = await previousInstallation;
+        return;
+      }
+      if (!import.meta.env.PROD || !core) return;
+      const pending = await core.invoke("pending_release_notes", {
+        dismiss: false,
+      });
+      if (!active || pending !== true) return;
+      if (automaticNotesEnabled()) {
+        notes = releaseForVersion(appVersion());
+      }
+      if (!notes) await core.invoke("pending_release_notes", { dismiss: true });
+    }
+
+    void prepare()
       .catch((error: unknown) =>
         console.error("No se pudieron abrir las notas de lanzamiento.", error),
-      );
+      )
+      .then(() => {
+        if (!active) return;
+        document.addEventListener("close", present, true);
+        present();
+      });
     return () => {
       active = false;
+      document.removeEventListener("close", present, true);
     };
-  }, [release]);
+  }, [entrySeason]);
+
+  useLayoutEffect(() => {
+    if (!announcement || !dialog.current) return;
+    dialog.current.showModal();
+    if (announcement.greeting && entrySeason !== undefined)
+      rememberGreeting(entrySeason);
+  }, [announcement, entrySeason]);
 
   function acknowledge() {
-    if (skip) localStorage.setItem(skipUpdateNotesKey, "true");
+    setAnnouncement(undefined);
+    if (!announcement?.notes) return;
+    if (skip) {
+      try {
+        setAutomaticNotes(false);
+      } catch {
+        // Closing the dialog still works if storage is full.
+      }
+    }
     void window.__TAURI__?.core
       .invoke("pending_release_notes", { dismiss: true })
       .catch((error: unknown) =>
@@ -425,37 +496,79 @@ export function AutomaticReleaseNotes() {
       );
   }
 
-  if (!release) return null;
+  if (!announcement) return null;
+  const { greeting, notes } = announcement;
+  const close = () => dialog.current?.close();
   return (
     <Dialog
       ref={dialog}
       aria-labelledby={headingId}
       onClose={acknowledge}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(42rem,calc(100%-2rem))] overflow-y-auto rounded-xl border border-line bg-paper text-foreground shadow-xl backdrop:bg-black/35"
+      className={`${dialogClass} ${notes ? "w-[min(42rem,calc(100%-2rem))]" : "w-[min(30rem,calc(100%-2rem))]"}`}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
-        <h2 id={headingId} className="text-lg font-semibold">
-          Notas de lanzamiento
-        </h2>
-        <CloseDialogButton onClick={() => dialog.current?.close()} />
-      </div>
-      <div className="p-5">
-        <ReleaseChanges release={release} />
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
-        <label className="flex items-center gap-2 text-sm text-muted">
-          <input
-            type="checkbox"
-            className="accent-primary"
-            checked={skip}
-            onChange={(event) => setSkip(event.target.checked)}
-          />
-          No mostrar de nuevo
-        </label>
-        <Button type="button" onClick={() => dialog.current?.close()}>
-          Cerrar
-        </Button>
-      </div>
+      {greeting && (
+        <>
+          <div className="relative">
+            <img
+              src={christmasBanner}
+              width={960}
+              height={384}
+              alt=""
+              className="w-full"
+            />
+            <div className="absolute top-2 right-2 rounded-full bg-paper">
+              <CloseDialogButton onClick={close} />
+            </div>
+          </div>
+          <div className="px-6 py-6 text-center">
+            <h2
+              id={headingId}
+              className="text-2xl font-extrabold tracking-tight text-accent-ink"
+            >
+              ¡Felices fiestas!
+            </h2>
+            <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-balance">
+              Entre tantos planes, guarda un hueco para ti y para quienes más
+              quieres. Gracias por compartir tu día a día con Organify.
+            </p>
+            {!notes && (
+              <Button className="mt-6 min-w-32" onClick={close}>
+                ¡Gracias!
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+      {notes && (
+        <>
+          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
+            <h2
+              id={greeting ? undefined : headingId}
+              className="text-lg font-semibold"
+            >
+              Notas de lanzamiento
+            </h2>
+            {!greeting && <CloseDialogButton onClick={close} />}
+          </div>
+          <div className="p-5">
+            <ReleaseChanges release={notes} />
+          </div>
+          <div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-line bg-paper px-4 py-3 sm:px-5">
+            <label className="flex items-center gap-2 text-sm text-muted">
+              <input
+                type="checkbox"
+                className="accent-primary"
+                checked={skip}
+                onChange={(event) => setSkip(event.target.checked)}
+              />
+              Ocultar las notas automáticas
+            </label>
+            <Button type="button" className="shrink-0" onClick={close}>
+              Cerrar
+            </Button>
+          </div>
+        </>
+      )}
     </Dialog>
   );
 }
@@ -704,6 +817,43 @@ function SyncBadge({ status }: { status: SyncStatus }) {
 export type SettingsSection =
   "general" | "shortcuts" | "transfer" | "advanced" | "cloud";
 
+function AutomaticNotesSetting() {
+  const enabled = useSyncExternalStore(
+    subscribeToAutomaticNotes,
+    automaticNotesEnabled,
+  );
+  const [failed, setFailed] = useState(false);
+  return (
+    <label className="flex items-start gap-2 text-sm">
+      <input
+        type="checkbox"
+        className="mt-0.5 accent-primary"
+        checked={enabled}
+        onChange={(event) => {
+          try {
+            setAutomaticNotes(event.target.checked);
+            setFailed(false);
+          } catch {
+            setFailed(true);
+          }
+        }}
+      />
+      <span>
+        Mostrar las notas de lanzamiento automáticamente
+        <span className="mt-1 block text-xs text-muted">
+          Verás las novedades la primera vez que abras Organify después de cada
+          actualización en este dispositivo.
+        </span>
+        {failed && (
+          <span role="alert" className="block text-xs text-danger">
+            No se pudo guardar la preferencia.
+          </span>
+        )}
+      </span>
+    </label>
+  );
+}
+
 export function AppControls({
   settings,
   setSettings,
@@ -827,6 +977,7 @@ export function AppControls({
                   />
                   Mostrar botón flotante para volver arriba
                 </label>
+                <AutomaticNotesSetting />
                 <fieldset className="grid gap-3 rounded-xl border border-line p-4 text-sm">
                   <legend className="px-1 font-semibold">
                     Tareas y confirmaciones
@@ -956,6 +1107,45 @@ export function AppControls({
                     <option value="light">Modo claro</option>
                     <option value="dark">Modo oscuro</option>
                   </select>
+                </label>
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 accent-primary"
+                    checked={viewPreferences.christmasDecorations}
+                    onChange={(event) =>
+                      viewPreferences.save({
+                        christmasDecorations: event.target.checked,
+                      })
+                    }
+                  />
+                  <span>
+                    Decoración de Navidad
+                    <span className="mt-1 block text-xs text-muted">
+                      Del 15 de diciembre al 13 de enero, muestra guirnaldas en
+                      el logo y nieve en la cabecera de este dispositivo.
+                    </span>
+                  </span>
+                </label>
+                <label className="ml-5 flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 accent-primary"
+                    checked={viewPreferences.reduceChristmasMotion}
+                    disabled={!viewPreferences.christmasDecorations}
+                    onChange={(event) =>
+                      viewPreferences.save({
+                        reduceChristmasMotion: event.target.checked,
+                      })
+                    }
+                  />
+                  <span>
+                    Reducir movimiento
+                    <span className="mt-1 block text-xs text-muted">
+                      Mantiene fijas las luces y el paisaje de Navidad. También
+                      se respeta la reducción de movimiento del sistema.
+                    </span>
+                  </span>
                 </label>
                 <label className="flex items-start gap-2 text-sm">
                   <input

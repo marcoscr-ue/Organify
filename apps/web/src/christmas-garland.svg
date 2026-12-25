@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="animated" viewBox="0 0 2172 724">
+  <style>
+    #animated:target .lights { animation: twinkle 1.6s ease-in-out infinite alternate; }
+    #animated:target .lights.even { animation-direction: alternate-reverse; }
+    @keyframes twinkle {
+      from { opacity: .35; }
+      to { opacity: 1; }
+    }
+  </style>
+  <!-- Match the logo's native coordinates. Gaps in the wire pass behind the strokes. -->
+  <defs>
+    <linearGradient id="velvet" x2=".3" y2="1">
+      <stop stop-color="#ff6470"/>
+      <stop offset=".35" stop-color="#f71c40"/>
+      <stop offset=".8" stop-color="#ca0d33"/>
+      <stop offset="1" stop-color="#91082a"/>
+    </linearGradient>
+    <linearGradient id="snow" x2="0" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".45" stop-color="#f5fdff"/>
+      <stop offset="1" stop-color="#a8d7ff"/>
+    </linearGradient>
+    <radialGradient id="pom" cx=".35" cy=".25" r=".75">
+      <stop stop-color="white"/>
+      <stop offset=".5" stop-color="#effaff"/>
+      <stop offset="1" stop-color="#a0c9ff"/>
+    </radialGradient>
+    <radialGradient id="glow">
+      <stop stop-color="white"/>
+      <stop offset=".22" stop-color="white" stop-opacity=".7"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="halo" maskUnits="userSpaceOnUse" x="-80" y="-80" width="160" height="160">
+      <circle r="56" fill="url(#glow)"/>
+    </mask>
+    <g id="light">
+      <circle r="56" mask="url(#halo)" opacity=".55"/>
+      <ellipse rx="15" ry="19" stroke="#12214c" stroke-opacity=".22" stroke-width="4"/>
+      <ellipse cx="-4" cy="-5" rx="6" ry="9" fill="#fff" opacity=".95"/>
+    </g>
+    <path id="wire" d="
+      M241 368C223 409 315 410 296 452
+      M516 448C499 414 592 416 580 369 Q587 394 596 415
+      M595 456C575 419 675 429 669 380
+      M668 501Q706 531 734 458
+      M733 465C721 430 790 446 812 395
+      M881 450C868 419 963 428 954 384
+      M882 531C901 514 953 527 952 472Q964 499 979 493
+      M979 493Q990 508 1030 473
+      M1094 452C1080 414 1166 423 1160 385Q1169 413 1177 419
+      M1178 480C1161 437 1252 454 1248 408
+      M1247 421Q1274 363 1312 410
+      M1312 466C1303 435 1399 445 1382 396Q1390 378 1402 378
+      M1402 417C1386 376 1481 397 1474 350
+      M1402 499C1388 458 1482 465 1474 421Q1492 404 1508 410
+      M1507 458C1494 423 1594 424 1579 380
+      M1580 505Q1628 536 1665 436
+      M1659 435C1646 409 1724 407 1717 376
+      M1744 446C1737 414 1856 418 1852 378
+      Q1903 359 1904 430T1913 548"/>
+    <path id="ice" d="M0 0Q15 6 22 3L29 37L38 4L55 7L65 67L77 6L94 1Q60-9 37-3Z"/>
+  </defs>
+
+  <!-- Santa hat over the checkmark -->
+  <path d="M133 290Q123 151 245 68C350-5 398 17 467 109Q517 170 532 245L244 290Q246 219 281 146Q196 180 157 291Z"
+        fill="url(#velvet)" stroke="#b10e34" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M251 245Q257 177 303 119Q245 138 201 189Q250 157 269 153Z" fill="#90092a"/>
+  <path d="M191 139Q336-16 408 79Q329 26 191 139M325 176Q414 126 486 187Q411 152 325 176" fill="#ff7984"/>
+  <path d="M243 251Q337 156 495 203Q524 210 529 238Q393 189 243 251" fill="#a30429"/>
+  <g stroke="#82acd9" stroke-width="7" stroke-linejoin="round">
+    <path d="M230 283Q226 256 258 238Q264 219 300 214Q322 192 357 198Q381 183 423 191Q457 181 481 196Q520 191 535 212Q566 218 563 250Q564 282 534 285Q521 295 492 282Q472 285 451 277Q424 284 401 276Q373 286 346 283Q319 299 299 297Q284 312 263 309Q229 332 230 283Z" fill="url(#snow)"/>
+    <path d="M90 254Q92 231 124 234Q151 218 172 246Q201 251 197 282Q215 314 186 332Q174 360 143 352Q114 369 93 343Q59 339 66 302Q48 273 90 254Z" fill="url(#pom)"/>
+  </g>
+
+  <!-- Snow follows the individual letter tops and the Beta badge. -->
+  <g fill="url(#snow)" stroke="#81b5ec" stroke-width="6" stroke-linejoin="round">
+    <path d="M592 357Q592 319 610 319Q628 291 660 320Q685 294 710 304Q738 300 746 335Q745 352 711 345Q681 343 666 359Q656 365 641 350Q619 343 606 360Q595 372 592 357Z"/>
+    <path d="M748 366Q755 327 784 325Q801 298 838 304Q864 296 890 322Q916 294 938 314Q962 325 955 355Q948 366 927 351Q918 345 902 354Q882 363 874 352Q814 327 767 370Q746 384 748 366Z"/>
+    <path d="M979 350Q983 318 1017 316Q1035 298 1060 304Q1094 285 1123 316Q1147 313 1156 356Q1153 376 1132 359Q1097 337 1064 345Q1034 335 1002 358Q977 371 979 350Z"/>
+    <path d="M1175 350Q1176 317 1200 316Q1221 296 1243 324Q1265 317 1281 306Q1308 288 1337 309Q1371 306 1382 359Q1376 375 1353 354Q1302 331 1250 360Q1237 367 1220 349Q1199 346 1185 361Q1173 368 1175 350Z"/>
+    <path d="M1401 265Q1398 243 1421 235Q1437 208 1458 235Q1476 234 1477 262Q1475 275 1455 265Q1430 255 1412 271Q1401 281 1401 265Z"/>
+    <path d="M1515 278Q1514 241 1545 237Q1568 210 1590 226Q1624 216 1635 251Q1641 273 1617 264Q1576 251 1535 284Q1515 298 1515 278Z"/>
+    <path d="M1624 353Q1624 320 1644 318Q1674 287 1692 317Q1713 318 1711 353Q1706 367 1685 348Q1660 340 1640 357Q1625 370 1624 353Z"/>
+    <path d="M1780 356Q1782 324 1801 316Q1818 289 1840 311Q1870 305 1870 349Q1865 365 1847 348Q1826 337 1800 355Q1780 371 1780 356Z"/>
+    <path d="M1653 152Q1671 116 1711 116Q1738 91 1776 111Q1815 82 1856 112Q1887 100 1917 115Q1957 113 1966 151Q1960 166 1934 148Q1888 136 1854 144Q1823 134 1783 144Q1731 133 1676 154Q1651 169 1653 152Z"/>
+    <use href="#ice" x="331" y="571"/>
+    <use href="#ice" x="793" y="629"/>
+    <use href="#ice" x="995" y="539"/>
+    <use href="#ice" x="1638" y="632"/>
+  </g>
+
+  <g fill="none" stroke-linecap="round">
+    <use href="#wire" stroke="#093e38" stroke-width="17"/>
+    <use href="#wire" stroke="#24ab60" stroke-width="9" y="-3"/>
+  </g>
+  <!-- Two interleaved strands, alternating along the wire from left to right. -->
+  <g class="lights">
+    <use href="#light" x="249" y="388" fill="#ff2152"/>
+    <use href="#light" x="599" y="440" fill="#09d7ff"/>
+    <use href="#light" x="709" y="495" fill="#ffbe00"/>
+    <use href="#light" x="932" y="412" fill="#09d7ff"/>
+    <use href="#light" x="995" y="499" fill="#ffbe00"/>
+    <use href="#light" x="1191" y="449" fill="#ff2152"/>
+    <use href="#light" x="1376" y="420" fill="#ffbe00"/>
+    <use href="#light" x="1470" y="363" fill="#ff2152"/>
+    <use href="#light" x="1615" y="504" fill="#3aed75"/>
+    <use href="#light" x="1751" y="432" fill="#09d7ff"/>
+    <use href="#light" x="1908" y="481" fill="#ff2152"/>
+  </g>
+  <g class="lights even">
+    <use href="#light" x="533" y="422" fill="#ffbe00"/>
+    <use href="#light" x="667" y="393" fill="#ff2152"/>
+    <use href="#light" x="789" y="423" fill="#3aed75"/>
+    <use href="#light" x="939" y="489" fill="#ff2152"/>
+    <use href="#light" x="1147" y="406" fill="#09d7ff"/>
+    <use href="#light" x="1283" y="392" fill="#3aed75"/>
+    <use href="#light" x="1409" y="477" fill="#09d7ff"/>
+    <use href="#light" x="1530" y="428" fill="#ffbe00"/>
+    <use href="#light" x="1667" y="414" fill="#ff2152"/>
+    <use href="#light" x="1863" y="379" fill="#ffbe00"/>
+    <use href="#light" x="1914" y="548" fill="#09d7ff"/>
+  </g>
+</svg>

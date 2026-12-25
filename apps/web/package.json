@@ -1,6 +1,6 @@
 {
   "name": "@organify/web",
-  "version": "0.23.1",
+  "version": "0.23.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -24,6 +24,12 @@
     "@organify/storage": "workspace:*",
     "@organify/sync": "workspace:*",
     "@radix-ui/react-slot": "^1.2.3",
+    "@tanstack/react-virtual": "3.15.4",
+    "@tiptap/extension-collaboration": "^3",
+    "@tiptap/pm": "^3",
+    "@tiptap/react": "^3",
+    "@tiptap/starter-kit": "^3",
+    "@tiptap/y-tiptap": "^3",
     "chrono-node": "^2.8.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -31,11 +37,6 @@
     "react-dom": "^19.2.0",
     "rrule": "^2.8.1",
     "tailwind-merge": "^3.4.0",
-    "@tiptap/react": "^3",
-    "@tiptap/pm": "^3",
-    "@tiptap/starter-kit": "^3",
-    "@tiptap/extension-collaboration": "^3",
-    "@tiptap/y-tiptap": "^3",
     "y-protocols": "^1",
     "yjs": "^13.6"
   },

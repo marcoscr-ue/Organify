@@ -1,10 +1,18 @@
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 
 export function Dropdown({
   onToggle,
   onKeyDown,
+  children,
+  renderPanel,
   ...props
-}: ComponentProps<"details">) {
+}: ComponentProps<"details"> & { renderPanel?: () => ReactNode }) {
   const details = useRef<HTMLDetailsElement>(null);
   const [open, setOpen] = useState(false);
 
@@ -44,6 +52,9 @@ export function Dropdown({
           event.currentTarget.querySelector("summary")?.focus();
         }
       }}
-    />
+    >
+      {children}
+      {open && renderPanel?.()}
+    </details>
   );
 }
