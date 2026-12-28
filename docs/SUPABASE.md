@@ -31,7 +31,7 @@ El script incluye en orden todas las migraciones necesarias: sincronización, pr
 3. Introduce el correo electrónico y una contraseña segura, marca **Auto Confirm User** y guarda.
 4. Repite el paso para cualquier otra persona que vaya a usar este proyecto.
 
-*(Esta contraseña sirve solo para iniciar sesión en Supabase; más adelante Organify te pedirá una **frase de cifrado distinta**.)*
+_(Esta contraseña sirve solo para iniciar sesión en Supabase; más adelante Organify te pedirá una **frase de cifrado distinta**.)_
 
 ## 4. Conectar Organify a tu proyecto
 
@@ -83,7 +83,7 @@ Si `cron.job_run_details` ya ha crecido mucho y quieres liberar el espacio al in
 truncate table cron.job_run_details;
 ```
 
-*(Si prefieres conservar las últimas 24 horas, ejecuta primero `delete from cron.job_run_details where end_time < now() - interval '1 day';` y, **en una ejecución aparte** —porque `VACUUM` no admite transacciones—, ejecuta `vacuum full cron.job_run_details;`.)*
+_(Si prefieres conservar las últimas 24 horas, ejecuta primero `delete from cron.job_run_details where end_time < now() - interval '1 day';` y, **en una ejecución aparte** —porque `VACUUM` no admite transacciones—, ejecuta `vacuum full cron.job_run_details;`.)_
 
 ## 6. Mantenimiento útil
 
