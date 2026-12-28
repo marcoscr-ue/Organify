@@ -16,6 +16,18 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    version: "0.24.0",
+    date: "2026-12-28",
+    changes: [
+      introduced(
+        "Limpieza de tareas por lotes (regex): en Comandos o desde el botón Marcadas (N) al marcar tareas, puedes añadir, reemplazar o desmarcar tareas cuyo título coincida con una expresión regular.",
+      ),
+      introduced(
+        "Las tareas marcadas admiten acciones por lotes: asignar o quitar proyecto, mover la fecha (sumando o restando minutos, horas, días, semanas o meses, fijando una fecha o quitándola), cambiar el estado (pendiente, en curso o hecha), añadir o quitar etiquetas del tablero y borrarlas con confirmación.",
+      ),
+    ],
+  },
+  {
     version: "0.23.2",
     date: "2026-12-23",
     changes: [

@@ -45,6 +45,12 @@ import {
   type TaskSource,
   type WorkspaceData,
 } from "./workspace-overview";
+import {
+  buildBatchDateChanges,
+  buildBatchTagChanges,
+  type BatchDateChange,
+} from "./batch-tasks";
+import { BatchTasksDialog } from "./batch-tasks-dialog";
 import { Confirmation } from "./confirmation";
 import { Board } from "./board";
 import { BoardDialog, Tags, TagPicker, type TagProps } from "./task-tags";
@@ -960,6 +966,7 @@ function WorkspaceApp({
     | { ids: Id[]; scope: "done"; recurring: boolean }
   >();
   const [marked, setMarked] = useState<Set<Id>>(new Set());
+  const [batchOpen, setBatchOpen] = useState(false);
   const [projectDeletion, setProjectDeletion] = useState<Project>();
   const [renameId, setRenameId] = useState<Id>();
   const [tagTarget, setTagTarget] = useState<QuickTagTarget>();
@@ -1577,10 +1584,107 @@ function WorkspaceApp({
     viewPreferences.taskSort,
     viewPreferences.taskSortDescending,
   );
-  const markedIds =
-    snapshot?.items
-      .filter((item) => marked.has(item.id))
-      .map((item) => item.id) ?? [];
+  const markedItems =
+    snapshot?.items.filter((item) => marked.has(item.id)) ?? [];
+  const markedIds = markedItems.map((item) => item.id);
+  const markedSources = markedIds
+    .map((id) => taskSource(id))
+    .filter((source): source is TaskSource => Boolean(source));
+  const markedSpaces = overview
+    ? [...new Set(markedSources.map((source) => source.space))]
+    : activeData
+      ? [activeData]
+      : [];
+  const batchMixedSpaces = Boolean(overview && markedSpaces.length > 1);
+  const batchProjects = batchMixedSpaces
+    ? []
+    : (markedSpaces[0]?.snapshot.projects ?? []);
+  const batchTags = batchMixedSpaces
+    ? []
+    : (markedSpaces[0]?.snapshot.tags ?? []);
+
+  async function applyBatchUpdate(
+    apply: (source: TaskSource) => Promise<boolean>,
+    describeSuccess: (updated: number, skipped: number) => string,
+  ) {
+    setError("");
+    const results = await Promise.allSettled(
+      markedSources.map((source) => apply(source)),
+    );
+    const failed = results.filter((result) => result.status === "rejected");
+    const updated = results.filter(
+      (result) => result.status === "fulfilled" && result.value,
+    ).length;
+    const skipped = results.length - failed.length - updated;
+    if (failed.length) {
+      throw new Error(
+        `No se pudieron actualizar ${failed.length} de ${results.length} tareas. Revisa las que quedan antes de volver a intentarlo.`,
+      );
+    }
+    setNotice(describeSuccess(updated, skipped));
+  }
+
+  async function batchAssignProject(nextProjectId: Id | undefined) {
+    await applyBatchUpdate(
+      async (source) => {
+        if (source.item.projectId === nextProjectId) return false;
+        await source.space.repositories.items.update(source.item.id, {
+          projectId: nextProjectId,
+        });
+        return true;
+      },
+      (updated, skipped) =>
+        updated === 0
+          ? "Las tareas marcadas ya tenían ese proyecto."
+          : `${nextProjectId ? "Proyecto asignado" : "Proyecto quitado"} en ${updated} ${updated === 1 ? "tarea" : "tareas"}${skipped ? ` (${skipped} sin cambios)` : ""}.`,
+    );
+  }
+
+  async function batchMoveDate(change: BatchDateChange) {
+    await applyBatchUpdate(
+      async (source) => {
+        const changes = buildBatchDateChanges(source.item, change);
+        if (!changes) return false;
+        await source.space.repositories.items.update(source.item.id, changes);
+        return true;
+      },
+      (updated, skipped) =>
+        updated === 0
+          ? "Ninguna tarea marcada tenía fecha que actualizar."
+          : `${change.mode === "clear" ? "Fecha quitada" : "Fecha actualizada"} en ${updated} ${updated === 1 ? "tarea" : "tareas"}${skipped ? ` (${skipped} sin fecha omitida${skipped === 1 ? "" : "s"})` : ""}.`,
+    );
+  }
+
+  async function batchChangeStatus(nextStatus: Status) {
+    await applyBatchUpdate(
+      async (source) => {
+        if (source.item.status === nextStatus) return false;
+        await source.space.repositories.items.move(source.item.id, nextStatus);
+        return true;
+      },
+      (updated, skipped) =>
+        updated === 0
+          ? `Las tareas marcadas ya estaban en «${statusLabels[nextStatus]}».`
+          : `Estado cambiado a «${statusLabels[nextStatus]}» en ${updated} ${updated === 1 ? "tarea" : "tareas"}${skipped ? ` (${skipped} sin cambios)` : ""}.`,
+    );
+  }
+
+  async function batchChangeTags(action: "add" | "remove", tagIds: Id[]) {
+    await applyBatchUpdate(
+      async (source) => {
+        const nextTags = buildBatchTagChanges(source.item, action, tagIds);
+        if (!nextTags) return false;
+        await source.space.repositories.items.update(source.item.id, {
+          tagIds: nextTags,
+        });
+        return true;
+      },
+      (updated, skipped) =>
+        updated === 0
+          ? "Las tareas marcadas no requerían cambios de etiquetas."
+          : `Etiquetas ${action === "add" ? "añadidas" : "quitadas"} en ${updated} ${updated === 1 ? "tarea" : "tareas"}${skipped ? ` (${skipped} sin cambios)` : ""}.`,
+    );
+  }
   const swipeEnabled = preferences.mobile && preferences.swipeToDelete;
   const swipeHandlers = useTaskSwipe(swipeEnabled, (id) => {
     const item = visible.find((item) => item.id === id);
@@ -1684,6 +1788,11 @@ function WorkspaceApp({
         label: `Abrir proyecto ${name}${overview ? " · " + overview.projects.get(id)?.space.name : ""}`,
         run: () => openProject(id),
       })),
+      {
+        label: "Limpieza de tareas por lotes (regex)",
+        run: () => setBatchOpen(true),
+        disabled: !snapshot,
+      },
       {
         label: "Borrar tareas marcadas",
         run: () => setDeletion({ ids: markedIds, scope: "marked" }),
@@ -2784,6 +2893,17 @@ function WorkspaceApp({
                       </select>
                     </div>
                   </Dropdown>
+                  {markedIds.length > 0 && (
+                    <button
+                      type="button"
+                      className="topbar-button gap-1.5 bg-tint px-2.5 text-accent-ink"
+                      aria-label="Acciones por lotes sobre tareas marcadas"
+                      onClick={() => setBatchOpen(true)}
+                    >
+                      <InterfaceIcon name="check" />
+                      Marcadas ({markedIds.length})
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="topbar-button gap-1.5 px-2.5"
@@ -3122,6 +3242,36 @@ function WorkspaceApp({
       {taskDetail}
       {renameDialog}
       {quickTags}
+      {batchOpen && snapshot && (
+        <BatchTasksDialog
+          items={snapshot.items}
+          markedItems={markedItems}
+          projects={batchProjects}
+          tags={batchTags}
+          mixedSpaces={batchMixedSpaces}
+          onReplaceMarked={(ids) => setMarked(new Set(ids))}
+          onAddMarked={(ids) =>
+            setMarked((current) => new Set([...current, ...ids]))
+          }
+          onRemoveMarked={(ids) => {
+            const remove = new Set(ids);
+            setMarked(
+              (current) =>
+                new Set([...current].filter((id) => !remove.has(id))),
+            );
+          }}
+          onClearMarked={() => setMarked(new Set())}
+          onAssignProject={batchAssignProject}
+          onMoveDate={batchMoveDate}
+          onChangeStatus={batchChangeStatus}
+          onChangeTags={batchChangeTags}
+          onDeleteMarked={() => {
+            setBatchOpen(false);
+            setDeletion({ ids: markedIds, scope: "marked" });
+          }}
+          close={() => setBatchOpen(false)}
+        />
+      )}
       {deleteConfirmation}
       {eventDialog}
 
