@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { compareOps, type Op } from "@organify/core";
 import { createOpCodec } from "@organify/crypto";
 import { decodeDocument, encodeDocument } from "@organify/storage";
@@ -38,7 +39,7 @@ export async function analyzeHistory(
     signal.throwIfAborted();
     for (const entry of page) {
       if (BigInt(entry.cursor) <= BigInt(cursor))
-        throw new Error("Cursor inválido");
+        throw new Error(msg("Invalid cursor"));
       cursor = entry.cursor;
       const op = await codec.open(entry);
       const row = { op, cursor, bytes: size(entry.ciphertext) };
@@ -87,7 +88,7 @@ export async function analyzeHistory(
     // Merge the updates themselves, including pending dependencies and delete sets.
     const updates = rows.map(({ op }) => {
       if (op.kind !== "set" || typeof op.value !== "string")
-        throw new Error("Documento inválido");
+        throw new Error(msg("Invalid document"));
       return decodeDocument(op.value);
     });
     const latest = rows.reduce((a, b) =>
@@ -109,7 +110,7 @@ export async function analyzeHistory(
       rows.reduce((n, r) => n + r.bytes, 0) - size(snapshot.ciphertext);
     if (saved <= 0) continue;
     if (JSON.stringify(await codec.open(snapshot)) !== JSON.stringify(merged))
-      throw new Error("Copia cifrada inválida");
+      throw new Error(msg("Invalid encrypted backup"));
     snapshots.push(snapshot);
     for (const row of rows) discard.push(row.cursor);
     savings += saved;
@@ -186,7 +187,7 @@ export async function compactAccount(
       .setHeader("x-organify-sync-protocol", String(SYNC_PROTOCOL));
     if (error) throw error;
     if (!Number.isSafeInteger(data) || data <= 0)
-      throw new Error("Respuesta de compactación inválida");
+      throw new Error(msg("Invalid compaction response"));
     saved += data;
   }
   return saved;

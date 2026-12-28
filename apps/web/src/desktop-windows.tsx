@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useEffect, useState } from "react";
 import { statuses, type Id, type Inbox, type Status } from "@organify/core";
 import type { CalendarPosition } from "./calendar-view";
@@ -133,7 +134,7 @@ export function FloatButton({
       disabled={disabled}
     >
       <InterfaceIcon name="popout" />
-      Abrir en ventana
+      {msg("Open in window")}
     </button>
   );
 }
@@ -164,12 +165,12 @@ export function DesktopWindowControls() {
   if (!current || !tauri) return null;
   const buttons = [
     {
-      label: "Minimizar a la bandeja del sistema",
+      label: msg("Minimize to system tray"),
       path: "M0 5h10",
       run: () => tauri.core.invoke("minimize_to_tray"),
     },
     {
-      label: maximized ? "Restaurar" : "Maximizar",
+      label: maximized ? msg("Restore") : msg("Maximize"),
       path: maximized ? "M2 2V0h8v8H8M0 2h8v8H0z" : "M0 0h10v10H0z",
       run: async () => {
         await current.toggleMaximize();
@@ -177,7 +178,8 @@ export function DesktopWindowControls() {
       },
     },
     {
-      label: "Cerrar",
+      label: msg("Close"),
+      danger: true,
       path: "m0 0 10 10m0-10L0 10",
       run: () => current.close(),
     },
@@ -185,17 +187,17 @@ export function DesktopWindowControls() {
   return (
     <div
       role="group"
-      aria-label="Controles de ventana"
+      aria-label={msg("Window controls")}
       className="flex shrink-0 self-start"
     >
-      {buttons.map(({ label, path, run }) => (
+      {buttons.map(({ label, path, run, danger }) => (
         <button
           key={label}
           type="button"
           aria-label={label}
           title={label}
           onClick={() => void run().catch(console.error)}
-          className={`grid h-8 w-11 place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${label === "Cerrar" ? "hover:bg-[#c42b1c] hover:text-white" : "hover:bg-foreground/8"}`}
+          className={`grid h-8 w-11 place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${danger ? "hover:bg-[#c42b1c] hover:text-white" : "hover:bg-foreground/8"}`}
         >
           <svg
             aria-hidden="true"
@@ -226,7 +228,7 @@ export function DesktopPreference({
     void window.__TAURI__?.core
       .invoke(command)
       .then((value) => setEnabled(value === true))
-      .catch(() => setError("No se pudo leer el ajuste."));
+      .catch(() => setError(msg("Could not read setting.")));
   }, [command]);
 
   async function update(next: boolean) {
@@ -238,7 +240,7 @@ export function DesktopPreference({
       });
       setEnabled(value === true);
     } catch {
-      setError("No se pudo guardar el ajuste.");
+      setError(msg("Could not save setting."));
     } finally {
       setBusy(false);
     }
@@ -275,9 +277,9 @@ export function ExperimentalUpdates() {
       .invoke("experimental_updates")
       .then((value) => {
         if (typeof value === "boolean") setEnabled(value);
-        else setMessage("Disponible en instalaciones con actualizador.");
+        else setMessage(msg("Available on installations with an updater."));
       })
-      .catch(() => setMessage("No se pudo leer el ajuste."));
+      .catch(() => setMessage(msg("Could not read setting.")));
   }, []);
 
   async function change(next: boolean) {
@@ -289,16 +291,16 @@ export function ExperimentalUpdates() {
       await tauri.core.invoke("experimental_updates", { enabled: next });
       setEnabled(next);
       if (next) {
-        setMessage("Buscando actualizaciones experimentales…");
+        setMessage(msg("Checking for experimental updates…"));
         const installed = await tauri.core.invoke("check_experimental_update");
         setMessage(
           installed
-            ? "Actualización instalada."
-            : "No hay una versión experimental más reciente.",
+            ? msg("Update installed.")
+            : msg("No newer experimental version available."),
         );
       }
     } catch {
-      setMessage("No se pudo completar la operación. Inténtalo de nuevo.");
+      setMessage(msg("Could not complete the operation. Please try again."));
     } finally {
       setChecking(false);
     }
@@ -314,11 +316,10 @@ export function ExperimentalUpdates() {
           disabled={enabled === undefined || checking}
           onChange={(event) => void change(event.target.checked)}
         />
-        Probar actualizaciones experimentales
+        {msg("Try experimental updates")}
       </label>
       <p className="text-muted">
-        Instala la versión preliminar más reciente cuando haya una disponible.
-        La aplicación puede reiniciarse.
+        {msg("Install the latest preview when available. The app may restart.")}
       </p>
       {message && <p role="status">{message}</p>}
     </div>

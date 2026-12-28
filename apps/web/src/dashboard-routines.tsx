@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useId, useState } from "react";
 import type { Routine, RoutineCycle } from "@organify/core";
 import { InterfaceIcon } from "./interface-icon";
@@ -32,7 +33,9 @@ function PendingRoutine({
       );
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : "No se pudo guardar el paso.",
+        cause instanceof Error
+          ? cause.message
+          : msg("Could not save the step."),
       );
     } finally {
       setBusy(false);
@@ -50,12 +53,14 @@ function PendingRoutine({
         <span id={titleId} className="grid min-w-0 flex-1 gap-0.5">
           <span className="font-semibold wrap-anywhere">{routine.name}</span>
           <span className="text-[0.68rem] text-muted wrap-anywhere">
-            {cycle.frequency === "daily" ? "Diaria" : "Semanal"}
+            {cycle.frequency === "daily"
+              ? msg("Daily routine")
+              : msg("Weekly routine")}
             {combined && ` · ${space.name}`}
           </span>
         </span>
         <span className="shrink-0 text-[0.68rem] tabular-nums text-accent-ink">
-          {checkedCount(cycle)} de {cycle.steps.length}
+          {checkedCount(cycle)} {msg("of")} {cycle.steps.length}
         </span>
         <InterfaceIcon
           name="chevron"
@@ -104,20 +109,21 @@ export function RoutineWidget({
           <InterfaceIcon name="sparkles" />
         </div>
         <div className="min-w-0">
-          <h3>Rutinas pendientes</h3>
+          <h3>{msg("Pending routines")}</h3>
           <p aria-live="polite">
-            {pending.length} {pending.length === 1 ? "rutina" : "rutinas"}
+            {pending.length}{" "}
+            {pending.length === 1 ? msg("routine") : msg("routines")}
           </p>
         </div>
       </div>
       {readError ? (
         <p role="alert" className="mt-3 text-xs text-danger">
-          No se pudieron cargar todas las rutinas.
+          {msg("Could not load all routines.")}
         </p>
       ) : (
         loading && (
           <p role="status" className="mt-3 text-xs text-muted">
-            Cargando rutinas…
+            {msg("Loading routines…")}
           </p>
         )
       )}
@@ -137,12 +143,12 @@ export function RoutineWidget({
         !loading &&
         !readError && (
           <p className="dashboard-widget-empty">
-            No tienes rutinas pendientes.
+            {msg("No pending routines.")}
           </p>
         )
       )}
       <button type="button" className="dashboard-widget-link" onClick={onOpen}>
-        Ver rutinas{" "}
+        {msg("View routines")}{" "}
         <InterfaceIcon name="chevron" className="size-3.5 -rotate-90" />
       </button>
     </article>

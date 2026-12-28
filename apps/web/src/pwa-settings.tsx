@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "./interface-icon";
@@ -15,15 +16,16 @@ function InstallSettings() {
     return (
       <div className="grid gap-2 text-sm">
         <p className="text-muted">
-          Instala Organify para abrirla como una app, sin conexión y con avisos
-          en segundo plano.
+          {msg(
+            "Install Organify to work offline and receive background notifications.",
+          )}
         </p>
         <Button
           type="button"
           className="justify-self-start"
           onClick={() => void promptInstall()}
         >
-          Instalar Organify
+          {msg("Install Organify")}
         </Button>
       </div>
     );
@@ -31,9 +33,10 @@ function InstallSettings() {
   if (ios) {
     return (
       <p className="text-sm text-muted">
-        Para instalar Organify en iPhone o iPad, toca <strong>Compartir</strong>{" "}
-        y después <strong>Añadir a pantalla de inicio</strong>. Ábrela desde el
-        icono para recibir avisos con la app cerrada.
+        {msg("To install Organify on iPhone or iPad, tap")}{" "}
+        <strong>{msg("Share")}</strong> {msg("then")}{" "}
+        <strong>{msg("Add to Home Screen")}</strong>
+        {msg(". Open from the icon to receive notifications when closed.")}
       </p>
     );
   }
@@ -46,16 +49,19 @@ function PushSettings() {
 
   let help: string;
   if (availability === "install-required")
-    help =
-      "En iPhone y iPad los avisos con la app cerrada solo funcionan desde la app añadida a la pantalla de inicio.";
+    help = msg(
+      "On iPhone and iPad, background notifications require the app on your home screen.",
+    );
   else if (availability === "unsupported")
-    help = "Este navegador no admite avisos push.";
+    help = msg("This browser doesn't support push notifications.");
   else if (!signedIn)
-    help =
-      "Inicia sesión en Cuenta para recibir los recordatorios aunque Organify esté cerrada.";
+    help = msg(
+      "Sign in under Account to receive reminders when Organify is closed.",
+    );
   else
-    help =
-      "El servidor solo conoce la hora de cada recordatorio. El aviso muestra un texto genérico.";
+    help = msg(
+      "The server only knows each reminder's time. Notifications show generic text.",
+    );
 
   const canToggle = availability === "available" && signedIn && !busy;
   return (
@@ -72,9 +78,11 @@ function PushSettings() {
             else void disablePush();
           }}
         />
-        Recibir recordatorios con la app cerrada
+        {msg("Receive reminders when the app is closed")}
       </label>
-      <p className="text-muted">{busy ? "Configurando avisos push…" : help}</p>
+      <p className="text-muted">
+        {busy ? msg("Setting up push notifications…") : help}
+      </p>
       {error && (
         <p role="alert" className="text-danger">
           {error}
@@ -89,7 +97,7 @@ export function PwaSettings() {
   if (!web) return null;
   return (
     <section className="grid gap-3 border-t border-line pt-4">
-      <h4 className="text-sm font-semibold">App y avisos</h4>
+      <h4 className="text-sm font-semibold">{msg("App and notifications")}</h4>
       <InstallSettings />
       <PushSettings />
     </section>
@@ -105,9 +113,9 @@ export function UpdateBanner() {
       className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 z-40 flex max-w-[calc(100%-2rem)] items-center gap-3 rounded-xl border border-line bg-paper p-3 text-sm shadow-lg"
     >
       <InterfaceIcon name="reset" className="size-4 shrink-0 text-primary" />
-      <span>Hay una versión nueva de Organify.</span>
+      <span>{msg("A new version of Organify is available.")}</span>
       <Button type="button" className="h-8 px-3" onClick={applyUpdate}>
-        Actualizar
+        {msg("Refresh")}
       </Button>
     </div>
   );

@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { createOpCodec } from "@organify/crypto";
 import type {
   MoveBatch,
@@ -53,7 +54,7 @@ export async function commitMove(
     request.destination !== target.id ||
     request.membership !== target.membershipId
   )
-    throw new Error("El destino o tu acceso al espacio ha cambiado.");
+    throw new Error(msg("Destination or workspace access changed."));
   const transfer = source.repositories.transfer;
   const refresh = () =>
     Promise.all([source.engine.syncFresh(), target.engine.syncFresh()]);
@@ -79,7 +80,7 @@ export async function commitMove(
     if (error) throw error;
     await refresh();
     if (await transfer.prepareMove(request))
-      throw new Error("Falta descargar la confirmación del traslado.");
+      throw new Error(msg("Move confirmation hasn't downloaded yet."));
   }
   await transfer.forgetMove(request);
 }
@@ -91,10 +92,12 @@ export function moveError(error: unknown) {
     error && typeof error === "object" && "code" in error
       ? error.code
       : undefined;
-  if (code === "PT409")
-    return "El historial ha cambiado. Sincroniza y vuelve a intentarlo.";
-  if (code === "42501") return "Ya no tienes acceso a uno de los espacios.";
+  if (code === "PT409") return msg("History changed. Sync and try again.");
+  if (code === "42501")
+    return msg("You no longer have access to one workspace.");
   if (code === "PGRST202")
-    return "Falta la migración de traslados en Supabase. Actualiza el servidor para mover tareas.";
+    return msg(
+      "Supabase move migration missing. Update the server to move tasks.",
+    );
   return syncConnectionMessage(error);
 }

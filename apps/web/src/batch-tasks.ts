@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import type { Id, Item, ItemChanges } from "@organify/core";
 import { scheduleChanges } from "./calendar-schedule";
 
@@ -19,11 +20,11 @@ export type BatchDateChange =
   | { mode: "clear" };
 
 export const batchDateUnitLabels: Record<BatchDateUnit, string> = {
-  minutes: "Minutos",
-  hours: "Horas",
-  days: "Días",
-  weeks: "Semanas",
-  months: "Meses",
+  minutes: msg("Minutes"),
+  hours: msg("Hours"),
+  days: msg("Days"),
+  weeks: msg("Weeks"),
+  months: msg("Months"),
 };
 
 export function compileTaskRegex(
@@ -37,8 +38,8 @@ export function compileTaskRegex(
     return {
       error:
         cause instanceof Error
-          ? `Expresión regular inválida: ${cause.message}`
-          : "Expresión regular inválida.",
+          ? msg("Invalid regular expression: {0}", cause.message)
+          : msg("Invalid regular expression."),
     };
   }
 }

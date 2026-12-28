@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { Dialog } from "@/components/ui/dialog";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -46,7 +47,7 @@ export function ProjectCreationDialog({
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 id={titleId} className="text-lg font-semibold">
-          Crear proyecto
+          {msg("Create project")}
         </h2>
         <CloseDialogButton onClick={close} disabled={saving} />
       </div>
@@ -64,14 +65,14 @@ export function ProjectCreationDialog({
             setError(
               cause instanceof Error
                 ? cause.message
-                : "No se pudo crear el proyecto.",
+                : msg("Could not create project."),
             );
             setSaving(false);
           }
         }}
       >
         <label className="grid gap-1 text-sm">
-          Título
+          {msg("Title")}
           <input
             autoFocus
             required
@@ -83,7 +84,7 @@ export function ProjectCreationDialog({
         </label>
         {spaces && (
           <label className="grid gap-1 text-sm">
-            Espacio de trabajo
+            {msg("Workspace")}
             <select
               className="field"
               required
@@ -91,7 +92,7 @@ export function ProjectCreationDialog({
               value={spaceId}
               onChange={(e) => setSpaceId(e.target.value)}
             >
-              <option value="">Elige un espacio</option>
+              <option value="">{msg("Choose a workspace")}</option>
               {spaces.map(({ id, name }) => (
                 <option key={id} value={id}>
                   {name}
@@ -108,7 +109,7 @@ export function ProjectCreationDialog({
             disabled={saving}
             onChange={(event) => setColor(event.target.value)}
           />
-          Color
+          {msg("Color")}
         </label>
         <AppearanceFields
           value={appearance}
@@ -128,10 +129,10 @@ export function ProjectCreationDialog({
             disabled={saving}
             onClick={close}
           >
-            Cancelar
+            {msg("Cancel")}
           </Button>
           <Button type="submit" disabled={saving || !name.trim()}>
-            {saving ? "Creando…" : "Crear proyecto"}
+            {saving ? msg("Creating…") : msg("Create project")}
           </Button>
         </div>
       </form>

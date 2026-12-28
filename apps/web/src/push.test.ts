@@ -89,6 +89,7 @@ describe("recordatorios para push", () => {
 
   async function load() {
     vi.resetModules();
+    await import("./test-spanish");
     return import("./reminders");
   }
 

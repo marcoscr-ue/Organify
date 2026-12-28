@@ -1,3 +1,4 @@
+import { msg, locale } from "./i18n";
 import { Dialog } from "@/components/ui/dialog";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -39,16 +40,20 @@ import {
   type ShortcutBindings,
 } from "./workspace-shortcuts";
 
-const frequencies = { daily: "Diaria", weekly: "Semanal", monthly: "Mensual" };
+const frequencies = {
+  daily: msg("Daily"),
+  weekly: msg("Weekly"),
+  monthly: msg("Monthly"),
+};
 const reminderOptions = [0, 5, 10, 15, 30, 60, 120, 1440, 10080];
 
 function reminderLabel(minutes: number) {
-  if (minutes === 0) return "A la hora del evento";
-  if (minutes === 60) return "1 hora antes";
-  if (minutes === 120) return "2 horas antes";
-  if (minutes === 1440) return "24 horas antes";
-  if (minutes === 10080) return "7 días antes";
-  return `${minutes} minutos antes`;
+  if (minutes === 0) return msg("At event time");
+  if (minutes === 60) return msg("1 hour before");
+  if (minutes === 120) return msg("2 hours before");
+  if (minutes === 1440) return msg("24 hours before");
+  if (minutes === 10080) return msg("7 days before");
+  return msg("{0} minutes before", minutes);
 }
 
 function EventReminderPermission() {
@@ -80,7 +85,9 @@ function EventReminderPermission() {
   return (
     <div className="grid gap-1 text-sm">
       {permission === "unsupported" ? (
-        <p className="text-muted">Este dispositivo no admite avisos locales.</p>
+        <p className="text-muted">
+          {msg("This device doesn't support local notifications.")}
+        </p>
       ) : (
         <button
           type="button"
@@ -94,13 +101,13 @@ function EventReminderPermission() {
                 setMessage(
                   error instanceof Error
                     ? error.message
-                    : "No se pudo activar el aviso.",
+                    : msg("Could not enable notification."),
                 ),
               )
               .finally(() => setRequesting(false));
           }}
         >
-          Permitir avisos en este dispositivo
+          {msg("Allow notifications on this device")}
         </button>
       )}
       {message && (
@@ -111,15 +118,15 @@ function EventReminderPermission() {
     </div>
   );
 }
-const monthLabel = new Intl.DateTimeFormat("es", {
+const monthLabel = new Intl.DateTimeFormat(locale, {
   month: "long",
   year: "numeric",
 });
-const dayLabel = new Intl.DateTimeFormat("es", {
+const dayLabel = new Intl.DateTimeFormat(locale, {
   dateStyle: "medium",
   timeZone: "UTC",
 });
-const timeLabel = new Intl.DateTimeFormat("es", {
+const timeLabel = new Intl.DateTimeFormat(locale, {
   dateStyle: "medium",
   timeStyle: "short",
 });
@@ -138,20 +145,20 @@ function occurrenceLabel({ event, start, end }: EventOccurrence) {
       start === last
         ? dayLabel.format(new Date(start))
         : dayLabel.formatRange(new Date(start), new Date(last));
-    return `${label} · Todo el día`;
+    return msg("{0} · All day", label);
   }
   return timeLabel.formatRange(new Date(start), new Date(end));
 }
 
 function plannedLabel(start: string) {
   const date = dayLabel.format(new Date(start.slice(0, 10)));
-  return start.length > 10 ? `${date} a las ${start.slice(11)}` : date;
+  return start.length > 10 ? msg("{0} at {1}", date, start.slice(11)) : date;
 }
 
 const eventScopes = {
-  single: "Solo este evento",
-  future: "Este evento y los siguientes",
-  series: "Todos los eventos",
+  single: msg("Only this event"),
+  future: msg("This and future events"),
+  series: msg("All events"),
 };
 type EventScope = keyof typeof eventScopes;
 
@@ -227,19 +234,19 @@ export function EventsAgenda({
         Date.parse(value.length === 10 ? value + "T00:00" : value);
       return (
         instant(a.start) - instant(b.start) ||
-        a.event.title.localeCompare(b.event.title, "es")
+        a.event.title.localeCompare(b.event.title, locale)
       );
     },
   );
   return (
     <section
       className={day ? "task-panel mb-5" : "task-panel"}
-      aria-label={day ? "Eventos de hoy" : "Agenda de eventos"}
+      aria-label={day ? msg("Today's events") : msg("Event agenda")}
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         {day ? (
           <h2 className="flex items-center gap-2 font-semibold">
-            <InterfaceIcon name="calendar" /> Eventos de hoy{" "}
+            <InterfaceIcon name="calendar" /> {msg("Today's events")}{" "}
             <span className="task-count">{occurrences.length}</span>
           </h2>
         ) : (
@@ -248,7 +255,7 @@ export function EventsAgenda({
               type="button"
               className="topbar-button size-9"
               onClick={() => shift(-1)}
-              aria-label="Mes anterior"
+              aria-label={msg("Previous month")}
             >
               ‹
             </button>
@@ -262,14 +269,14 @@ export function EventsAgenda({
               type="button"
               className="topbar-button size-9"
               onClick={() => shift(1)}
-              aria-label="Mes siguiente"
+              aria-label={msg("Next month")}
             >
               ›
             </button>
           </div>
         )}
         <Button onClick={createForMonth}>
-          {workspaceName ? "Nuevo evento en Personal" : "Nuevo evento"}
+          {workspaceName ? msg("New event in Personal") : msg("New event")}
         </Button>
       </div>
       {occurrences.length ? (
@@ -314,7 +321,7 @@ export function EventsAgenda({
               </button>
               <DuplicateMenu
                 name={occurrence.event.title}
-                label="Duplicar evento"
+                label={msg("Duplicate event")}
                 duplicate={() => open(occurrence, "duplicate")}
               />
             </li>
@@ -322,7 +329,7 @@ export function EventsAgenda({
         </ul>
       ) : (
         <p className="text-sm text-muted">
-          {day ? "No hay eventos hoy." : "No hay eventos este mes."}
+          {day ? msg("No events today.") : msg("No events this month.")}
         </p>
       )}
     </section>
@@ -444,9 +451,7 @@ export function EventDialog({
       await operation();
     } catch (error) {
       setError(
-        error instanceof Error
-          ? error.message
-          : "No se pudo guardar el evento.",
+        error instanceof Error ? error.message : msg("Could not save event."),
       );
     } finally {
       setBusy(false);
@@ -532,7 +537,7 @@ export function EventDialog({
     };
     if (scope === "series" && input.recurrence && editorEvent.recurrence) {
       if (!isEventSchedule({ timing, recurrence: null })) {
-        setError("Comprueba las fechas y las horas del evento.");
+        setError(msg("Check event dates and times."));
         return Promise.resolve();
       }
       const { timing: changedTiming, ...metadata } = changes;
@@ -591,17 +596,17 @@ export function EventDialog({
     detail: original?.title,
     editor: original
       ? recurring
-        ? `Editar ${eventScopes[scope].toLocaleLowerCase("es")}`
-        : "Editar evento"
-      : "Nuevo evento",
-    "choose-edit": "Editar evento repetible",
-    "choose-delete": "Borrar evento repetible",
+        ? msg("Edit {0}", eventScopes[scope].toLocaleLowerCase(locale))
+        : msg("Edit event")
+      : msg("New event"),
+    "choose-edit": msg("Edit recurring event"),
+    "choose-delete": msg("Delete recurring event"),
     delete: original?.title,
     "confirm-scope": confirmation?.editing
-      ? "Confirmar cambio de programación"
+      ? msg("Confirm schedule change")
       : scope === "series"
-        ? "Borrar toda la serie"
-        : "Borrar este evento y los siguientes",
+        ? msg("Delete entire series")
+        : msg("Delete this and future events"),
   };
 
   return (
@@ -622,7 +627,7 @@ export function EventDialog({
             tabIndex={-1}
             className="wrap-anywhere text-xl font-semibold"
           >
-            {mode === "editor" && copy ? "Duplicar evento" : titles[mode]}
+            {mode === "editor" && copy ? msg("Duplicate event") : titles[mode]}
           </h2>
           <CloseDialogButton onClick={close} disabled={busy} />
         </div>
@@ -630,15 +635,15 @@ export function EventDialog({
           <>
             {scope === "future" && occurrence && (
               <p className="mt-3 text-sm text-muted">
-                Los cambios se aplicarán desde el inicio previsto del{" "}
+                {msg("Changes apply from the scheduled start on")}{" "}
                 {plannedLabel(occurrence.originalStart)}.
               </p>
             )}
             {scope === "series" && (
               <p className="mt-3 text-sm text-muted">
-                Los campos que cambies se aplicarán a toda la serie. Si cambias
-                la fecha de inicio, todas las fechas se desplazarán la misma
-                cantidad de días.
+                {msg(
+                  "Changed fields apply to the entire series. Changing the start date shifts every date by the same number of days.",
+                )}
               </p>
             )}
             <EventEditor
@@ -658,15 +663,16 @@ export function EventDialog({
             />
             {copy && (
               <p className="mt-2 text-sm text-muted">
-                La copia empieza en esta ocurrencia, sin excepciones. Puedes
-                añadir una repetición antes de guardar.
+                {msg(
+                  "The copy starts at this occurrence without exceptions. You can add recurrence before saving.",
+                )}
               </p>
             )}
           </>
         )}
         {(mode === "choose-edit" || mode === "choose-delete") && (
           <div className="mt-4 grid gap-3">
-            <p>¿A qué ocurrencias quieres aplicar el cambio?</p>
+            <p>{msg("Which occurrences should change?")}</p>
             <div className="grid gap-2">
               {(Object.keys(eventScopes) as EventScope[]).map((option) => (
                 <button
@@ -688,7 +694,7 @@ export function EventDialog({
                   setMode("detail");
                 }}
               >
-                Volver
+                {msg("Back")}
               </button>
             </div>
           </div>
@@ -698,11 +704,13 @@ export function EventDialog({
             <p>
               {confirmation.editing
                 ? scope === "series"
-                  ? "Cambiará la programación de estos tramos."
-                  : "Se reemplazará la programación desde las fechas indicadas."
+                  ? msg("The schedule for these segments will change.")
+                  : msg("The schedule will be replaced from the dates shown.")
                 : scope === "series"
-                  ? "Se borrarán todos los tramos de la serie, incluidas las ocurrencias desplazadas."
-                  : "Se retirará la programación desde las fechas indicadas."}
+                  ? msg(
+                      "All segments in the series will be deleted, including moved occurrences.",
+                    )
+                  : msg("The schedule will be removed from the dates shown.")}
             </p>
             <ul className="list-disc space-y-1 pl-5 text-sm">
               {confirmation.impact.segments.map(({ title, from }, index) => (
@@ -713,8 +721,11 @@ export function EventDialog({
             </ul>
             <p>
               {confirmation.impact.exceptions === 1
-                ? "Se retirará 1 excepción."
-                : `Se retirarán ${confirmation.impact.exceptions} excepciones.`}
+                ? msg("1 exception will be removed.")
+                : msg(
+                    "{0} exceptions will be removed.",
+                    confirmation.impact.exceptions,
+                  )}
             </p>
             <div className="flex flex-wrap gap-2">
               <button
@@ -726,7 +737,7 @@ export function EventDialog({
                   setMode(confirmation.editing ? "editor" : "choose-delete");
                 }}
               >
-                Volver
+                {msg("Back")}
               </button>
               <Button
                 className={
@@ -742,10 +753,10 @@ export function EventDialog({
                 }
               >
                 {confirmation.editing
-                  ? "Confirmar cambios"
+                  ? msg("Confirm changes")
                   : scope === "series"
-                    ? "Borrar serie"
-                    : "Borrar eventos"}
+                    ? msg("Delete series")
+                    : msg("Delete events")}
               </Button>
             </div>
           </div>
@@ -756,19 +767,21 @@ export function EventDialog({
             {!occurrence.event.timing.allDay &&
               occurrence.event.timing.timeZone !== calendarZone && (
                 <p className="text-sm text-muted">
-                  Zona del evento: {occurrence.event.timing.timeZone}
+                  {msg("Event time zone:")} {occurrence.event.timing.timeZone}
                 </p>
               )}
             {occurrence.event.recurrence && (
               <p className="text-sm text-muted">
-                Repetición{" "}
+                {msg("Repeat")}{" "}
                 {frequencies[
                   occurrence.event.recurrence.frequency
-                ].toLocaleLowerCase("es")}
+                ].toLocaleLowerCase(locale)}
               </p>
             )}
             {projectName && (
-              <p className="text-sm text-muted">Proyecto · {projectName}</p>
+              <p className="text-sm text-muted">
+                {msg("Project ·")} {projectName}
+              </p>
             )}
             {occurrence.event.notes && (
               <p className="wrap-anywhere whitespace-pre-wrap">
@@ -779,8 +792,19 @@ export function EventDialog({
               <>
                 <p className="text-sm text-muted">
                   {occurrence.event.timing.allDay
-                    ? `Recordatorio de día completo · ${occurrence.event.reminderMinutes === 0 ? "09:00, hora local" : `${reminderLabel(occurrence.event.reminderMinutes)} de las 09:00`}`
-                    : `Recordatorio · ${reminderLabel(occurrence.event.reminderMinutes)}`}
+                    ? msg(
+                        "All-day reminder · {0}",
+                        occurrence.event.reminderMinutes === 0
+                          ? msg("09:00 local time")
+                          : msg(
+                              "{0} relative to 09:00",
+                              reminderLabel(occurrence.event.reminderMinutes),
+                            ),
+                      )
+                    : msg(
+                        "Reminder · {0}",
+                        reminderLabel(occurrence.event.reminderMinutes),
+                      )}
                 </p>
                 <EventReminderPermission />
               </>
@@ -789,14 +813,14 @@ export function EventDialog({
               <Button
                 onClick={() => setMode(recurring ? "choose-edit" : "editor")}
               >
-                Editar
+                {msg("Edit")}
               </Button>
               <button
                 type="button"
                 className="topbar-button px-3 text-danger"
                 onClick={() => setMode(recurring ? "choose-delete" : "delete")}
               >
-                Borrar
+                {msg("Delete")}
               </button>
             </div>
           </div>
@@ -805,8 +829,10 @@ export function EventDialog({
           <div className="mt-3 grid gap-3">
             <p>
               {recurring
-                ? "¿Quieres cancelar solo esta ocurrencia? El resto de la serie se mantiene."
-                : "¿Quieres borrar este evento?"}
+                ? msg(
+                    "Cancel only this occurrence? The rest of the series will stay unchanged.",
+                  )
+                : msg("Delete this event?")}
             </p>
             <div className="flex flex-wrap gap-2">
               <button
@@ -818,7 +844,7 @@ export function EventDialog({
                   setMode("detail");
                 }}
               >
-                Volver
+                {msg("Back")}
               </button>
               <Button
                 className="bg-danger text-white hover:bg-danger/90"
@@ -834,7 +860,9 @@ export function EventDialog({
                   )
                 }
               >
-                {recurring ? "Cancelar esta ocurrencia" : "Borrar evento"}
+                {recurring
+                  ? msg("Cancel this occurrence")
+                  : msg("Delete event")}
               </Button>
             </div>
           </div>
@@ -940,7 +968,7 @@ function EventEditor({
     >
       <fieldset className="grid min-w-0 gap-3" disabled={busy}>
         <label className="grid gap-1">
-          Título
+          {msg("Title")}
           <input
             required
             autoFocus
@@ -952,8 +980,8 @@ function EventEditor({
         {editProject && (
           <label className="grid gap-1">
             {original?.groupId || frequency
-              ? "Proyecto de la serie"
-              : "Proyecto"}
+              ? msg("Series project")
+              : msg("Project")}
             <ProjectSelect
               value={project}
               projects={projects}
@@ -967,11 +995,11 @@ function EventEditor({
             checked={allDay}
             onChange={(event) => setAllDay(event.target.checked)}
           />{" "}
-          Todo el día
+          {msg("All day")}
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid min-w-0 gap-1">
-            Fecha de inicio
+            {msg("Start date")}
             <input
               required
               type="date"
@@ -988,7 +1016,7 @@ function EventEditor({
             />
           </label>
           <label className="grid min-w-0 gap-1">
-            {allDay ? "Último día" : "Fecha de fin"}
+            {allDay ? msg("Last day") : msg("End date")}
             <input
               required
               type="date"
@@ -1002,7 +1030,7 @@ function EventEditor({
           {!allDay && (
             <>
               <label className="grid gap-1">
-                Hora de inicio
+                {msg("Start time")}
                 <input
                   required
                   type="time"
@@ -1012,7 +1040,7 @@ function EventEditor({
                 />
               </label>
               <label className="grid gap-1">
-                Hora de fin
+                {msg("End time")}
                 <input
                   required
                   type="time"
@@ -1024,10 +1052,14 @@ function EventEditor({
             </>
           )}
         </div>
-        {!allDay && <p className="text-muted">Zona horaria: {timeZone}</p>}
+        {!allDay && (
+          <p className="text-muted">
+            {msg("Time zone:")} {timeZone}
+          </p>
+        )}
         {editRecurrence && (
           <label className="grid gap-1">
-            Repetición
+            {msg("Repeat")}
             <select
               className={field}
               value={frequency}
@@ -1038,7 +1070,9 @@ function EventEditor({
                 );
               }}
             >
-              {!wholeSeries && <option value="">Sin repetición</option>}
+              {!wholeSeries && (
+                <option value="">{msg("Does not repeat")}</option>
+              )}
               {eventFrequencies.map((entry) => (
                 <option key={entry} value={entry}>
                   {frequencies[entry]}
@@ -1051,10 +1085,10 @@ function EventEditor({
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1">
               {frequency === "daily"
-                ? "Cada cuántos días"
+                ? msg("Every how many days")
                 : frequency === "weekly"
-                  ? "Cada cuántas semanas"
-                  : "Cada cuántos meses"}
+                  ? msg("Every how many weeks")
+                  : msg("Every how many months")}
               <input
                 required
                 type="number"
@@ -1066,7 +1100,7 @@ function EventEditor({
               />
             </label>
             <label className="grid gap-1">
-              Última fecha (opcional)
+              {msg("Last date (optional)")}
               <input
                 type="date"
                 name="until"
@@ -1079,12 +1113,12 @@ function EventEditor({
         )}
         {frequency === "monthly" && Number(startDate.slice(8)) > 28 && (
           <p className="text-muted">
-            Se omitirán los meses que no tengan ese día.
+            {msg("Months without this day will be skipped.")}
           </p>
         )}
         {reminders && (
           <label className="grid gap-1">
-            Recordatorio
+            {msg("Reminder")}
             <select
               className={field}
               value={reminder ?? ""}
@@ -1094,11 +1128,11 @@ function EventEditor({
                 )
               }
             >
-              <option value="">Sin recordatorio</option>
+              <option value="">{msg("No reminder")}</option>
               {reminderOptions.map((minutes) => (
                 <option key={minutes} value={minutes}>
                   {allDay && minutes === 0
-                    ? "A las 09:00"
+                    ? msg("At 09:00")
                     : reminderLabel(minutes)}
                 </option>
               ))}
@@ -1110,13 +1144,14 @@ function EventEditor({
         )}
         {reminders && allDay && reminder !== null && (
           <p className="text-muted">
-            El aviso se calcula a partir de las 09:00 del primer día, en la zona
-            de este dispositivo.
+            {msg(
+              "The reminder is based on 09:00 on the first day in this device's time zone.",
+            )}
           </p>
         )}
         {reminders && reminder !== null && <EventReminderPermission />}
         <label className="grid gap-1">
-          Notas (opcional)
+          {msg("Notes (optional)")}
           <textarea
             name="notes"
             rows={2}
@@ -1131,23 +1166,23 @@ function EventEditor({
               checked={useColor}
               onChange={(event) => setUseColor(event.target.checked)}
             />{" "}
-            Color personalizado
+            {msg("Custom color")}
           </label>
           {useColor && (
             <input
               type="color"
               name="color"
               defaultValue={original?.color ?? "#6355b7"}
-              aria-label="Color del evento"
+              aria-label={msg("Event color")}
             />
           )}
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="nav-link" onClick={cancel}>
-            Cancelar
+            {msg("Cancel")}
           </button>
           <Button type="submit" data-quick-save>
-            {busy ? "Guardando…" : "Guardar evento"}
+            {busy ? msg("Saving…") : msg("Save event")}
           </Button>
         </div>
       </fieldset>

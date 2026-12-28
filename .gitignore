@@ -3,6 +3,7 @@ work/
 dist/
 coverage/
 apps/web/.env.local
+apps/web/public/catalog/
 *.tsbuildinfo
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/

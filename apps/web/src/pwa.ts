@@ -1,3 +1,4 @@
+import { msg, locale } from "./i18n";
 import { Capacitor } from "@capacitor/core";
 import { useSyncExternalStore } from "react";
 import { isIosDevice, isStandalone } from "./push-support";
@@ -88,6 +89,20 @@ function trackWaiting(registration: ServiceWorkerRegistration) {
 
 export function registerServiceWorker() {
   if (!import.meta.env.PROD || !web || !("serviceWorker" in navigator)) return;
+  // The worker needs only the public, generic reminder when the app is closed.
+  if ("caches" in window)
+    void caches
+      .open("organify-notification-language")
+      .then((cache) =>
+        cache.put(
+          "./reminder-language",
+          Response.json({
+            lang: locale,
+            body: msg("You have an Organify reminder."),
+          }),
+        ),
+      )
+      .catch(() => {});
   void navigator.serviceWorker
     .register(import.meta.env.BASE_URL + "sw.js")
     .then((registration) => {
@@ -112,7 +127,7 @@ export function registerServiceWorker() {
       });
     })
     .catch((error: unknown) =>
-      console.error("No se pudo activar el modo sin conexión.", error),
+      console.error(msg("Could not enable offline mode."), error),
     );
 
   // Las apps instaladas pueden pedir almacenamiento persistente sin avisar.

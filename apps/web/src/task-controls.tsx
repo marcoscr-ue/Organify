@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import type { ReactNode } from "react";
 import { statuses, type Item, type Project, type Status } from "@organify/core";
 import { InterfaceIcon } from "./interface-icon";
@@ -39,16 +40,16 @@ export function TaskField({
 }
 
 export const statusLabels: Record<Status, string> = {
-  todo: "Pendiente",
-  doing: "En curso",
-  done: "Hecha",
+  todo: msg("Pending"),
+  doing: msg("In progress"),
+  done: msg("Done"),
 };
 
 export function TaskStatusIcon({ item, now }: { item: Item; now: number }) {
   const done = item.status === "done";
   if (!done && !isOverdue(item, now)) return null;
 
-  const label = done ? "Tarea completada" : "Tarea vencida";
+  const label = done ? msg("Task completed") : msg("Overdue task");
   return (
     <svg
       role="img"
@@ -84,7 +85,7 @@ export function StatusSelect({
   return (
     <select
       className="field"
-      aria-label="Estado"
+      aria-label={msg("Status")}
       value={value}
       onChange={(event) => {
         const status = statuses.find((value) => value === event.target.value);
@@ -112,11 +113,11 @@ export function ProjectSelect({
   return (
     <select
       className="field"
-      aria-label="Proyecto"
+      aria-label={msg("Project")}
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
-      <option value="">Sin proyecto</option>
+      <option value="">{msg("No project")}</option>
       {projects.map((project) => (
         <option key={project.id} value={project.id}>
           {project.name}

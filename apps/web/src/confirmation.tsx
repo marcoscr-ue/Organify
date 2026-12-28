@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useLayoutEffect, useRef } from "react";
 import { InterfaceIcon } from "./interface-icon";
 
@@ -35,7 +36,7 @@ export function Confirmation({
         <button
           type="button"
           className="nav-link p-1"
-          aria-label="Cerrar confirmación"
+          aria-label={msg("Close confirmation")}
           onClick={close}
         >
           <InterfaceIcon name="close" />

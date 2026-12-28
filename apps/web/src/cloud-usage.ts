@@ -1,3 +1,4 @@
+import { locale } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { useMaintenance } from "./cloud-maintenance";
 import { accountUsage, readCloudUsage, type CloudUsage } from "@organify/sync";
@@ -7,7 +8,7 @@ import type { CloudScope } from "./view-preferences";
 export function formatSize(bytes: number) {
   const unit = bytes >= 1e9 ? 3 : bytes >= 1e6 ? 2 : bytes >= 1e3 ? 1 : 0;
   return (
-    (bytes / 1000 ** unit).toLocaleString("es-ES", {
+    (bytes / 1000 ** unit).toLocaleString(locale, {
       maximumFractionDigits: 2,
     }) +
     " " +

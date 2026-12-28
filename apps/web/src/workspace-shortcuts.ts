@@ -1,17 +1,18 @@
+import { msg } from "./i18n";
 import { useEffect, useState, type RefObject } from "react";
 import { Capacitor } from "@capacitor/core";
 import { desktopWindow } from "./desktop-windows";
 
 export const shortcutActions = [
-  { id: "save", label: "Guardar tarea, rutina o evento", key: "g" },
-  { id: "edit", label: "Editar tarea, rutina o evento", key: "e" },
-  { id: "rename", label: "Renombrar tarea, rutina o evento", key: "r" },
-  { id: "delete", label: "Borrar tarea, rutina o evento", key: "c" },
-  { id: "duplicate", label: "Duplicar tarea, rutina o evento", key: "d" },
-  { id: "mark", label: "Marcar o desmarcar tarea", key: "m" },
-  { id: "tag", label: "Etiquetar tarea", key: "t" },
-  { id: "create", label: "Crear tarea, rutina o evento", key: "n" },
-  { id: "sidebar", label: "Abrir o cerrar barra lateral", key: "s" },
+  { id: "save", label: msg("Save task, routine or event"), key: "g" },
+  { id: "edit", label: msg("Edit task, routine or event"), key: "e" },
+  { id: "rename", label: msg("Rename task, routine or event"), key: "r" },
+  { id: "delete", label: msg("Delete task, routine or event"), key: "c" },
+  { id: "duplicate", label: msg("Duplicate task, routine or event"), key: "d" },
+  { id: "mark", label: msg("Select or deselect task"), key: "m" },
+  { id: "tag", label: msg("Label task"), key: "t" },
+  { id: "create", label: msg("Create task, routine or event"), key: "n" },
+  { id: "sidebar", label: msg("Open or close sidebar"), key: "s" },
 ] as const;
 
 export type ShortcutAction = (typeof shortcutActions)[number]["id"];

@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MoveRequest } from "@organify/storage";
 import type { WorkspaceSession } from "./workspace-connection";
@@ -21,7 +22,7 @@ export function TaskMoveQueue(props: QueueProps) {
   if (failed)
     return (
       <p role="alert">
-        No se pudieron leer los traslados pendientes de {props.source.name}.
+        {msg("Could not read pending moves from")} {props.source.name}.
       </p>
     );
   return pending.map((request) => (
@@ -54,7 +55,9 @@ function PendingMove({
     let active = true;
     const run = async () => {
       if (!target) {
-        setError("No se ha podido abrir el destino con el acceso original.");
+        setError(
+          msg("Could not open the destination with the original access."),
+        );
         return;
       }
       setError("");
@@ -83,14 +86,16 @@ function PendingMove({
       role={error ? "alert" : "status"}
     >
       <strong>{request.title}</strong> · {source.name} →{" "}
-      {target?.name ?? "Destino no disponible"}
+      {target?.name ?? msg("Destination unavailable")}
       {error ? (
         <>
-          <p className="mt-1 text-danger">Traslado pendiente. {error}</p>
+          <p className="mt-1 text-danger">
+            {msg("Move pending.")} {error}
+          </p>
           <div className="flex flex-wrap gap-2">
             {target && (
               <button className="nav-link" onClick={() => retry((n) => n + 1)}>
-                Reintentar
+                {msg("Retry")}
               </button>
             )}
             <button
@@ -101,12 +106,12 @@ function PendingMove({
                   .catch((cause) => setError(moveError(cause)))
               }
             >
-              Dejar de reintentar
+              {msg("Stop retrying")}
             </button>
           </div>
         </>
       ) : (
-        " · Sincronizando traslado…"
+        msg(" · Syncing move…")
       )}
     </div>
   );

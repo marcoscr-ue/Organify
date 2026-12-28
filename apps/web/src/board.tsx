@@ -1,3 +1,4 @@
+import { msg, locale } from "./i18n";
 import {
   closestCenter,
   DndContext,
@@ -29,7 +30,12 @@ import type { TaskRepositories, TaskSnapshot } from "@organify/storage";
 import { TaskStatusIcon } from "./task-controls";
 import { InterfaceIcon } from "./interface-icon";
 import { BoardDialog, Tags } from "./task-tags";
-import { ColumnEditor, ColumnIcon, CardActions } from "./board-dialogs";
+import {
+  columnName,
+  ColumnEditor,
+  ColumnIcon,
+  CardActions,
+} from "./board-dialogs";
 import type { Overview, TaskSource } from "./workspace-overview";
 import { sortTasks } from "./task-sort";
 import { isOverdue } from "./task-deadline";
@@ -75,11 +81,11 @@ const collision: CollisionDetection = (args) => {
   );
 };
 
-const shortDate = new Intl.DateTimeFormat("es", {
+const shortDate = new Intl.DateTimeFormat(locale, {
   day: "numeric",
   month: "short",
 });
-const time = new Intl.DateTimeFormat("es", {
+const time = new Intl.DateTimeFormat(locale, {
   hour: "2-digit",
   minute: "2-digit",
 });
@@ -178,7 +184,12 @@ function Card({
   });
   const drop = useDroppable({
     id: "target/" + item.id,
-    data: { kind: "task", column: column.id, id: item.id, label: column.name },
+    data: {
+      kind: "task",
+      column: column.id,
+      id: item.id,
+      label: columnName(column),
+    },
     disabled: !manual || !!column.sort,
   });
   const date = item.due ?? item.start;
@@ -269,12 +280,14 @@ function Card({
                 </span>
               )}
               {details && spent !== undefined && (
-                <span>Invertidos · {spent} min</span>
+                <span>
+                  {msg("Spent ·")} {spent} min
+                </span>
               )}
               {!compact && item.recurrence && (
                 <span>
                   <InterfaceIcon name="reset" className="size-3.5" />
-                  Recurrente
+                  {msg("Recurring")}
                 </span>
               )}
             </span>
@@ -282,7 +295,7 @@ function Card({
         </button>
         <button
           type="button"
-          aria-label={"Opciones de " + item.title}
+          aria-label={msg("Options for ") + item.title}
           className="board-icon absolute top-1 right-1"
           onClick={options}
         >
@@ -314,11 +327,11 @@ function Column({
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: "lane/" + column.id,
-    data: { kind: "column", column: column.id, label: column.name },
+    data: { kind: "column", column: column.id, label: columnName(column) },
   });
   const drag = useDraggable({
     id: "column/" + column.id,
-    data: { kind: "column", column: column.id, title: column.name },
+    data: { kind: "column", column: column.id, title: columnName(column) },
     disabled: single || !edit,
   });
   const exceeded = column.limit && total > column.limit;
@@ -331,7 +344,7 @@ function Column({
         (isOver ? "is-over " : "") +
         (drag.isDragging ? "opacity-50" : "")
       }
-      aria-label={column.name}
+      aria-label={columnName(column)}
       data-column={column.id}
     >
       <div className="board-column-head" ref={drag.setNodeRef}>
@@ -342,7 +355,7 @@ function Column({
             className="board-icon touch-none cursor-grab active:cursor-grabbing"
             {...drag.attributes}
             {...drag.listeners}
-            aria-label={"Mover columna " + column.name}
+            aria-label={msg("Move column ") + columnName(column)}
           >
             <InterfaceIcon name="grip" className="size-4 stroke-[3]" />
           </button>
@@ -355,12 +368,15 @@ function Column({
             onClick={single ? edit : toggle}
             aria-expanded={single ? undefined : !closed}
             aria-label={
-              (single ? "Configurar " : closed ? "Expandir " : "Contraer ") +
-              column.name
+              (single
+                ? msg("Configure ")
+                : closed
+                  ? msg("Expand ")
+                  : msg("Collapse ")) + columnName(column)
             }
           >
             <ColumnIcon column={column} />
-            <span className="min-w-0 wrap-anywhere">{column.name}</span>
+            <span className="min-w-0 wrap-anywhere">{columnName(column)}</span>
             <span
               className={
                 "task-count shrink-0 " +
@@ -368,8 +384,8 @@ function Column({
               }
               title={
                 exceeded
-                  ? "Límite superado · " + total + " tareas"
-                  : total + " tareas"
+                  ? msg("Limit exceeded · ") + total + msg(" tasks")
+                  : total + msg(" tasks")
               }
             >
               {count}
@@ -388,7 +404,7 @@ function Column({
         {!closed && edit && (
           <button
             type="button"
-            aria-label={"Opciones de columna " + column.name}
+            aria-label={msg("Column options ") + columnName(column)}
             onClick={edit}
             className="board-icon"
           >
@@ -420,7 +436,7 @@ function QuickCard({
         onClick={() => setTitle("")}
       >
         <InterfaceIcon name="plus" />
-        Añadir tarea
+        {msg("Add task")}
       </button>
     );
   return (
@@ -436,14 +452,14 @@ function QuickCard({
     >
       {captureSpaceName && (
         <span className="text-xs font-medium wrap-anywhere text-accent-ink">
-          Crear en {captureSpaceName}
+          {msg("Create in")} {captureSpaceName}
         </span>
       )}
       <input
         autoFocus
         className="field min-w-0"
-        aria-label={"Nueva tarea en " + column.name}
-        placeholder="Título de la tarea"
+        aria-label={msg("New task in ") + columnName(column)}
+        placeholder={msg("Task title")}
         required
         value={title}
         onChange={(e) => setTitle(e.target.value)}
@@ -452,13 +468,13 @@ function QuickCard({
         }}
       />
       <div className="flex gap-2">
-        <Button disabled={busy || !title.trim()}>Añadir</Button>
+        <Button disabled={busy || !title.trim()}>{msg("Add")}</Button>
         <button
           type="button"
           className="nav-link"
           onClick={() => setTitle(undefined)}
         >
-          Cancelar
+          {msg("Cancel")}
         </button>
       </div>
     </form>
@@ -605,12 +621,12 @@ export function Board({
       const origin = overview.tasks.get(id);
       const column = visible.find((c) => c.id === to);
       if (!origin || !column)
-        throw new Error("La tarea o la columna ya no está disponible.");
+        throw new Error(msg("Task or column no longer available."));
       return origin.space.repositories.items.move(
         origin.item.id,
         column.status,
       );
-    }, "Tarea movida.");
+    }, msg("Task moved."));
   }
   function finish({ active, over }: DragEndEvent) {
     setDragging(undefined);
@@ -626,7 +642,7 @@ export function Board({
               from,
               columns.findIndex((c) => c.id === to),
             ),
-          "Columna movida.",
+          msg("Column moved."),
         );
       return;
     }
@@ -666,10 +682,10 @@ export function Board({
           onClick={() => setOptions(true)}
         >
           <InterfaceIcon name="settings" />
-          Vista
+          {msg("View")}
         </button>
         {overview ? (
-          <span className="text-xs text-muted">Agrupado por estado</span>
+          <span className="text-xs text-muted">{msg("Grouped by status")}</span>
         ) : (
           <Button
             type="button"
@@ -677,7 +693,7 @@ export function Board({
             onClick={() => setEditing("new")}
           >
             <InterfaceIcon name="plus" />
-            Añadir columna
+            {msg("Add column")}
           </Button>
         )}
       </div>
@@ -686,27 +702,27 @@ export function Board({
           <button
             className="board-icon"
             disabled={!index}
-            aria-label="Columna anterior"
+            aria-label={msg("Previous column")}
             onClick={() => step(-1)}
           >
             <InterfaceIcon name="chevron" className="size-4 rotate-90" />
           </button>
           <select
-            aria-label="Columna visible"
+            aria-label={msg("Visible column")}
             className="field min-w-0 flex-1"
             value={selected.id}
             onChange={(e) => change({ focus: e.target.value })}
           >
             {visible.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name} · {grouped.get(c.id)?.length}
+                {columnName(c)} · {grouped.get(c.id)?.length}
               </option>
             ))}
           </select>
           <button
             className="board-icon"
             disabled={index === visible.length - 1}
-            aria-label="Siguiente columna"
+            aria-label={msg("Next column")}
             onClick={() => step(1)}
           >
             <InterfaceIcon name="chevron" className="size-4 -rotate-90" />
@@ -719,20 +735,21 @@ export function Board({
         accessibility={{
           announcements: {
             onDragStart: ({ active }) =>
-              "Moviendo " + active.data.current?.title,
+              msg("Moving ") + active.data.current?.title,
             onDragOver: ({ over }) =>
               over
-                ? "Destino, " + over.data.current?.label
-                : "Fuera del tablero",
+                ? msg("Destination, ") + over.data.current?.label
+                : msg("Outside board"),
             onDragEnd: ({ over }) =>
               over
-                ? "Soltado en " + over.data.current?.label
-                : "Movimiento cancelado",
-            onDragCancel: () => "Movimiento cancelado",
+                ? msg("Dropped in ") + over.data.current?.label
+                : msg("Move canceled"),
+            onDragCancel: () => msg("Move canceled"),
           },
           screenReaderInstructions: {
-            draggable:
-              "Pulsa Espacio para coger. Usa las flechas para cambiar de columna. Pulsa Espacio para soltar o Escape para cancelar.",
+            draggable: msg(
+              "Press Space to pick up. Use arrow keys to change columns. Press Space to drop or Escape to cancel.",
+            ),
           },
         }}
         onDragStart={(e) => {
@@ -818,14 +835,16 @@ export function Board({
                 </ul>
                 {!list.length && (
                   <p className="px-2 py-1 text-xs text-muted">
-                    {totals.get(column.id) ? "Sin coincidencias" : "Sin tareas"}
+                    {totals.get(column.id)
+                      ? msg("No matches")
+                      : msg("No tasks")}
                   </p>
                 )}
                 <QuickCard
                   captureSpaceName={captureSpaceName}
                   column={column}
                   create={(title) =>
-                    write(() => create(title, column.id), "Tarea creada.")
+                    write(() => create(title, column.id), msg("Task created."))
                   }
                 />
               </Column>
@@ -841,10 +860,10 @@ export function Board({
         </DragOverlay>
       </DndContext>
       {options && (
-        <BoardDialog title="Vista del tablero" close={() => setOptions(false)}>
+        <BoardDialog title={msg("Board view")} close={() => setOptions(false)}>
           <div className="grid gap-4 text-sm">
             <label className="grid gap-1">
-              En móvil
+              {msg("On mobile")}
               <select
                 className="field"
                 value={prefs.single ? "single" : "list"}
@@ -852,12 +871,12 @@ export function Board({
                   change({ single: e.target.value === "single" })
                 }
               >
-                <option value="list">Columnas desplegables</option>
-                <option value="single">Una columna por pantalla</option>
+                <option value="list">{msg("Collapsible columns")}</option>
+                <option value="single">{msg("One column per screen")}</option>
               </select>
             </label>
             <label className="grid gap-1">
-              Tarjetas
+              {msg("Cards")}
               <select
                 className="field"
                 value={prefs.density}
@@ -865,9 +884,9 @@ export function Board({
                   change({ density: e.target.value as Settings["density"] })
                 }
               >
-                <option value="compact">Compactas</option>
-                <option value="normal">Normales</option>
-                <option value="detailed">Detalladas</option>
+                <option value="compact">{msg("Compact")}</option>
+                <option value="normal">{msg("Normal")}</option>
+                <option value="detailed">{msg("Detailed")}</option>
               </select>
             </label>
             <label className="flex items-center gap-2">
@@ -877,7 +896,7 @@ export function Board({
                 checked={prefs.dots}
                 onChange={(e) => change({ dots: e.target.checked })}
               />
-              Mostrar etiquetas solo con color
+              {msg("Show label colors only")}
             </label>
             {!single && (
               <div className="flex flex-wrap gap-2">
@@ -885,19 +904,19 @@ export function Board({
                   className="nav-link"
                   onClick={() => change({ closed: [] })}
                 >
-                  Expandir todas
+                  {msg("Expand all")}
                 </button>
                 <button
                   className="nav-link"
                   onClick={() => change({ closed: visible.map((c) => c.id) })}
                 >
-                  Contraer todas
+                  {msg("Collapse all")}
                 </button>
               </div>
             )}
             {columns.some((c) => c.archived) && (
               <div className="grid gap-1">
-                <span className="font-semibold">Columnas archivadas</span>
+                <span className="font-semibold">{msg("Archived columns")}</span>
                 {columns
                   .filter((c) => c.archived)
                   .map((c) => (
@@ -910,7 +929,7 @@ export function Board({
                       }}
                     >
                       <ColumnIcon column={c} />
-                      {c.name}
+                      {columnName(c)}
                     </button>
                   ))}
               </div>
@@ -919,7 +938,7 @@ export function Board({
               className="justify-self-end"
               onClick={() => setOptions(false)}
             >
-              Listo
+              {msg("Ready")}
             </Button>
           </div>
         </BoardDialog>
@@ -962,7 +981,7 @@ export function Board({
                       : target.items.update(source?.item.id ?? current.id, {
                           tagIds,
                         }),
-                  to ? "Tarea movida." : "Etiquetas actualizadas.",
+                  to ? msg("Task moved.") : msg("Labels updated."),
                 )
           }
           edit={() => open(current.id, true)}

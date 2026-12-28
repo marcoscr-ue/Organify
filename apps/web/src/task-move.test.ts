@@ -1,3 +1,4 @@
+import "./test-spanish";
 import { snapshot, testRepo } from "../../../packages/storage/test/fixtures";
 import { afterEach, expect, it, vi } from "vitest";
 import { createWorkspaceSecret, createOpCodec } from "@organify/crypto";

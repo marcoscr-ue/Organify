@@ -1,11 +1,12 @@
 {
   "name": "@organify/web",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -p tsconfig.json && vite build",
+    "dev": "node ../../catalog/build.mjs --migration && vite",
+    "catalog": "node ../../catalog/build.mjs",
+    "build": "node ../../catalog/build.mjs --migration && tsc -p tsconfig.json && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json"
   },

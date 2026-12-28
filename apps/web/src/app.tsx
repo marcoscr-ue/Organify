@@ -1,3 +1,4 @@
+import { msg, locale } from "./i18n";
 import {
   workspaceDestination,
   type WorkspaceNavigationMode,
@@ -160,17 +161,15 @@ const inboxIcons = {
   undated: "clock",
 } as const;
 const taskDurationLabels = {
-  estimatedMinutes: "Duración estimada",
-  spentMinutes: "Tiempo empleado",
+  estimatedMinutes: msg("Estimated duration"),
+  spentMinutes: msg("Time spent"),
 };
 const layouts = taskLayouts;
 type Layout = (typeof layouts)[number]["id"];
-const weekday = new Intl.DateTimeFormat("es-ES", { weekday: "long" });
-const month = new Intl.DateTimeFormat("es-ES", { month: "long" });
-
+const todayFormat = new Intl.DateTimeFormat(locale, { dateStyle: "full" });
 function formatToday(date: Date) {
-  const day = weekday.format(date);
-  return `${day.charAt(0).toLocaleUpperCase("es-ES")}${day.slice(1)}, ${date.getDate()} de ${month.format(date)}, ${date.getFullYear()}`;
+  const day = todayFormat.format(date);
+  return day.charAt(0).toLocaleUpperCase(locale) + day.slice(1);
 }
 
 function closeDisclosure(target: HTMLElement) {
@@ -184,7 +183,7 @@ function dateLabel(
   date = item.start ?? item.due,
 ): string | undefined {
   if (!date) return;
-  return new Intl.DateTimeFormat("es", {
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: item.allDay ? undefined : "short",
   }).format(new Date(date));
@@ -250,7 +249,7 @@ function TaskDetail({
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [editing, setEditing] = useState(initialMode !== "preview");
   const done = item.status === "done";
-  const completionLabel = done ? "Reabrir tarea" : "Completar tarea";
+  const completionLabel = done ? msg("Reopen task") : msg("Complete task");
   const noteDraft = useMemo(() => createNoteDraft(documents), [documents]);
   const [noteSession, setNoteSession] = useState(0);
   const [title, setTitle] = useState<string>();
@@ -390,7 +389,7 @@ function TaskDetail({
       reminderAt !== undefined &&
       (!Number.isFinite(reminderAt) || reminderAt <= Date.now())
     ) {
-      setReminderError("Elige una fecha y hora futuras para el recordatorio.");
+      setReminderError(msg("Choose a future date and time for the reminder."));
       return;
     }
     setSaving(true);
@@ -433,9 +432,12 @@ function TaskDetail({
           const message =
             error instanceof Error
               ? error.message
-              : "No se pudo guardar el recordatorio.";
+              : msg("Could not save the reminder.");
           setReminderError(
-            `La tarea se guardó, pero el recordatorio no se pudo actualizar. ${message}`,
+            msg(
+              "Task saved, but the reminder could not be updated. {0}",
+              message,
+            ),
           );
           return;
         }
@@ -516,7 +518,7 @@ function TaskDetail({
               id={titleId}
               className={`min-w-0 text-xl font-semibold wrap-anywhere outline-none ${!editing && done ? "text-muted line-through" : ""}`}
             >
-              {editing ? "Editar tarea" : item.title}
+              {editing ? msg("Edit task") : item.title}
             </h2>
           </div>
           {!editing && (
@@ -558,7 +560,7 @@ function TaskDetail({
         <div className="flex shrink-0 items-center gap-1">
           {!editing && float && (
             <FloatButton
-              label="Abrir tarea en una ventana independiente"
+              label={msg("Open task in a separate window")}
               onClick={float}
             />
           )}
@@ -581,8 +583,8 @@ function TaskDetail({
             onSubmit={submit}
           >
             <TaskField
-              label="Título"
-              resetLabel="Restaurar título guardado"
+              label={msg("Title")}
+              resetLabel={msg("Restore saved title")}
               onReset={() => setTitle(undefined)}
               disabled={selectedTitle === item.title || saving}
               className="sm:col-span-2"
@@ -596,8 +598,8 @@ function TaskDetail({
               />
             </TaskField>
             <TaskField
-              label="Proyecto"
-              resetLabel="Quitar proyecto"
+              label={msg("Project")}
+              resetLabel={msg("Remove project")}
               onReset={() => setProjectId("")}
               disabled={!selectedProject || saving}
             >
@@ -608,8 +610,8 @@ function TaskDetail({
               />
             </TaskField>
             <TaskField
-              label="Fecha"
-              resetLabel="Quitar fecha"
+              label={msg("Date")}
+              resetLabel={msg("Remove date")}
               onReset={() => {
                 setDate("");
                 setTime("");
@@ -625,8 +627,8 @@ function TaskDetail({
               />
             </TaskField>
             <TaskField
-              label="Hora (opcional)"
-              resetLabel="Quitar hora"
+              label={msg("Time (optional)")}
+              resetLabel={msg("Remove time")}
               onReset={() => setTime("")}
               disabled={!selectedDate || !selectedTime || saving}
             >
@@ -639,8 +641,8 @@ function TaskDetail({
               />
             </TaskField>
             <TaskField
-              label="Repetición"
-              resetLabel="Quitar repetición"
+              label={msg("Repeat")}
+              resetLabel={msg("Remove recurrence")}
               onReset={() => setRecurrence("")}
               disabled={!selectedDate || !selectedRecurrence || saving}
             >
@@ -659,7 +661,7 @@ function TaskDetail({
             </TaskField>
             {selectedDate && selectedRecurrence && (
               <p className="text-sm text-muted sm:col-span-2">
-                Los cambios se aplican a toda la serie.
+                {msg("Changes apply to the entire series.")}
               </p>
             )}
             {taskDurationFields.map((field) => {
@@ -671,7 +673,10 @@ function TaskDetail({
                 <TaskField
                   key={field}
                   label={taskDurationLabels[field] + " (min)"}
-                  resetLabel={`Quitar ${taskDurationLabels[field].toLowerCase()}`}
+                  resetLabel={msg(
+                    "Remove {0}",
+                    taskDurationLabels[field].toLowerCase(),
+                  )}
                   disabled={value === "" || saving}
                   onReset={() => change("")}
                 >
@@ -712,8 +717,8 @@ function TaskDetail({
           (editing ? (
             <div className="mt-4 grid gap-2 border-t border-line pt-4 text-sm">
               <TaskField
-                label="Recordatorio en este dispositivo"
-                resetLabel="Quitar recordatorio"
+                label={msg("Reminder on this device")}
+                resetLabel={msg("Remove reminder")}
                 disabled={!(reminderDraft ?? currentReminder) || saving}
                 onReset={() => {
                   setReminderDraft("");
@@ -731,12 +736,14 @@ function TaskDetail({
               </TaskField>
               <p className="text-muted">
                 {isAndroid
-                  ? "Android puede retrasar el aviso para ahorrar batería."
+                  ? msg("Android may delay notifications to save battery.")
                   : push.enabled
-                    ? "Recibirás el aviso aunque cierres la aplicación."
+                    ? msg("You'll get notified even if you close the app.")
                     : push.availability === "native"
-                      ? "Mantén la aplicación abierta para recibir el aviso."
-                      : "Mantén la aplicación abierta para recibir el aviso o activa los avisos con la app cerrada en Ajustes."}
+                      ? msg("Keep the app open to receive the notification.")
+                      : msg(
+                          "Keep the app open or enable background notifications in Settings.",
+                        )}
               </p>
               {reminderError && (
                 <p role="alert" className="text-danger">
@@ -748,8 +755,8 @@ function TaskDetail({
             reminder !== undefined && (
               <p className="mt-3 flex items-center gap-2 rounded-md bg-panel p-3 text-sm text-muted">
                 <InterfaceIcon name="clock" className="size-4 shrink-0" />
-                Recordatorio en este dispositivo:{" "}
-                {new Date(reminder).toLocaleString("es")}
+                {msg("Reminder on this device:")}{" "}
+                {new Date(reminder).toLocaleString(locale)}
               </p>
             )
           ))}
@@ -762,7 +769,7 @@ function TaskDetail({
                 disabled={saving}
                 onClick={finishEditing}
               >
-                Cancelar
+                {msg("Cancel")}
               </button>
               <Button
                 key="save"
@@ -773,7 +780,7 @@ function TaskDetail({
                 disabled={saving}
               >
                 <InterfaceIcon name="save" />
-                Guardar
+                {msg("Save")}
               </Button>
             </>
           ) : (
@@ -786,11 +793,11 @@ function TaskDetail({
                   onClick={moveWorkspace}
                 >
                   <InterfaceIcon name="move" />
-                  Mover a otro espacio
+                  {msg("Move to another workspace")}
                 </button>
               )}
               <button type="button" className="nav-link" onClick={dismiss}>
-                Cerrar
+                {msg("Close")}
               </button>
               <Button
                 key="edit"
@@ -802,7 +809,7 @@ function TaskDetail({
                 }}
               >
                 <InterfaceIcon name="edit" />
-                Editar tarea
+                {msg("Edit task")}
               </Button>
               <Button
                 type="button"
@@ -810,7 +817,7 @@ function TaskDetail({
                 onClick={remove}
               >
                 <InterfaceIcon name="trash" />
-                Eliminar
+                {msg("Delete")}
               </Button>
             </>
           )}
@@ -1015,7 +1022,7 @@ function WorkspaceApp({
   }
   function requireTask(id: Id) {
     const source = taskSource(id);
-    if (!source) throw new Error("La tarea ya no está disponible.");
+    if (!source) throw new Error(msg("This task is no longer available."));
     return source;
   }
   function sourceTags(space: WorkspaceData) {
@@ -1186,10 +1193,7 @@ function WorkspaceApp({
     const refresh = () => {
       void reconcileEventReminders(events, calendarZone, database).catch(
         (error: unknown) =>
-          console.error(
-            "No se pudieron actualizar los recordatorios de eventos.",
-            error,
-          ),
+          console.error(msg("Could not update event reminders."), error),
       );
     };
     refresh();
@@ -1314,7 +1318,7 @@ function WorkspaceApp({
         );
         return;
       } catch {
-        setError("No se pudo abrir la tarea en una ventana independiente.");
+        setError(msg("Could not open the task in a separate window."));
       }
     }
     setTaskMode(created ? "created" : edit ? "edit" : "preview");
@@ -1354,21 +1358,25 @@ function WorkspaceApp({
         } catch {
           remindersCancelled = false;
           setError(
-            "Se completó el borrado, pero no se pudieron cancelar los recordatorios en este dispositivo.",
+            msg(
+              "Deletion complete, but some reminders could not be canceled on this device.",
+            ),
           );
         }
       }),
     );
     if (results.some((result) => result.status === "rejected"))
       throw new Error(
-        "No se pudieron eliminar todas las tareas. Revisa las que quedan antes de volver a intentarlo.",
+        msg(
+          "Could not delete all tasks. Check the remaining tasks before trying again.",
+        ),
       );
     setNotice(
       onlyDone
-        ? `Tareas hechas eliminadas: ${deletedIds.size}.`
+        ? msg("Completed tasks deleted: {0}.", deletedIds.size)
         : "item" in target
-          ? "Tarea eliminada."
-          : "Tareas eliminadas.",
+          ? msg("Task deleted.")
+          : msg("Tasks deleted."),
     );
     setSelectedId((id) => (id && deletedIds.has(id) ? undefined : id));
     setMarked(
@@ -1383,7 +1391,7 @@ function WorkspaceApp({
     try {
       await desktopWindow?.close();
     } catch {
-      setError("No se pudo cerrar la ventana.");
+      setError(msg("Could not close the window."));
     }
   }
 
@@ -1413,17 +1421,20 @@ function WorkspaceApp({
       return true;
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : "No se pudo guardar el cambio.",
+        cause instanceof Error ? cause.message : msg("Could not save changes."),
       );
       return false;
     }
   }
 
   async function createTask(text: string, columnId?: Id) {
-    if (!captureSpace) throw new Error("Elige un espacio para la tarea.");
-    const task = parseCapture(text, viewPreferences.detectDates);
+    if (!captureSpace) throw new Error(msg("Choose a workspace for the task."));
+    const task = parseCapture(
+      text,
+      viewPreferences.detectDates,
+      new Date(),
+      locale,
+    );
     const tagIds = overview
       ? captureSpace.snapshot.tags
           .filter((t) => activeTags.includes(viewId(captureSpace, t.id)))
@@ -1453,7 +1464,7 @@ function WorkspaceApp({
     event.preventDefault();
     if (capturing || !input.trim()) return;
     setCapturing(true);
-    const created = await write(() => createTask(input), "Tarea creada.");
+    const created = await write(() => createTask(input), msg("Task created."));
     if (created) {
       setInput("");
     }
@@ -1485,7 +1496,7 @@ function WorkspaceApp({
           database,
         });
       } else await openTask(overview ? viewId(source.space, copy) : copy, true);
-    }, "Tarea duplicada.");
+    }, msg("Task duplicated."));
   }
 
   function openProjectCreation() {
@@ -1501,7 +1512,7 @@ function WorkspaceApp({
   ) {
     const target = overview?.spaces.find((s) => s.id === spaceId);
     if (overview && !target)
-      throw new Error("Elige un espacio para el proyecto.");
+      throw new Error(msg("Choose a workspace for the project."));
     const id = await (target?.repositories ?? repositories).projects.create(
       name,
       color,
@@ -1509,14 +1520,14 @@ function WorkspaceApp({
     );
     if (target) changeWorkspace(target.shared ? target.id : undefined);
     navigate("all", id);
-    setNotice("Proyecto creado.");
+    setNotice(msg("Project created."));
   }
 
   function move(id: Id, status: Status) {
     return write(() => {
       const source = requireTask(id);
       return source.space.repositories.items.move(source.item.id, status);
-    }, "Estado actualizado.");
+    }, msg("Status updated."));
   }
 
   const accountKey = database === legacyDatabase ? "personal" : database;
@@ -1577,8 +1588,8 @@ function WorkspaceApp({
         (!statusFilter || item.status === statusFilter) &&
         activeTags.every((id) => item.tagIds.includes(id)) &&
         item.title
-          .toLocaleLowerCase("es")
-          .includes(taskSearch.trim().toLocaleLowerCase("es")) &&
+          .toLocaleLowerCase(locale)
+          .includes(taskSearch.trim().toLocaleLowerCase(locale)) &&
         (isToday || matchesTaskInbox(item, activeInbox, today)),
     ) ?? [],
     viewPreferences.taskSort,
@@ -1618,7 +1629,11 @@ function WorkspaceApp({
     const skipped = results.length - failed.length - updated;
     if (failed.length) {
       throw new Error(
-        `No se pudieron actualizar ${failed.length} de ${results.length} tareas. Revisa las que quedan antes de volver a intentarlo.`,
+        msg(
+          "Could not update {0} of {1} tasks. Check the remaining tasks before trying again.",
+          failed.length,
+          results.length,
+        ),
       );
     }
     setNotice(describeSuccess(updated, skipped));
@@ -1635,8 +1650,14 @@ function WorkspaceApp({
       },
       (updated, skipped) =>
         updated === 0
-          ? "Las tareas marcadas ya tenían ese proyecto."
-          : `${nextProjectId ? "Proyecto asignado" : "Proyecto quitado"} en ${updated} ${updated === 1 ? "tarea" : "tareas"}${skipped ? ` (${skipped} sin cambios)` : ""}.`,
+          ? msg("Selected tasks already had that project.")
+          : msg(
+              "{0} for {1} {2}{3}.",
+              nextProjectId ? msg("Project assigned") : msg("Project removed"),
+              updated,
+              updated === 1 ? msg("task") : msg("tasks"),
+              skipped ? msg(" ({0} unchanged)", skipped) : "",
+            ),
     );
   }
 
@@ -1650,8 +1671,16 @@ function WorkspaceApp({
       },
       (updated, skipped) =>
         updated === 0
-          ? "Ninguna tarea marcada tenía fecha que actualizar."
-          : `${change.mode === "clear" ? "Fecha quitada" : "Fecha actualizada"} en ${updated} ${updated === 1 ? "tarea" : "tareas"}${skipped ? ` (${skipped} sin fecha omitida${skipped === 1 ? "" : "s"})` : ""}.`,
+          ? msg("No selected task had a date to update.")
+          : msg(
+              "{0} for {1} {2}{3}.",
+              change.mode === "clear"
+                ? msg("Date removed")
+                : msg("Date updated"),
+              updated,
+              updated === 1 ? msg("task") : msg("tasks"),
+              skipped ? msg(" (skipped without a date: {0})", skipped) : "",
+            ),
     );
   }
 
@@ -1664,8 +1693,14 @@ function WorkspaceApp({
       },
       (updated, skipped) =>
         updated === 0
-          ? `Las tareas marcadas ya estaban en «${statusLabels[nextStatus]}».`
-          : `Estado cambiado a «${statusLabels[nextStatus]}» en ${updated} ${updated === 1 ? "tarea" : "tareas"}${skipped ? ` (${skipped} sin cambios)` : ""}.`,
+          ? msg("Selected tasks were already “{0}”.", statusLabels[nextStatus])
+          : msg(
+              "Status changed to “{0}” for {1} {2}{3}.",
+              statusLabels[nextStatus],
+              updated,
+              updated === 1 ? msg("task") : msg("tasks"),
+              skipped ? msg(" ({0} unchanged)", skipped) : "",
+            ),
     );
   }
 
@@ -1681,8 +1716,14 @@ function WorkspaceApp({
       },
       (updated, skipped) =>
         updated === 0
-          ? "Las tareas marcadas no requerían cambios de etiquetas."
-          : `Etiquetas ${action === "add" ? "añadidas" : "quitadas"} en ${updated} ${updated === 1 ? "tarea" : "tareas"}${skipped ? ` (${skipped} sin cambios)` : ""}.`,
+          ? msg("Selected tasks needed no label changes.")
+          : msg(
+              "Labels {0} for {1} {2}{3}.",
+              action === "add" ? msg("added") : msg("removed"),
+              updated,
+              updated === 1 ? msg("task") : msg("tasks"),
+              skipped ? msg(" ({0} unchanged)", skipped) : "",
+            ),
     );
   }
   const swipeEnabled = preferences.mobile && preferences.swipeToDelete;
@@ -1746,60 +1787,64 @@ function WorkspaceApp({
   const activeProject = projectId ? projectById.get(projectId) : undefined;
   const heading =
     section === "home"
-      ? "Inicio"
+      ? msg("Home")
       : (activeProject?.name ??
         (showEvents
-          ? "Eventos"
+          ? msg("Events")
           : showRoutines
-            ? "Rutinas"
+            ? msg("Routines")
             : section === "board"
-              ? "Tablero"
+              ? msg("Board")
               : section === "calendar"
-                ? "Calendario"
+                ? msg("Calendar")
                 : inboxes.find(({ id }) => id === activeInbox)?.label));
   const openCount = visible.filter((item) => item.status !== "done").length;
   const allCommands: { label: string; run: () => void; disabled?: boolean }[] =
     [
       {
-        label: "Capturar tarea",
+        label: msg("Capture task"),
         run: () => {
           setSection("tasks");
           requestAnimationFrame(() => capture.current?.focus());
         },
       },
       {
-        label: "Alternar modo claro y oscuro",
+        label: msg("Toggle light and dark mode"),
         run: () => changeTheme(!darkMode),
       },
       ...layouts.map(({ id, label }) => ({
-        label: `Abrir ${label.toLocaleLowerCase("es")}`,
+        label: msg("Open {0}", label.toLocaleLowerCase(locale)),
         run: () => {
           openSection(id === "list" ? "tasks" : id, projectId);
         },
       })),
       ...inboxes.map(({ id, label }) => ({
-        label: `Ir a ${label}`,
+        label: msg("Go to {0}", label),
         run: () => navigate(id),
       })),
-      { label: "Volver al inicio", run: openHome },
-      { label: "Ir a Rutinas", run: openRoutines },
-      { label: "Ir a Eventos", run: openEvents },
+      { label: msg("Back to home"), run: openHome },
+      { label: msg("Go to Routines"), run: openRoutines },
+      { label: msg("Go to Events"), run: openEvents },
       ...projects.map(({ id, name }) => ({
-        label: `Abrir proyecto ${name}${overview ? " · " + overview.projects.get(id)?.space.name : ""}`,
+        label: msg(
+          "Open project {0}{1}",
+          name,
+          overview ? " · " + overview.projects.get(id)?.space.name : "",
+        ),
         run: () => openProject(id),
       })),
       {
-        label: "Limpieza de tareas por lotes (regex)",
+        label: msg("Bulk task cleanup (regex)"),
         run: () => setBatchOpen(true),
         disabled: !snapshot,
       },
       {
-        label: "Borrar tareas marcadas",
+        label: msg("Delete selected tasks"),
         run: () => setDeletion({ ids: markedIds, scope: "marked" }),
         disabled: !markedIds.length,
       },
       {
-        label: "Borrar tareas hechas",
+        label: msg("Delete completed tasks"),
         disabled:
           allSpaces || !snapshot?.items.some((item) => item.status === "done"),
         run: () => {
@@ -1815,7 +1860,7 @@ function WorkspaceApp({
         },
       },
       {
-        label: "Borrar todas las tareas",
+        label: msg("Delete all tasks"),
         run: () => {
           if (!snapshot || overview) return;
           if (snapshot.items.length) {
@@ -1825,7 +1870,7 @@ function WorkspaceApp({
             });
           } else {
             setError("");
-            setNotice("No hay tareas que borrar.");
+            setNotice(msg("No tasks to delete."));
           }
         },
         disabled: !snapshot || allSpaces,
@@ -1833,8 +1878,8 @@ function WorkspaceApp({
     ];
   const commands = allCommands.filter(({ label }) =>
     label
-      .toLocaleLowerCase("es")
-      .includes(query.trim().toLocaleLowerCase("es")),
+      .toLocaleLowerCase(locale)
+      .includes(query.trim().toLocaleLowerCase(locale)),
   );
 
   const confirmation = notice && viewPreferences.showConfirmations && (
@@ -1905,7 +1950,7 @@ function WorkspaceApp({
               changes,
               documentUpdate,
             ),
-          "Tarea guardada.",
+          msg("Task saved."),
         )
       }
       remove={() => setDeletion({ item: { ...selected.item, id: selectedId } })}
@@ -1924,25 +1969,45 @@ function WorkspaceApp({
 
   const deleteLabel =
     !deletion || "item" in deletion
-      ? "Eliminar tarea"
+      ? msg("Delete task")
       : {
-          marked: "Borrar tareas marcadas",
-          done: "Borrar tareas hechas",
-          all: "Borrar todas las tareas",
+          marked: msg("Delete selected tasks"),
+          done: msg("Delete completed tasks"),
+          all: msg("Delete all tasks"),
         }[deletion.scope];
   const deleteConfirmation = deletion && (
     <DeleteConfirmation
-      title={`¿${deleteLabel}?`}
+      title={msg("{0}?", deleteLabel)}
       confirmLabel={deleteLabel}
       onCancel={() => setDeletion(undefined)}
       onConfirm={() => confirmDeletion(deletion)}
     >
       {"item" in deletion
-        ? `Se eliminará «${deletion.item.title}».`
+        ? msg("“{0}” will be deleted.", deletion.item.title)
         : deletion.scope === "done"
-          ? `${deletion.ids.length === 1 ? "Se borrará 1 tarea hecha" : `Se borrarán ${deletion.ids.length} tareas hechas`} de «${transferSource.name}». Se incluyen todos los proyectos y las tareas ocultas por los filtros.${deletion.recurring ? " Las tareas recurrentes se borrarán con todas sus repeticiones." : ""}`
-          : `Se borrarán ${deletion.ids.length} tareas ${deletion.scope === "marked" ? "marcadas, incluidas las ocultas por los filtros" : "de todo el espacio de trabajo, incluidas las de otros proyectos"}.`}{" "}
-      El cambio se propagará a los dispositivos sincronizados.
+          ? msg(
+              "{0} from “{1}”. Includes all projects and tasks hidden by filters.{2}",
+              deletion.ids.length === 1
+                ? msg("1 completed task will be deleted")
+                : msg(
+                    "{0} completed tasks will be deleted",
+                    deletion.ids.length,
+                  ),
+              transferSource.name,
+              deletion.recurring
+                ? msg(
+                    " Recurring tasks will be deleted along with all occurrences.",
+                  )
+                : "",
+            )
+          : msg(
+              "This will delete {0} tasks {1}.",
+              deletion.ids.length,
+              deletion.scope === "marked"
+                ? msg("from the selection, including those hidden by filters")
+                : msg("across the entire workspace, including other projects"),
+            )}{" "}
+      {msg("This change will sync to your other devices.")}
     </DeleteConfirmation>
   );
   const tagItem = taskSource(tagTarget?.id);
@@ -1962,7 +2027,7 @@ function WorkspaceApp({
   const renameDialog = renameItem && (
     <RenameDialog
       key={"rename-" + renameId}
-      title="Renombrar tarea"
+      title={msg("Rename task")}
       name={renameItem.item.title}
       close={() => setRenameId(undefined)}
       save={async (title) => {
@@ -1970,7 +2035,7 @@ function WorkspaceApp({
           title,
         });
         setError("");
-        setNotice("Tarea renombrada.");
+        setNotice(msg("Task renamed."));
       }}
     />
   );
@@ -1979,13 +2044,13 @@ function WorkspaceApp({
     <form className="quick-add" onSubmit={captureTask}>
       {overview ? (
         <select
-          aria-label="Crear tarea en"
+          aria-label={msg("Create task in")}
           className="max-w-[35%] rounded-md bg-tint p-1 text-xs text-accent-ink"
           value={captureSpace?.id ?? ""}
           disabled={capturing}
           onChange={(e) => setCaptureSpaceId(e.target.value)}
         >
-          {!captureSpace && <option value="">Elige espacio</option>}
+          {!captureSpace && <option value="">{msg("Choose workspace")}</option>}
           {overview.spaces.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
@@ -2002,10 +2067,10 @@ function WorkspaceApp({
         onChange={(event) => setInput(event.target.value)}
         placeholder={
           viewPreferences.detectDates
-            ? "Ejemplo: Reunión con Ana mañana a las 10:00"
-            : "Añadir tarea rápida"
+            ? msg("Example: Meet Ana tomorrow at 10:00")
+            : msg("Add a quick task")
         }
-        aria-label="Captura rápida"
+        aria-label={msg("Quick capture")}
         required
       />
       <Button
@@ -2013,19 +2078,19 @@ function WorkspaceApp({
         type="submit"
         disabled={!captureSpace || capturing}
       >
-        Añadir
+        {msg("Add")}
       </Button>
     </form>
   );
 
   const viewLoading = readError ? (
     <p role="alert" className="text-sm text-danger">
-      No se pudieron leer las tareas guardadas.
+      {msg("Could not read saved tasks.")}
     </p>
   ) : (
     (!snapshot ||
       (overview && overview.spaces.length < transferDestinations.length)) && (
-      <p className="text-sm text-muted">Cargando tareas…</p>
+      <p className="text-sm text-muted">{msg("Loading tasks…")}</p>
     )
   );
 
@@ -2087,7 +2152,7 @@ function WorkspaceApp({
             write(() => {
               const origin = overview?.events.get(occurrence.event.id);
               if (overview && !origin)
-                throw new Error("El evento ya no está disponible.");
+                throw new Error(msg("This event is no longer available."));
               return (
                 origin?.space.repositories ?? repositories
               ).events.updateOccurrence(
@@ -2095,7 +2160,7 @@ function WorkspaceApp({
                 occurrence.originalStart,
                 { timing },
               );
-            }, "Se ha movido solo este evento.")
+            }, msg("Only this occurrence was moved."))
           }
           reschedule={(id, changes) =>
             write(() => {
@@ -2104,7 +2169,7 @@ function WorkspaceApp({
                 origin.item.id,
                 changes,
               );
-            }, "Tarea reprogramada.")
+            }, msg("Task rescheduled."))
           }
           position={floatingTasks?.position}
           expanded={expanded}
@@ -2156,7 +2221,7 @@ function WorkspaceApp({
             {viewLoading}
             {snapshot && !readError && (
               <p className="text-sm text-muted">
-                Esta tarea ya no está disponible.
+                {msg("This task is no longer available.")}
               </p>
             )}
           </main>
@@ -2176,7 +2241,7 @@ function WorkspaceApp({
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-2">
           <h1 className="min-w-0 text-lg font-semibold wrap-anywhere">
             {heading ??
-              (floatingTasks.kind === "board" ? "Tablero" : "Calendario")}
+              (floatingTasks.kind === "board" ? msg("Board") : msg("Calendar"))}
           </h1>
           <button
             type="button"
@@ -2184,7 +2249,7 @@ function WorkspaceApp({
             onClick={() => setExpanded(!expanded)}
           >
             <InterfaceIcon name={expanded ? "collapse" : "expand"} />
-            {expanded ? "Contraer vista" : "Expandir vista"}
+            {expanded ? msg("Collapse view") : msg("Expand view")}
           </button>
         </header>
         {!selected && (
@@ -2220,7 +2285,7 @@ function WorkspaceApp({
             {compactNavigation && (
               <button
                 type="button"
-                aria-label="Abrir menú de navegación"
+                aria-label={msg("Open navigation menu")}
                 aria-haspopup="dialog"
                 aria-controls="mobile-navigation"
                 className="topbar-button size-11 shrink-0"
@@ -2249,7 +2314,7 @@ function WorkspaceApp({
                 /
               </span>
               <span className="hidden truncate text-sm font-semibold text-foreground md:inline md:text-xs md:break-all md:whitespace-normal">
-                {heading ?? "Tareas"}
+                {heading ?? msg("Tasks")}
               </span>
             </div>
           </div>
@@ -2271,10 +2336,10 @@ function WorkspaceApp({
               type="button"
               onClick={openPalette}
               className="topbar-button gap-2 px-2.5"
-              aria-label="Comandos"
+              aria-label={msg("Commands")}
             >
               <InterfaceIcon name="terminal" />
-              <span className="hidden sm:inline">Comandos</span>
+              <span className="hidden sm:inline">{msg("Commands")}</span>
               <kbd className="shortcut-key hidden lg:inline">Ctrl+K</kbd>
             </button>
             <AppControls
@@ -2348,9 +2413,9 @@ function WorkspaceApp({
           onCollapse={() => setSidebarCollapsed(true)}
         >
           <div className="grid gap-2">
-            <h2 className="sidebar-label">Espacio de trabajo</h2>
+            <h2 className="sidebar-label">{msg("Workspace")}</h2>
             <nav
-              aria-label="Espacio de trabajo"
+              aria-label={msg("Workspace")}
               className="grid min-w-0 content-start gap-1"
             >
               <button
@@ -2359,11 +2424,15 @@ function WorkspaceApp({
                 aria-current={isToday ? "page" : undefined}
                 onClick={() => navigate("today")}
               >
-                <InterfaceIcon name={christmas ? "snowflake" : "sun"} /> Hoy
+                <InterfaceIcon name={christmas ? "snowflake" : "sun"} />{" "}
+                {msg("Today")}
                 {snapshot && (
                   <span
                     className="task-count ml-auto"
-                    aria-label={`${todayItems.length - doneToday} tareas pendientes`}
+                    aria-label={msg(
+                      "{0} pending tasks",
+                      todayItems.length - doneToday,
+                    )}
                   >
                     {todayItems.length - doneToday}
                   </span>
@@ -2376,7 +2445,7 @@ function WorkspaceApp({
               >
                 <summary className="nav-link flex items-center gap-2.5">
                   <InterfaceIcon name="list" />
-                  <span className="flex-1 font-semibold">Tareas</span>
+                  <span className="flex-1 font-semibold">{msg("Tasks")}</span>
                   <InterfaceIcon
                     name="chevron"
                     className="task-nav-chevron size-4"
@@ -2414,7 +2483,7 @@ function WorkspaceApp({
                 aria-current={showRoutines && !projectId ? "page" : undefined}
                 onClick={openRoutines}
               >
-                <InterfaceIcon name="sparkles" /> Rutinas
+                <InterfaceIcon name="sparkles" /> {msg("Routines")}
               </button>
               <button
                 type="button"
@@ -2422,7 +2491,7 @@ function WorkspaceApp({
                 aria-current={showEvents && !projectId ? "page" : undefined}
                 onClick={openEvents}
               >
-                <InterfaceIcon name="calendar" /> Eventos
+                <InterfaceIcon name="calendar" /> {msg("Events")}
               </button>
               {layouts
                 .filter(({ id }) => id !== "list")
@@ -2443,13 +2512,13 @@ function WorkspaceApp({
           </div>
           <div className="grid gap-2">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="sidebar-label">Proyectos</h2>
+              <h2 className="sidebar-label">{msg("Projects")}</h2>
               <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
                   className="nav-link grid size-9 place-items-center p-0"
-                  aria-label="Reordenar proyectos"
-                  title="Reordenar proyectos"
+                  aria-label={msg("Reorder projects")}
+                  title={msg("Reorder projects")}
                   disabled={!groups.length}
                   onClick={() => {
                     navigation.current?.close();
@@ -2461,8 +2530,8 @@ function WorkspaceApp({
                 <button
                   type="button"
                   className="nav-link grid size-9 place-items-center p-0"
-                  aria-label="Crear proyecto"
-                  title="Crear proyecto"
+                  aria-label={msg("Create project")}
+                  title={msg("Create project")}
                   disabled={!snapshot}
                   onClick={openProjectCreation}
                 >
@@ -2509,7 +2578,7 @@ function WorkspaceApp({
           <button
             type="button"
             className="sidebar-reopen-button"
-            aria-label="Abrir barra lateral"
+            aria-label={msg("Open sidebar")}
             onClick={() => setSidebarCollapsed(false)}
           >
             <InterfaceIcon name="chevron" className="size-4 -rotate-90" />
@@ -2529,11 +2598,13 @@ function WorkspaceApp({
                 source={source}
                 spaces={moveSpaces}
                 completed={(from, task, destination) => {
-                  setNotice("Tarea movida a «" + destination + "».");
+                  setNotice(msg("Task moved to “{0}”.", destination));
                   if (!from.membershipId)
                     void cancelReminder(task, database).catch(() =>
                       setError(
-                        "La tarea se movió, pero no se pudo cancelar su recordatorio local.",
+                        msg(
+                          "Task moved, but its local reminder could not be canceled.",
+                        ),
                       ),
                     );
                 }}
@@ -2547,22 +2618,27 @@ function WorkspaceApp({
                 className="mb-3 rounded-lg border border-line p-3 text-sm"
               >
                 <strong>
-                  Hay cambios en «{item.title}» después del traslado.
+                  {msg("Changes in “")}
+                  {item.title}
+                  {msg("” after the move.")}
                 </strong>
                 <p>
-                  Se guardaron en «{origin.name}». Puedes recuperar la tarea
-                  aquí para revisarlos sin modificar el destino.
+                  {msg("Saved in “")}
+                  {origin.name}
+                  {msg(
+                    "”. Restore the task here to review changes without affecting the destination.",
+                  )}
                 </p>
                 <button
                   className="nav-link"
                   onClick={() =>
                     void write(
                       () => origin.repositories.transfer.recoverMove(item.id),
-                      "Tarea recuperada en «" + origin.name + "».",
+                      msg("Task restored in “{0}”.", origin.name),
                     )
                   }
                 >
-                  Recuperar en origen
+                  {msg("Restore in source")}
                 </button>
               </div>
             )),
@@ -2636,7 +2712,7 @@ function WorkspaceApp({
           <div hidden={section === "home"}>
             <div className="page-title mb-6 flex flex-wrap items-end justify-between gap-3">
               <h1 className="min-w-0 break-words text-[clamp(1.55rem,3vw,1.95rem)] font-semibold tracking-tight">
-                {heading ?? "Tareas"}
+                {heading ?? msg("Tasks")}
               </h1>
               <time
                 className="date-card"
@@ -2650,16 +2726,16 @@ function WorkspaceApp({
             </div>
             {activeProject && (
               <nav
-                aria-label="Contenido del proyecto"
+                aria-label={msg("Project contents")}
                 className="mb-4 flex flex-wrap gap-2"
               >
                 {(
                   [
-                    { id: "tasks", label: "Tareas" },
-                    { id: "routines", label: "Rutinas" },
-                    { id: "events", label: "Eventos" },
-                    { id: "board", label: "Tablero" },
-                    { id: "calendar", label: "Calendario" },
+                    { id: "tasks", label: msg("Tasks") },
+                    { id: "routines", label: msg("Routines") },
+                    { id: "events", label: msg("Events") },
+                    { id: "board", label: msg("Board") },
+                    { id: "calendar", label: msg("Calendar") },
                   ] as const
                 ).map(({ id, label }) => (
                   <button
@@ -2679,23 +2755,24 @@ function WorkspaceApp({
                 <div className="relative z-10">
                   <span className="flex items-center gap-1.5 text-xs font-semibold text-accent-ink">
                     <InterfaceIcon name="sparkles" />
-                    Enfoque diario
+                    {msg("Daily focus")}
                   </span>
                   <h2
                     id="focus-title"
                     className="mt-2 text-2xl font-semibold tracking-tight"
                   >
-                    Tu día
+                    {msg("Your day")}
                   </h2>
                   <div className="mt-4 flex flex-wrap items-center gap-2.5 text-xs text-muted">
                     <progress
                       className="focus-progress"
-                      aria-label="Progreso de hoy"
+                      aria-label={msg("Today's progress")}
                       value={doneToday}
                       max={todayItems.length || 1}
                     />
                     <span>
-                      {doneToday} de {todayItems.length} tareas completadas
+                      {doneToday} {msg("of")} {todayItems.length}{" "}
+                      {msg("tasks completed")}
                     </span>
                   </div>
                 </div>
@@ -2736,8 +2813,8 @@ function WorkspaceApp({
               ) : (
                 <p className="text-sm text-muted" role="status">
                   {readError
-                    ? "No se pudieron cargar los eventos."
-                    : "Cargando eventos."}
+                    ? msg("Could not load events.")
+                    : msg("Loading events.")}
                 </p>
               ))}
             {overview &&
@@ -2785,8 +2862,8 @@ function WorkspaceApp({
               ) : (
                 <p className="text-sm text-muted" role="status">
                   {readError
-                    ? "No se pudieron cargar las rutinas."
-                    : "Cargando rutinas…"}
+                    ? msg("Could not load routines.")
+                    : msg("Loading routines…")}
                 </p>
               ))}
             {!overview && snapshot && isToday && (
@@ -2810,18 +2887,18 @@ function WorkspaceApp({
                   <h2 id="task-panel-title" className="font-semibold">
                     {section === "board"
                       ? activeProject
-                        ? "Tablero"
-                        : "Tareas abiertas"
+                        ? msg("Board")
+                        : msg("Open tasks")
                       : section === "calendar"
-                        ? "Calendario"
+                        ? msg("Calendar")
                         : isToday
-                          ? "Tareas de hoy"
-                          : "Tareas"}
+                          ? msg("Today's tasks")
+                          : msg("Tasks")}
                   </h2>
                   {snapshot && (
                     <span
                       className="task-count"
-                      aria-label={`${openCount} tareas sin completar`}
+                      aria-label={msg("{0} incomplete tasks", openCount)}
                     >
                       {openCount}
                     </span>
@@ -2830,7 +2907,10 @@ function WorkspaceApp({
                 <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
                   {!selectedSpaceId && desktopWindow && layout !== "list" && (
                     <FloatButton
-                      label={`Abrir ${layout === "board" ? "Tablero" : "Calendario"} en una ventana independiente`}
+                      label={msg(
+                        "Open {0} in a separate window",
+                        layout === "board" ? msg("Board") : msg("Calendar"),
+                      )}
                       onClick={() => void floatLayout()}
                       disabled={openingView}
                     />
@@ -2842,10 +2922,10 @@ function WorkspaceApp({
                       type="search"
                       placeholder={
                         layout === "board"
-                          ? "Buscar tareas"
-                          : "Buscar por título"
+                          ? msg("Search tasks")
+                          : msg("Search by title")
                       }
-                      aria-label="Buscar por título"
+                      aria-label={msg("Search by title")}
                       value={taskSearch}
                       onChange={(event) => setTaskSearch(event.target.value)}
                     />
@@ -2856,13 +2936,13 @@ function WorkspaceApp({
                       <span
                         className={layout === "board" ? "max-sm:sr-only" : ""}
                       >
-                        Ordenar por
+                        {msg("Sort by")}
                       </span>
                     </summary>
                     <div className="action-popover grid gap-2 p-2">
                       <select
                         className="field"
-                        aria-label="Ordenar tareas por"
+                        aria-label={msg("Sort tasks by")}
                         value={viewPreferences.taskSort}
                         onChange={(event) =>
                           viewPreferences.save({
@@ -2870,14 +2950,14 @@ function WorkspaceApp({
                           })
                         }
                       >
-                        <option value="manual">Orden habitual</option>
-                        <option value="date">Fecha</option>
-                        <option value="name">Nombre</option>
-                        <option value="status">Estado</option>
+                        <option value="manual">{msg("Default order")}</option>
+                        <option value="date">{msg("Date")}</option>
+                        <option value="name">{msg("Name")}</option>
+                        <option value="status">{msg("Status")}</option>
                       </select>
                       <select
                         className="field"
-                        aria-label="Dirección de ordenación"
+                        aria-label={msg("Sort direction")}
                         value={
                           viewPreferences.taskSortDescending ? "desc" : "asc"
                         }
@@ -2888,8 +2968,8 @@ function WorkspaceApp({
                           })
                         }
                       >
-                        <option value="asc">Ascendente</option>
-                        <option value="desc">Descendente</option>
+                        <option value="asc">{msg("Ascending")}</option>
+                        <option value="desc">{msg("Descending")}</option>
                       </select>
                     </div>
                   </Dropdown>
@@ -2897,11 +2977,12 @@ function WorkspaceApp({
                     <button
                       type="button"
                       className="topbar-button gap-1.5 bg-tint px-2.5 text-accent-ink"
-                      aria-label="Acciones por lotes sobre tareas marcadas"
+                      aria-label={msg("Bulk actions on selected tasks")}
                       onClick={() => setBatchOpen(true)}
                     >
                       <InterfaceIcon name="check" />
-                      Marcadas ({markedIds.length})
+                      {msg("Selected (")}
+                      {markedIds.length})
                     </button>
                   )}
                   <button
@@ -2910,7 +2991,7 @@ function WorkspaceApp({
                     onClick={() => setFiltersOpen(true)}
                   >
                     <InterfaceIcon name="filter" />
-                    Filtrar
+                    {msg("Filter")}
                     {statusFilter && (
                       <span
                         className={layout === "board" ? "max-sm:sr-only" : ""}
@@ -2922,15 +3003,15 @@ function WorkspaceApp({
                   </button>
                   {filtersOpen && (
                     <BoardDialog
-                      title="Filtrar tareas"
+                      title={msg("Filter tasks")}
                       close={() => setFiltersOpen(false)}
                     >
                       <div className="grid gap-4">
                         <label className="grid gap-1 text-sm">
-                          Estado
+                          {msg("Status")}
                           <select
                             className="field"
-                            aria-label="Filtrar por estado"
+                            aria-label={msg("Filter by status")}
                             value={statusFilter ?? ""}
                             onChange={(e) =>
                               setStatusFilter(
@@ -2938,10 +3019,10 @@ function WorkspaceApp({
                               )
                             }
                           >
-                            <option value="">Todos los estados</option>
-                            <option value="todo">Pendiente</option>
-                            <option value="doing">En curso</option>
-                            <option value="done">Hecha</option>
+                            <option value="">{msg("All statuses")}</option>
+                            <option value="todo">{msg("Pending")}</option>
+                            <option value="doing">{msg("In progress")}</option>
+                            <option value="done">{msg("Done")}</option>
                           </select>
                         </label>
                         <TagPicker
@@ -2954,8 +3035,7 @@ function WorkspaceApp({
                         />
                         {activeTags.length > 1 && (
                           <p className="text-xs text-muted">
-                            Las tareas deben tener todas las etiquetas
-                            seleccionadas.
+                            {msg("Tasks must have all selected labels.")}
                           </p>
                         )}
                         <div className="flex justify-between gap-2">
@@ -2967,10 +3047,10 @@ function WorkspaceApp({
                               setStatusFilter(undefined);
                             }}
                           >
-                            Limpiar filtros
+                            {msg("Clear filters")}
                           </button>
                           <Button onClick={() => setFiltersOpen(false)}>
-                            Ver tareas
+                            {msg("View tasks")}
                           </Button>
                         </div>
                       </div>
@@ -2984,7 +3064,7 @@ function WorkspaceApp({
                   <button
                     type="button"
                     className="nav-link p-1"
-                    aria-label="Quitar filtro de etiquetas"
+                    aria-label={msg("Clear label filter")}
                     onClick={() => setTagFilter([])}
                   >
                     <InterfaceIcon name="close" />
@@ -3018,7 +3098,7 @@ function WorkspaceApp({
                           >
                             <button
                               type="button"
-                              aria-label={`Completar tarea: ${item.title}`}
+                              aria-label={msg("Complete task: {0}", item.title)}
                               aria-pressed={done}
                               className="task-check"
                               onClick={() =>
@@ -3071,7 +3151,7 @@ function WorkspaceApp({
                               <TaskStatusIcon item={item} now={now} />
                               {marked.has(item.id) && (
                                 <span className="rounded-full bg-tint px-2 py-0.5 text-xs italic text-muted">
-                                  Marcada
+                                  {msg("Selected")}
                                 </span>
                               )}
                               <StatusSelect
@@ -3102,7 +3182,7 @@ function WorkspaceApp({
                                     }}
                                   >
                                     <InterfaceIcon name="tag" />
-                                    Etiquetar tarea
+                                    {msg("Label task")}
                                     {bindings?.tag && (
                                       <kbd
                                         aria-hidden="true"
@@ -3122,8 +3202,8 @@ function WorkspaceApp({
                                   >
                                     <InterfaceIcon name="check" />
                                     {marked.has(item.id)
-                                      ? "Desmarcar tarea"
-                                      : "Marcar tarea"}
+                                      ? msg("Deselect task")
+                                      : msg("Select task")}
                                   </button>
                                   <button
                                     type="button"
@@ -3134,7 +3214,7 @@ function WorkspaceApp({
                                     }}
                                   >
                                     <InterfaceIcon name="copy" />
-                                    Duplicar tarea
+                                    {msg("Duplicate task")}
                                   </button>
                                   <button
                                     type="button"
@@ -3145,7 +3225,7 @@ function WorkspaceApp({
                                     }}
                                   >
                                     <InterfaceIcon name="edit" />
-                                    Editar tarea
+                                    {msg("Edit task")}
                                   </button>
                                   <button
                                     type="button"
@@ -3156,7 +3236,7 @@ function WorkspaceApp({
                                     }}
                                   >
                                     <InterfaceIcon name="edit" />
-                                    Renombrar tarea
+                                    {msg("Rename task")}
                                   </button>
                                   {canMove && (
                                     <button
@@ -3168,7 +3248,7 @@ function WorkspaceApp({
                                       }}
                                     >
                                       <InterfaceIcon name="move" />
-                                      Mover a otro espacio
+                                      {msg("Move to another workspace")}
                                     </button>
                                   )}
                                   {!selectedSpaceId && desktopWindow && (
@@ -3181,7 +3261,7 @@ function WorkspaceApp({
                                       }}
                                     >
                                       <InterfaceIcon name="popout" />
-                                      Abrir en ventana
+                                      {msg("Open in window")}
                                     </button>
                                   )}
                                   <button
@@ -3193,14 +3273,14 @@ function WorkspaceApp({
                                     }}
                                   >
                                     <InterfaceIcon name="trash" />
-                                    Eliminar tarea
+                                    {msg("Delete task")}
                                   </button>
                                 </div>
                               )}
                             >
                               <summary
                                 className="nav-link disclosure-trigger grid size-9 place-items-center p-0"
-                                aria-label={`Opciones de ${item.title}`}
+                                aria-label={msg("Options for {0}", item.title)}
                               >
                                 <InterfaceIcon
                                   name="more"
@@ -3214,7 +3294,7 @@ function WorkspaceApp({
                     </ul>
                   ) : (
                     <p className="border-t border-line p-6 text-center text-sm text-muted">
-                      No hay tareas en esta vista.
+                      {msg("No tasks in this view.")}
                     </p>
                   ))}
               </div>
@@ -3286,7 +3366,7 @@ function WorkspaceApp({
             const target = moveSpaces.find(
               (space) => space.id === destination.id,
             );
-            if (!target) throw new Error("El destino no está disponible.");
+            if (!target) throw new Error(msg("Destination unavailable."));
             await moving.space.repositories.transfer.requestMove(
               moving.item.id,
               target.id,
@@ -3302,13 +3382,13 @@ function WorkspaceApp({
       {viewPreferences.backToTop && <BackToTop />}
       {projectDeletion && (
         <DeleteConfirmation
-          title="¿Borrar proyecto y su contenido?"
-          confirmLabel="Borrar proyecto"
+          title={msg("Delete project and its contents?")}
+          confirmLabel={msg("Delete project")}
           onCancel={() => setProjectDeletion(undefined)}
           onConfirm={async () => {
             const source = overview?.projects.get(projectDeletion.id);
             if (overview && !source)
-              throw new Error("El proyecto ya no está disponible.");
+              throw new Error(msg("This project is no longer available."));
             const ids = await (
               source?.space.repositories ?? repositories
             ).projects.remove(source?.project.id ?? projectDeletion.id);
@@ -3321,23 +3401,29 @@ function WorkspaceApp({
               (current) =>
                 new Set([...current].filter((id) => !removed.has(id))),
             );
-            setNotice("Proyecto y contenido eliminados.");
+            setNotice(msg("Project and contents deleted."));
             if (!space && !source?.space.shared) {
               try {
                 await cancelReminders(ids, database);
               } catch {
                 setError(
-                  "El proyecto se borró, pero no se pudieron cancelar los recordatorios locales de sus tareas.",
+                  msg(
+                    "Project deleted, but local task reminders could not be canceled.",
+                  ),
                 );
               }
             }
           }}
         >
-          Se borrará «{projectDeletion.name}»
+          {msg("This will delete “{0}”", projectDeletion.name)}
           {overview &&
-            ` de ${overview.projects.get(projectDeletion.id)?.space.name}`}{" "}
-          con todas sus tareas, rutinas y series de eventos asociadas. El cambio
-          se propagará a los dispositivos sincronizados.
+            msg(
+              " from {0}",
+              overview.projects.get(projectDeletion.id)?.space.name,
+            )}{" "}
+          {msg(
+            "along with all associated tasks, routines and event series. This change will sync to your other devices.",
+          )}
         </DeleteConfirmation>
       )}
 
@@ -3346,10 +3432,10 @@ function WorkspaceApp({
           <InterfaceIcon name="bell" className="size-4 shrink-0 text-primary" />
           <p role="status" className="text-sm wrap-anywhere">
             {reminderTitle
-              ? `Recordatorio: ${reminderTitle}`
+              ? msg("Reminder: {0}", reminderTitle)
               : eventAlert
-                ? "Tienes un recordatorio de Organify."
-                : "Tienes una tarea pendiente."}
+                ? msg("You have an Organify reminder.")
+                : msg("You have a pending task.")}
           </p>
           <CloseDialogButton onClick={() => setReminderAlert(undefined)} />
         </div>
@@ -3362,7 +3448,7 @@ function WorkspaceApp({
       >
         <div className="mb-3 flex items-center justify-between">
           <h2 id="commands-title" className="font-semibold">
-            Comandos
+            {msg("Commands")}
           </h2>
           <CloseDialogButton onClick={() => palette.current?.close()} />
         </div>
@@ -3379,10 +3465,10 @@ function WorkspaceApp({
           <input
             autoFocus
             className="field mb-2 w-full"
-            aria-label="Buscar comando"
+            aria-label={msg("Search commands")}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar comando"
+            placeholder={msg("Search commands")}
           />
         </form>
         {commands.length ? (
@@ -3404,7 +3490,7 @@ function WorkspaceApp({
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted">No hay comandos que coincidan.</p>
+          <p className="text-sm text-muted">{msg("No matching commands.")}</p>
         )}
       </Dialog>
     </div>

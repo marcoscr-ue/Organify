@@ -1,3 +1,4 @@
+import "./test-spanish";
 import { expect, it, vi } from "vitest";
 import { openDeviceUnlock, protectDeviceUnlock } from "./device-unlock";
 import { createAccountClient, resumeSync } from "./sync-connection";

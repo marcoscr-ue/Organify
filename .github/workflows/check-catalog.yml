@@ -1,0 +1,22 @@
+name: Comprobar catálogo de Cloudflare
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node catalog/build.mjs
+      - name: Verificar CORS, índice y paquetes publicados
+        env:
+          VITE_LANGUAGE_CATALOG: ${{ vars.VITE_LANGUAGE_CATALOG }}
+        run: node catalog/check.mjs

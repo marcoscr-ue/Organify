@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import {
   useId,
   useLayoutEffect,
@@ -54,7 +55,7 @@ function OrderRow({
     isDragging,
   } = useDraggable({ id });
   const { setNodeRef: dropRef, isOver } = useDroppable({ id });
-  const visibilityLabel = `${hidden ? "Mostrar" : "Ocultar"} ${projects ? "espacio" : "proyecto"} ${name}`;
+  const visibilityLabel = `${hidden ? msg("Show") : msg("Hide")} ${projects ? msg("workspace") : msg("project")} ${name}`;
   return (
     <li
       ref={(node) => {
@@ -77,8 +78,8 @@ function OrderRow({
           {...listeners}
           type="button"
           className="nav-link grid size-9 shrink-0 touch-none cursor-grab place-items-center p-0 active:cursor-grabbing"
-          aria-label={`Arrastrar ${name}`}
-          title="Arrastra para reordenar"
+          aria-label={msg("Drag {0}", name)}
+          title={msg("Drag to reorder")}
         >
           <InterfaceIcon name="grip" className="size-5 [stroke-width:3]" />
         </button>
@@ -139,7 +140,7 @@ function OrderRow({
           type="button"
           className="nav-link grid size-9 shrink-0 place-items-center p-0 disabled:opacity-30"
           disabled={index === 0}
-          aria-label={`Subir ${name}`}
+          aria-label={msg("Move {0} up", name)}
           onClick={() => move(-1)}
         >
           <InterfaceIcon name="up" />
@@ -148,7 +149,7 @@ function OrderRow({
           type="button"
           className="nav-link grid size-9 shrink-0 place-items-center p-0 disabled:opacity-30"
           disabled={index === total - 1}
-          aria-label={`Bajar ${name}`}
+          aria-label={msg("Move {0} down", name)}
           onClick={() => move(1)}
         >
           <InterfaceIcon name="down" />
@@ -186,7 +187,12 @@ export function OrderList<Id extends string>({
     reorder(next.map(({ id }) => id));
     const position = next.findIndex((entry) => entry.id === id);
     setAnnouncement(
-      `${next[position].name} en la posición ${position + 1} de ${next.length}.`,
+      msg(
+        "{0} in position {1} of {2}.",
+        next[position].name,
+        position + 1,
+        next.length,
+      ),
     );
   }
   return (
@@ -195,8 +201,9 @@ export function OrderList<Id extends string>({
       collisionDetection={closestCenter}
       accessibility={{
         screenReaderInstructions: {
-          draggable:
-            "Para reordenar con el teclado, utiliza los botones Subir y Bajar.",
+          draggable: msg(
+            "Use the Move up and Move down buttons to reorder with the keyboard.",
+          ),
         },
       }}
       onDragEnd={({ active, over }) => {
@@ -274,7 +281,7 @@ export function OrderDialog({
             setError(
               cause instanceof Error
                 ? cause.message
-                : "No se pudieron guardar los cambios.",
+                : msg("Could not save your changes."),
             );
           }
         }}
@@ -291,9 +298,9 @@ export function OrderDialog({
             className="border border-line bg-paper text-foreground hover:bg-panel"
             onClick={close}
           >
-            Cancelar
+            {msg("Cancel")}
           </Button>
-          <Button type="submit">Guardar cambios</Button>
+          <Button type="submit">{msg("Save changes")}</Button>
         </div>
       </form>
     </Dialog>

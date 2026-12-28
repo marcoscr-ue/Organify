@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useState } from "react";
 import { OrderDialog, OrderList } from "./order-dialog";
 import { orderById, toggleId, type ProjectGroup } from "./sidebar-projects";
@@ -27,14 +28,14 @@ export function ProjectOrderDialog({
     if (!group.projects.length)
       return (
         <p className="p-2 text-sm text-muted">
-          No hay proyectos en este espacio.
+          {msg("No projects in this workspace.")}
         </p>
       );
     const ids =
       hidden[group.id] ?? preferences.hiddenSidebarProjects[group.id] ?? [];
     return (
       <OrderList
-        label={`Proyectos de ${group.name}`}
+        label={msg("Projects in {0}", group.name)}
         entries={orderById(group.projects, orders[group.id] ?? [])}
         hidden={ids}
         toggle={(id) => setHidden({ ...hidden, [group.id]: toggleId(ids, id) })}
@@ -45,12 +46,14 @@ export function ProjectOrderDialog({
 
   return (
     <OrderDialog
-      title="Reordenar proyectos"
+      title={msg("Reorder projects")}
       description={
         (combined
-          ? "Despliega cada espacio para organizar sus proyectos. "
+          ? msg("Expand each workspace to organize its projects. ")
           : "") +
-        "Arrastra o usa las flechas para ordenar. El orden de los proyectos se refleja en Inicio. El ojo solo cambia la visibilidad en la barra lateral."
+        msg(
+          "Drag or use arrows to reorder. Project order also applies to Home. The eye only changes sidebar visibility.",
+        )
       }
       close={close}
       save={() => {
@@ -78,9 +81,9 @@ export function ProjectOrderDialog({
     >
       <label className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-panel px-3 py-2 text-sm">
         <span>
-          Proyectos visibles por espacio
+          {msg("Visible projects per workspace")}
           <span className="mt-1 block text-xs text-muted">
-            Usa 0 para mostrar todos los que no hayas ocultado.
+            {msg("Use 0 to show all projects you haven't hidden.")}
           </span>
         </span>
         <input
@@ -97,7 +100,7 @@ export function ProjectOrderDialog({
       <div className="max-h-[48dvh] min-w-0 overflow-y-auto p-1">
         {combined ? (
           <OrderList
-            label="Orden de los espacios"
+            label={msg("Workspace order")}
             entries={orderById(groups, spaceOrder ?? []).map((group) => ({
               id: group.id,
               name: group.name,

@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useEffect, useState } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import Collaboration from "@tiptap/extension-collaboration";
@@ -20,6 +21,8 @@ export function BlockNotes({
   editable?: boolean;
   draft?: boolean;
 }) {
+  const failed = msg("Changes were not saved. Please try again.");
+  const unreadable = msg("Could not read the note.");
   const [session, setSession] = useState<{ doc: Y.Doc; retry: () => void }>();
   const [status, setStatus] = useState("");
   useEffect(() => {
@@ -32,17 +35,16 @@ export function BlockNotes({
       saving = true;
       const batch = pending;
       pending = [];
-      if (mounted) setStatus(draft ? "Cambios sin guardar." : "Guardando…");
+      if (mounted) setStatus(draft ? msg("Unsaved changes.") : msg("Saving…"));
       try {
         await documents.append(id, Y.mergeUpdates(batch));
         if (mounted)
           setStatus(
-            draft ? "Cambios sin guardar." : "Guardado en este dispositivo.",
+            draft ? msg("Unsaved changes.") : msg("Saved on this device."),
           );
       } catch {
         pending = [...batch, ...pending];
-        if (mounted)
-          setStatus("No se guardaron los cambios. Vuelve a intentarlo.");
+        if (mounted) setStatus(failed);
         return;
       } finally {
         saving = false;
@@ -65,22 +67,24 @@ export function BlockNotes({
           current?.doc === doc ? current : { doc, retry },
         );
       },
-      () => setStatus("No se pudo leer la nota."),
+      () => setStatus(unreadable),
     );
     return () => {
       mounted = false;
       stop();
       doc.destroy();
     };
-  }, [documents, id, draft]);
+  }, [documents, id, draft, failed, unreadable]);
 
   return (
     <section className="mt-4 grid gap-2">
-      {editable && <h3 className="text-sm font-semibold">Descripción</h3>}
+      {editable && (
+        <h3 className="text-sm font-semibold">{msg("Description")}</h3>
+      )}
       {legacy &&
         (editable ? (
           <details className="text-sm">
-            <summary>Nota de texto anterior</summary>
+            <summary>{msg("Previous plain text note")}</summary>
             <p className="whitespace-pre-wrap wrap-anywhere">{legacy}</p>
           </details>
         ) : (
@@ -93,16 +97,16 @@ export function BlockNotes({
           hasLegacy={Boolean(legacy)}
         />
       ) : (
-        !status && <p className="text-sm text-muted">Cargando nota.</p>
+        !status && <p className="text-sm text-muted">{msg("Loading note.")}</p>
       )}
-      {(editable || status.startsWith("No se")) && (
+      {(editable || status === failed || status === unreadable) && (
         <p role="status" className="text-sm text-muted empty:hidden">
           {status}
         </p>
       )}
-      {status.startsWith("No se guardaron") && (
+      {status === failed && (
         <button type="button" className="nav-link" onClick={session?.retry}>
-          Reintentar guardado
+          {msg("Retry saving")}
         </button>
       )}
     </section>
@@ -129,7 +133,7 @@ function Editor({
         attributes: {
           class:
             "block-note min-h-32 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
-          "aria-label": "Descripción",
+          "aria-label": msg("Description"),
         },
       },
     },
@@ -157,67 +161,67 @@ function Editor({
   if (!editor) return null;
   const actions = [
     {
-      label: "Deshacer",
+      label: msg("Undo"),
       path: "m9 5-6 6 6 6M3 11h11a5 5 0 0 1 5 5v3",
       disabled: !state?.undo,
       run: () => editor.chain().focus().undo().run(),
     },
     {
-      label: "Rehacer",
+      label: msg("Redo"),
       path: "m15 5 6 6-6 6m6-6H10a5 5 0 0 0-5 5v3",
       disabled: !state?.redo,
       run: () => editor.chain().focus().redo().run(),
     },
     {
-      label: "Párrafo",
+      label: msg("Paragraph"),
       path: "M20 4h-9a4 4 0 0 0 0 8h2m0-8v16m4-16v16",
       pressed: state?.paragraph,
       run: () => editor.chain().focus().setParagraph().run(),
     },
     {
-      label: "Título",
+      label: msg("Title"),
       path: "M3 5v14m9-14v14M3 12h9m4-2a2.5 2.5 0 0 1 5 0c0 2-5 3.5-5 6h5",
       pressed: state?.heading,
       run: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
     },
     {
-      label: "Negrita",
+      label: msg("Bold"),
       path: "M6 4h7a4 4 0 0 1 0 8H6m0-8v16h8a4 4 0 0 0 0-8H6",
       pressed: state?.bold,
       run: () => editor.chain().focus().toggleBold().run(),
     },
     {
-      label: "Cursiva",
+      label: msg("Italic"),
       path: "M19 4h-9m4 16H5m10-16L9 20",
       pressed: state?.italic,
       run: () => editor.chain().focus().toggleItalic().run(),
     },
     {
-      label: "Viñetas",
+      label: msg("Bullets"),
       path: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
       pressed: state?.bullets,
       run: () => editor.chain().focus().toggleBulletList().run(),
     },
     {
-      label: "Numeración",
+      label: msg("Numbering"),
       path: "M10 6h10m-10 6h10m-10 6h10M3 5l2-1v5m-2 0h4m-4 5a2 2 0 0 1 4 0c0 1.5-4 3-4 5h4",
       pressed: state?.numbering,
       run: () => editor.chain().focus().toggleOrderedList().run(),
     },
     {
-      label: "Cita",
+      label: msg("Quote"),
       path: "M10 11H4v-1a5 5 0 0 1 5-5m-5 6v6h6v-6m10 0h-6v-1a5 5 0 0 1 5-5m-5 6v6h6v-6",
       pressed: state?.quote,
       run: () => editor.chain().focus().toggleBlockquote().run(),
     },
     {
-      label: "Código",
+      label: msg("Code"),
       path: "m8 6-6 6 6 6m8-12 6 6-6 6m-2-14-4 16",
       pressed: state?.code,
       run: () => editor.chain().focus().toggleCodeBlock().run(),
     },
     {
-      label: "Vaciar descripción",
+      label: msg("Clear description"),
       path: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7",
       disabled: state?.empty,
       run: () => editor.chain().focus().clearContent().run(),
@@ -232,7 +236,7 @@ function Editor({
         <div
           className="flex flex-wrap gap-1 rounded-t-lg border-b border-line bg-background p-1.5"
           role="group"
-          aria-label="Formato de la nota"
+          aria-label={msg("Note formatting")}
         >
           {actions.map(({ label, path, pressed, disabled, run }) => (
             <button
@@ -265,7 +269,7 @@ function Editor({
         <EditorContent editor={editor} />
       </div>
       {!editable && state?.empty && (
-        <p className="p-3 text-sm text-muted">Sin descripción.</p>
+        <p className="p-3 text-sm text-muted">{msg("No description.")}</p>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { msg, locale } from "./i18n";
 import { useEffect, useState, type FormEvent } from "react";
 import { SettingsSwitch } from "./settings-switch";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,7 @@ import type { WorkspaceSession } from "./workspace-connection";
 
 type Measurement = ReturnType<typeof useCloudUsage>;
 const time = (timestamp: number) =>
-  new Date(timestamp).toLocaleString("es-ES", {
+  new Date(timestamp).toLocaleString(locale, {
     dateStyle: "short",
     timeStyle: "medium",
   });
@@ -56,7 +57,7 @@ function Meter({
     scope,
   );
   const hard = project ? usage.projectHard : usage.accountHard;
-  const title = project ? "Nube global" : "Mi cuenta";
+  const title = project ? msg("Global cloud") : msg("My account");
   const fill =
     level === "critical"
       ? "bg-danger"
@@ -68,7 +69,7 @@ function Meter({
       ? ""
       : percent > 0 && percent < 1
         ? "<1 %"
-        : Math.floor(percent).toLocaleString("es-ES") + " %";
+        : Math.floor(percent).toLocaleString(locale) + " %";
   return (
     <span
       className={`grid min-w-0 content-start gap-2 tabular-nums ${compact && usage.projectBytes !== null ? "min-h-[4.5rem]" : ""}`}
@@ -99,29 +100,31 @@ function Meter({
       >
         <span>
           {formatSize(bytes)}
-          {limit ? " de " + formatSize(limit) : " usados"}
+          {limit ? msg(" of ") + formatSize(limit) : msg(" used")}
         </span>
         {remaining !== null && limit !== null ? (
           <span className="font-semibold text-foreground">
             {bytes > limit
-              ? formatSize(bytes - limit) + " por encima de la cuota"
-              : formatSize(remaining) + " restantes"}
+              ? formatSize(bytes - limit) + msg(" over quota")
+              : formatSize(remaining) + msg(" remaining")}
           </span>
         ) : (
-          <span>{project ? "Sin cuota global" : "Sin cuota de cuenta"}</span>
+          <span>
+            {project ? msg("No global quota") : msg("No account quota")}
+          </span>
         )}
       </span>
       {!compact && (
         <span className="text-xs text-muted">
           {project
-            ? "Incluye todas las cuentas, tablas e índices de PostgreSQL."
-            : "Incluye Personal y los espacios de tu propiedad."}{" "}
+            ? msg("Includes all accounts, tables and PostgreSQL indexes.")
+            : msg("Includes Personal and workspaces you own.")}{" "}
           {project && !hard
-            ? "El límite global está pendiente de activación."
+            ? msg("Global limit awaiting activation.")
             : limit
               ? hard
-                ? "Límite real."
-                : "Solo avisos."
+                ? msg("Enforced limit.")
+                : msg("Warnings only.")
               : null}
         </span>
       )}
@@ -129,11 +132,11 @@ function Meter({
         <span className="text-xs font-semibold">
           {hard
             ? bytes >= (limit ?? Infinity)
-              ? "Límite alcanzado. Las nuevas subidas quedan pendientes."
-              : "Te acercas al límite de subida."
+              ? msg("Limit reached. New uploads will stay pending.")
+              : msg("Approaching upload limit.")
             : bytes >= (limit ?? Infinity)
-              ? "Has alcanzado la cuota de referencia."
-              : "Te acercas a la cuota de referencia."}
+              ? msg("Reference quota reached.")
+              : msg("Approaching reference quota.")}
         </span>
       )}
     </span>
@@ -151,20 +154,20 @@ export function CloudShortcut({
   configured: boolean;
   open: () => void;
 }) {
-  const label = configured ? "Almacenamiento en la nube" : "Conecta tu nube";
+  const label = configured ? msg("Cloud storage") : msg("Connect your cloud");
   const scope = cloud.usage
     ? sidebarScope(cloud.usage, preferences.cloudScope)
     : "account";
   const switchLabel =
     scope === "project"
-      ? "Mostrar uso de mi cuenta"
-      : "Mostrar uso global de la nube";
+      ? msg("Show my account usage")
+      : msg("Show global cloud usage");
   return (
     <div className="relative">
       <button
         type="button"
         className="nav-link grid w-full px-2 text-xs"
-        title="Abrir Nube y sincronización"
+        title={msg("Open Cloud and sync")}
         aria-haspopup="dialog"
         onClick={open}
       >
@@ -216,19 +219,20 @@ export function CloudIntro({
       </span>
       <div className="min-w-0 flex-1 basis-52">
         <h3 className="font-semibold">
-          Lleva Organify a todos tus dispositivos
+          {msg("Take Organify to all your devices")}
         </h3>
         <p className="mt-1 text-sm text-muted">
-          Conecta tu propio Supabase para sincronizar tus datos y compartir
-          espacios con cifrado de extremo a extremo.
+          {msg(
+            "Connect your own Supabase to sync data and share workspaces with end-to-end encryption.",
+          )}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" onClick={open}>
-          Configurar mi nube
+          {msg("Set up my cloud")}
         </Button>
         <button type="button" className="nav-link text-xs" onClick={dismiss}>
-          No volver a mostrar
+          {msg("Don't show again")}
         </button>
       </div>
     </aside>
@@ -260,7 +264,7 @@ function LimitsForm({
         // The existing RPC still requires the legacy label. Preserve it.
         region: usage.region,
       });
-      setFeedback({ message: "Configuración guardada." });
+      setFeedback({ message: msg("Settings saved.") });
       refresh();
     } catch (error) {
       setFeedback(cloudSaveError(error));
@@ -271,7 +275,7 @@ function LimitsForm({
   return (
     <details>
       <summary className="font-semibold text-accent-ink">
-        Configurar cuotas
+        {msg("Configure quotas")}
       </summary>
       <form
         key={JSON.stringify([
@@ -286,7 +290,7 @@ function LimitsForm({
       >
         <div className="grid min-w-0 gap-2">
           <label className="grid min-w-0 gap-1">
-            Límite de espacio de la nube (MB)
+            {msg("Cloud storage limit (MB)")}
             <input
               name="project"
               className="field min-w-0"
@@ -298,15 +302,16 @@ function LimitsForm({
             />
           </label>
           <p className="text-xs text-muted">
-            El límite global siempre es real. Organify pausa las subidas que lo
-            superarían. El cálculo incluye la base de datos completa y los
-            cambios nuevos.
+            {msg(
+              "The global limit is always enforced. Organify pauses uploads that would exceed it. Usage includes the entire database and new changes.",
+            )}
           </p>
           {(!usage.projectHard || feedback?.repair) && (
             <div className="grid gap-1 text-xs">
               <p>
-                Para aplicar el límite también a clientes anteriores, ejecuta
-                esta migración en Supabase y pulsa Actualizar.
+                {msg(
+                  "To enforce the limit for older clients too, run this migration in Supabase and click Refresh.",
+                )}
               </p>
               <CloudLimitUpgrade />
             </div>
@@ -314,7 +319,7 @@ function LimitsForm({
         </div>
         <div className="grid min-w-0 items-end gap-2 sm:grid-cols-2">
           <label className="grid min-w-0 gap-1">
-            Predeterminada por cuenta (MB)
+            {msg("Default per account (MB)")}
             <input
               name="account"
               className="field min-w-0"
@@ -326,16 +331,17 @@ function LimitsForm({
           </label>
           <ModeSelect
             name="accountMode"
-            label="Tipo de cuota predeterminada"
+            label={msg("Default quota type")}
             hard={usage.defaultHard}
           />
         </div>
         <p className="text-xs text-muted">
-          Las cuentas sin excepción usan esta cuota. Deja vacío el campo por
-          cuenta para quitar la cuota predeterminada.
+          {msg(
+            "Applies to accounts without overrides. Leave the per-account field blank to remove the default quota.",
+          )}
         </p>
         <Button disabled={saving} className="justify-self-start" type="submit">
-          Guardar
+          {msg("Save")}
         </Button>
         {feedback && <p role="status">{feedback.message}</p>}
       </form>
@@ -345,10 +351,10 @@ function LimitsForm({
 
 const syncLabels = {
   ...quotaMessages,
-  pending: "Conectando",
-  synced: "Al día",
-  error: "Sincronización interrumpida",
-  inactive: "Inactiva",
+  pending: msg("Connecting"),
+  synced: msg("Up to date"),
+  error: msg("Sync interrupted"),
+  inactive: msg("Inactive"),
 };
 
 function SpaceRow({
@@ -399,16 +405,18 @@ function SpaceRow({
         {role}
         {usage &&
           " · " +
-            usage.operations.toLocaleString("es-ES") +
-            (usage.operations === 1 ? " operación" : " operaciones")}{" "}
+            usage.operations.toLocaleString(locale) +
+            (usage.operations === 1
+              ? msg(" operation")
+              : msg(" operations"))}{" "}
         · {quotaNotice(status) ?? syncLabels[status]}
       </div>
       <div className="text-xs text-muted">
-        Pendientes de subir · {activity.pending ?? "—"}
+        {msg("Pending uploads ·")} {activity.pending ?? "—"}
       </div>
       <div className="text-xs text-muted">
-        Última sincronización ·{" "}
-        {activity.last ? time(activity.last) : "Sin confirmar en esta sesión"}
+        {msg("Last sync ·")}{" "}
+        {activity.last ? time(activity.last) : msg("Unconfirmed this session")}
       </div>
     </li>
   );
@@ -420,13 +428,11 @@ function Maintenance({ job, state }: Measurement["maintenance"]) {
   if (!job) return null;
   return (
     <section className="grid gap-3 rounded-xl bg-panel p-4">
-      <h4 className="font-semibold">Mantenimiento del historial</h4>
+      <h4 className="font-semibold">{msg("History maintenance")}</h4>
       <p className="text-xs text-muted">
-        Analiza Personal y los espacios de tu propiedad en este dispositivo. La
-        compactación elimina versiones sustituidas y combina ediciones de
-        documentos. Conserva los campos y marcas de borrado necesarios para
-        sincronizar. PostgreSQL puede reutilizar el espacio sin reducir el
-        tamaño de la base.
+        {msg(
+          "Analyze Personal and workspaces you own on this device. Compaction removes superseded versions and merges document edits. It keeps fields and deletion markers needed for sync. PostgreSQL can reuse space without shrinking the database.",
+        )}
       </p>
       <label className="flex items-center gap-2">
         <input
@@ -435,18 +441,18 @@ function Maintenance({ job, state }: Measurement["maintenance"]) {
           disabled={!!phase}
           onChange={(e) => job.toggle(e.target.checked)}
         />
-        Compactar automáticamente cada semana en este dispositivo
+        {msg("Automatically compact weekly on this device")}
       </label>
       {next !== undefined && (
         <p className="text-xs text-muted">
-          Próxima revisión a partir del {time(next)}, con la aplicación abierta
-          y la cuenta desbloqueada.
+          {msg("Next review from")} {time(next)}
+          {msg(", with the app open and the account unlocked.")}
         </p>
       )}
       <div role="status" className="grid gap-1 text-xs tabular-nums">
         {phase === "analyzing" &&
-          "Descargando y verificando el historial cifrado…"}
-        {phase === "compacting" && "Compactando el historial…"}
+          msg("Downloading and verifying encrypted history…")}
+        {phase === "compacting" && msg("Compacting history…")}
         {analysis && (
           <>
             {analysis.removedProjects.map((name, i) => (
@@ -461,28 +467,31 @@ function Maintenance({ job, state }: Measurement["maintenance"]) {
                     setApproved(e.target.checked ? analysis : undefined)
                   }
                 />
-                Confirmo la eliminación definitiva de {analysis.projects}{" "}
+                {msg("I confirm permanent removal of")} {analysis.projects}{" "}
                 {analysis.projects === 1
-                  ? "proyecto borrado"
-                  : "proyectos borrados"}{" "}
-                y sus contenidos eliminados.
+                  ? msg("deleted project")
+                  : msg("deleted projects")}{" "}
+                {msg("and their deleted contents.")}
               </label>
             )}
-            <span>Historial analizado · {formatSize(analysis.bytes)}</span>
             <span>
-              Tras compactar · {formatSize(analysis.bytes - analysis.savings)}
+              {msg("History analyzed ·")} {formatSize(analysis.bytes)}
+            </span>
+            <span>
+              {msg("After compaction ·")}{" "}
+              {formatSize(analysis.bytes - analysis.savings)}
             </span>
             <strong>
               {analysis.savings
-                ? "Espacio recuperable · " + formatSize(analysis.savings)
-                : "No hay espacio recuperable."}
+                ? msg("Recoverable space · ") + formatSize(analysis.savings)
+                : msg("No recoverable space.")}
             </strong>
           </>
         )}
         {saved !== undefined &&
           (saved
-            ? "Espacio liberado en tu cuota · " + formatSize(saved)
-            : "Historial al día. No hay espacio recuperable.")}
+            ? msg("Space freed in your quota · ") + formatSize(saved)
+            : msg("History up to date. No recoverable space."))}
         {error && <span>{error}</span>}
       </div>
       <div className="flex flex-wrap gap-3">
@@ -492,7 +501,7 @@ function Maintenance({ job, state }: Measurement["maintenance"]) {
           disabled={!!phase}
           onClick={job.analyze}
         >
-          Analizar almacenamiento
+          {msg("Analyze storage")}
         </button>
         {!!analysis?.savings && (
           <Button
@@ -503,7 +512,7 @@ function Maintenance({ job, state }: Measurement["maintenance"]) {
               void job.compact();
             }}
           >
-            Liberar espacio
+            {msg("Free up space")}
           </Button>
         )}
       </div>
@@ -533,15 +542,15 @@ export function CloudPanel({
   >("summary");
   const { usage, session, checkedAt, loading, error, refresh } = cloud;
   const tabs = [
-    { id: "summary", label: "Resumen", icon: "cloud" },
+    { id: "summary", label: msg("Overview"), icon: "cloud" },
     ...(usage
-      ? ([{ id: "limits", label: "Cuotas", icon: "settings" }] as const)
+      ? ([{ id: "limits", label: msg("Quotas"), icon: "settings" }] as const)
       : []),
     ...(usage?.compaction || usage?.organifyBytes != null
-      ? ([{ id: "maintenance", label: "Historial", icon: "clock" }] as const)
+      ? ([{ id: "maintenance", label: msg("History"), icon: "clock" }] as const)
       : []),
     ...(usage?.purge || (usage?.compaction && usage.projectBytes != null)
-      ? ([{ id: "devices", label: "Dispositivos", icon: "list" }] as const)
+      ? ([{ id: "devices", label: msg("Devices"), icon: "list" }] as const)
       : []),
   ] as const;
   const selected = tabs.some((t) => t.id === section) ? section : "summary";
@@ -566,12 +575,12 @@ export function CloudPanel({
               className="topbar-button px-3 text-xs"
               onClick={onAccount}
             >
-              Gestionar conexión
+              {msg("Manage connection")}
             </button>
           </div>
           {tabs.length > 1 && (
             <SettingsSwitch
-              label="Gestión de la nube"
+              label={msg("Cloud management")}
               options={tabs}
               value={selected}
               change={setSection}
@@ -588,13 +597,13 @@ export function CloudPanel({
               usage?.projectBytes != null &&
               (usage.organifyBytes != null ? (
                 <div className="grid gap-1 border-t border-line pt-2 text-xs">
-                  <h4 className="font-semibold">Desglose de la nube</h4>
+                  <h4 className="font-semibold">{msg("Cloud breakdown")}</h4>
                   <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 tabular-nums">
-                    <dt>Organify · tablas e índices</dt>
+                    <dt>{msg("Organify · tables and indexes")}</dt>
                     <dd className="text-right">
                       {formatSize(usage.organifyBytes)}
                     </dd>
-                    <dt>Resto de la base de datos</dt>
+                    <dt>{msg("Rest of database")}</dt>
                     <dd className="text-right">
                       {formatSize(
                         Math.max(0, usage.projectBytes - usage.organifyBytes),
@@ -602,9 +611,9 @@ export function CloudPanel({
                     </dd>
                   </dl>
                   <p className="text-muted">
-                    Organify incluye el historial de todas las cuentas y
-                    espacios. El resto incluye PostgreSQL, servicios de Supabase
-                    y otros datos del proyecto.
+                    {msg(
+                      "Organify includes history for all accounts and workspaces. The rest includes PostgreSQL, Supabase services and other project data.",
+                    )}
                   </p>
                 </div>
               ) : (
@@ -612,15 +621,14 @@ export function CloudPanel({
               ))}
             {error === "unavailable" && (
               <p role="status">
-                No se pudo consultar el almacenamiento. Vuelve a intentarlo
-                cuando tengas conexión.
+                {msg("Could not check storage. Try again when online.")}
               </p>
             )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-muted">
                 {checkedAt
-                  ? "Consulta · " + time(checkedAt)
-                  : "Cifrado de extremo a extremo"}
+                  ? msg("Checked · ") + time(checkedAt)
+                  : msg("End-to-end encryption")}
               </span>
               <button
                 type="button"
@@ -629,7 +637,7 @@ export function CloudPanel({
                 onClick={refresh}
               >
                 <InterfaceIcon name="reset" />
-                {loading ? "Consultando…" : "Actualizar"}
+                {loading ? msg("Checking…") : msg("Refresh")}
               </button>
             </div>
           </div>
@@ -646,12 +654,12 @@ export function CloudPanel({
                 className="grid gap-2 rounded-xl bg-panel p-4"
               >
                 <h4 className="font-semibold">
-                  Dispositivos y purga definitiva
+                  {msg("Devices and permanent purge")}
                 </h4>
                 <p className="text-xs text-muted">
-                  El propietario puede incluir proyectos borrados en la limpieza
-                  manual o semanal. Solo se purgan tras el periodo de seguridad
-                  y la confirmación de los dispositivos del espacio.
+                  {msg(
+                    "Owners can include deleted projects in manual or weekly cleanup. Purging requires the safety period to pass and workspace devices to confirm.",
+                  )}
                 </p>
                 {admin && <MoveUpgrade />}
                 <CloudDevices
@@ -681,7 +689,7 @@ export function CloudPanel({
           {selected === "limits" && (
             <div className="grid min-w-0 gap-4">
               <h4 className="font-semibold">
-                Cuotas y límites de almacenamiento
+                {msg("Storage quotas and limits")}
               </h4>
               {usage &&
                 (usage.projectBytes !== null ? (
@@ -712,18 +720,22 @@ export function CloudPanel({
           )}
           {selected === "summary" && (
             <div>
-              <h4 className="font-semibold">Historial cifrado por espacio</h4>
+              <h4 className="font-semibold">
+                {msg("Encrypted history by workspace")}
+              </h4>
               {usage && (
                 <p className="mt-1 text-xs text-muted">
-                  Tu cuenta · {formatSize(accountUsage(usage).bytes)} en
-                  Personal y espacios propios. Cada espacio cuenta para su
-                  propietario. Borrar elementos conserva el historial.
+                  {msg("Your account ·")}{" "}
+                  {formatSize(accountUsage(usage).bytes)}{" "}
+                  {msg(
+                    "in Personal and workspaces you own. Each workspace counts toward its owner's quota. Deleting items preserves history.",
+                  )}
                 </p>
               )}
               <ul className="my-3 grid gap-2">
                 <SpaceRow
                   name="Personal"
-                  role="Privado"
+                  role={msg("Private")}
                   usage={usage?.personal}
                   mb={usage?.personalMB}
                   hard={usage?.personalHard}
@@ -739,7 +751,7 @@ export function CloudPanel({
                     <SpaceRow
                       key={space.membershipId}
                       name={space.name}
-                      role={space.owner ? "Propietario" : "Invitado"}
+                      role={space.owner ? msg("Owner") : msg("Guest")}
                       status={shared.statuses[space.membershipId] ?? "pending"}
                       usage={history}
                       mb={history?.mb}
@@ -760,7 +772,7 @@ export function CloudPanel({
                 className="font-semibold text-accent-ink hover:underline"
                 onClick={onSpaces}
               >
-                Gestionar espacios e invitaciones
+                {msg("Manage workspaces and invitations")}
               </button>
             </div>
           )}
@@ -776,7 +788,7 @@ export function CloudPanel({
               preferences.save({ hideCloudUsage: !event.target.checked })
             }
           />
-          Mostrar almacenamiento en la barra lateral
+          {msg("Show storage in sidebar")}
         </label>
       )}
       {selected === "summary" &&
@@ -784,7 +796,7 @@ export function CloudPanel({
         admin &&
         !preferences.hideCloudUsage && (
           <label className="grid gap-1">
-            Resumen de la barra lateral
+            {msg("Sidebar summary")}
             <select
               className="field min-w-0"
               value={sidebarScope(usage, preferences.cloudScope)}
@@ -795,8 +807,8 @@ export function CloudPanel({
                 })
               }
             >
-              <option value="project">Nube global</option>
-              <option value="account">Mi cuenta</option>
+              <option value="project">{msg("Global cloud")}</option>
+              <option value="account">{msg("My account")}</option>
             </select>
           </label>
         )}

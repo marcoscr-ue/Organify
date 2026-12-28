@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useMemo, useState } from "react";
 import type { Id, Item, Project, Status, TaskTag } from "@organify/core";
 import { Button } from "@/components/ui/button";
@@ -14,11 +15,11 @@ import { BoardDialog, TagIcon } from "./task-tags";
 type BatchAction = "project" | "date" | "status" | "tags" | "delete";
 
 const actionTabs: { id: BatchAction; label: string }[] = [
-  { id: "project", label: "Proyecto" },
-  { id: "date", label: "Fecha" },
-  { id: "status", label: "Estado" },
-  { id: "tags", label: "Etiquetas" },
-  { id: "delete", label: "Borrar" },
+  { id: "project", label: msg("Project") },
+  { id: "date", label: msg("Date") },
+  { id: "status", label: msg("Status") },
+  { id: "tags", label: msg("Labels") },
+  { id: "delete", label: msg("Delete") },
 ];
 
 export function BatchTasksDialog({
@@ -114,14 +115,14 @@ export function BatchTasksDialog({
       if (action === "project") {
         if (mixedSpaces && projectId) {
           throw new Error(
-            "Para asignar un proyecto, las tareas marcadas deben pertenecer al mismo espacio.",
+            msg("To assign a project, select tasks in one workspace."),
           );
         }
         await onAssignProject(projectId || undefined);
       } else if (action === "date") {
         if (dateMode === "shift") {
           if (!validShift) {
-            throw new Error("Introduce un número entero mayor o igual que 1.");
+            throw new Error(msg("Enter an integer of at least 1."));
           }
           await onMoveDate({
             mode: "shift",
@@ -131,7 +132,7 @@ export function BatchTasksDialog({
           });
         } else if (dateMode === "fixed") {
           if (!fixedDate) {
-            throw new Error("Elige una fecha válida.");
+            throw new Error(msg("Choose a valid date."));
           }
           await onMoveDate({
             mode: "fixed",
@@ -147,11 +148,11 @@ export function BatchTasksDialog({
       } else if (action === "tags") {
         if (mixedSpaces) {
           throw new Error(
-            "Para cambiar etiquetas, las tareas marcadas deben pertenecer al mismo espacio.",
+            msg("To change labels, select tasks in one workspace."),
           );
         }
         if (!selectedTags.length) {
-          throw new Error("Selecciona al menos una etiqueta.");
+          throw new Error(msg("Select at least one label."));
         }
         await onChangeTags(tagMode, selectedTags);
       }
@@ -159,7 +160,7 @@ export function BatchTasksDialog({
       setError(
         cause instanceof Error
           ? cause.message
-          : "No se pudo aplicar la acción por lotes.",
+          : msg("Could not apply bulk action."),
       );
     } finally {
       setBusy(false);
@@ -182,7 +183,7 @@ export function BatchTasksDialog({
 
   return (
     <BoardDialog
-      title="Limpieza de tareas por lotes"
+      title={msg("Bulk task cleanup")}
       close={() => {
         if (!busy) close();
       }}
@@ -190,19 +191,21 @@ export function BatchTasksDialog({
       <div className="grid gap-4 text-sm">
         <section className="grid gap-2 rounded-lg border border-line bg-panel/40 p-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-semibold">Marcar por expresión regular</h3>
+            <h3 className="font-semibold">
+              {msg("Select by regular expression")}
+            </h3>
             <span className="text-xs text-muted">
               {pattern
                 ? regexResult.error
-                  ? "Regex inválida"
-                  : `${regexResult.ids.length} ${regexResult.ids.length === 1 ? "coincidencia" : "coincidencias"}`
-                : `${items.length} tareas`}
+                  ? msg("Invalid regex")
+                  : `${regexResult.ids.length} ${regexResult.ids.length === 1 ? msg("match") : msg("matches")}`
+                : msg("{0} tasks", items.length)}
             </span>
           </div>
           <input
             className="field w-full"
-            aria-label="Expresión regular para filtrar títulos"
-            placeholder="Ej.: ^\[TEMP\] o reunión"
+            aria-label={msg("Regular expression to filter titles")}
+            placeholder={msg("E.g. ^\\[TEMP\\] or meeting")}
             value={pattern}
             disabled={busy}
             onChange={(e) => setPattern(e.target.value)}
@@ -214,7 +217,7 @@ export function BatchTasksDialog({
               disabled={busy}
               onChange={(e) => setCaseSensitive(e.target.checked)}
             />
-            Distinguir mayúsculas y minúsculas
+            {msg("Match case")}
           </label>
           {regexResult.error && (
             <p role="alert" className="text-xs text-danger">
@@ -233,7 +236,7 @@ export function BatchTasksDialog({
               }
               onClick={() => onAddMarked(regexResult.ids)}
             >
-              Añadir
+              {msg("Add")}
             </button>
             <button
               type="button"
@@ -241,7 +244,7 @@ export function BatchTasksDialog({
               disabled={busy || !pattern || Boolean(regexResult.error)}
               onClick={() => onReplaceMarked(regexResult.ids)}
             >
-              Reemplazar
+              {msg("Replace")}
             </button>
             <button
               type="button"
@@ -254,7 +257,7 @@ export function BatchTasksDialog({
               }
               onClick={() => onRemoveMarked(regexResult.ids)}
             >
-              Desmarcar
+              {msg("Deselect")}
             </button>
           </div>
         </section>
@@ -262,8 +265,10 @@ export function BatchTasksDialog({
         <div className="flex items-center justify-between gap-2 rounded-lg bg-tint px-3 py-2 text-xs text-accent-ink">
           <span className="font-semibold">
             {markedItems.length}{" "}
-            {markedItems.length === 1 ? "tarea marcada" : "tareas marcadas"}
-            {mixedSpaces ? " (varios espacios)" : ""}
+            {markedItems.length === 1
+              ? msg("selected task")
+              : msg("selected tasks")}
+            {mixedSpaces ? msg(" (multiple workspaces)") : ""}
           </span>
           {markedItems.length > 0 && (
             <button
@@ -272,14 +277,14 @@ export function BatchTasksDialog({
               disabled={busy}
               onClick={onClearMarked}
             >
-              Limpiar selección
+              {msg("Clear selection")}
             </button>
           )}
         </div>
 
         <div
           role="tablist"
-          aria-label="Acción por lotes"
+          aria-label={msg("Bulk action")}
           className="flex flex-wrap gap-1 border-b border-line pb-2"
         >
           {actionTabs.map((tab) => (
@@ -310,12 +315,13 @@ export function BatchTasksDialog({
           <div className="grid gap-2">
             {mixedSpaces ? (
               <p className="text-xs text-muted">
-                Las tareas marcadas pertenecen a varios espacios. Solo puedes
-                dejarlas sin proyecto o seleccionar tareas de un único espacio.
+                {msg(
+                  "Selected tasks span multiple workspaces. Remove their project or select tasks in one workspace.",
+                )}
               </p>
             ) : (
               <label className="grid gap-1">
-                Asignar proyecto
+                {msg("Assign project")}
                 <ProjectSelect
                   value={projectId}
                   onChange={setProjectId}
@@ -336,7 +342,7 @@ export function BatchTasksDialog({
                   checked={dateMode === "shift"}
                   onChange={() => setDateMode("shift")}
                 />
-                Sumar o restar
+                {msg("Add or subtract")}
               </label>
               <label className="flex items-center gap-1.5">
                 <input
@@ -345,7 +351,7 @@ export function BatchTasksDialog({
                   checked={dateMode === "fixed"}
                   onChange={() => setDateMode("fixed")}
                 />
-                Fecha fija
+                {msg("Fixed date")}
               </label>
               <label className="flex items-center gap-1.5">
                 <input
@@ -354,7 +360,7 @@ export function BatchTasksDialog({
                   checked={dateMode === "clear"}
                   onChange={() => setDateMode("clear")}
                 />
-                Quitar fecha
+                {msg("Remove date")}
               </label>
             </div>
 
@@ -362,27 +368,27 @@ export function BatchTasksDialog({
               <div className="grid grid-cols-[1fr_5rem_1fr] gap-2">
                 <select
                   className="field"
-                  aria-label="Dirección del desplazamiento"
+                  aria-label={msg("Shift direction")}
                   value={direction}
                   onChange={(e) =>
                     setDirection(e.target.value as "add" | "subtract")
                   }
                 >
-                  <option value="add">Sumar</option>
-                  <option value="subtract">Restar</option>
+                  <option value="add">{msg("Add time")}</option>
+                  <option value="subtract">{msg("Subtract")}</option>
                 </select>
                 <input
                   type="number"
                   min={1}
                   step={1}
                   className="field"
-                  aria-label="Cantidad"
+                  aria-label={msg("Amount")}
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                 />
                 <select
                   className="field"
-                  aria-label="Unidad"
+                  aria-label={msg("Unit")}
                   value={unit}
                   onChange={(e) => setUnit(e.target.value as BatchDateUnit)}
                 >
@@ -400,7 +406,7 @@ export function BatchTasksDialog({
             {dateMode === "fixed" && (
               <div className="grid gap-2">
                 <label className="grid gap-1">
-                  Fecha
+                  {msg("Date")}
                   <input
                     type="date"
                     className="field"
@@ -414,11 +420,11 @@ export function BatchTasksDialog({
                     checked={fixedAllDay}
                     onChange={(e) => setFixedAllDay(e.target.checked)}
                   />
-                  Todo el día
+                  {msg("All day")}
                 </label>
                 {!fixedAllDay && (
                   <label className="grid gap-1">
-                    Hora
+                    {msg("Time")}
                     <input
                       type="time"
                       className="field"
@@ -436,13 +442,13 @@ export function BatchTasksDialog({
                 <p className="text-xs text-muted">
                   {datedCount}{" "}
                   {datedCount === 1
-                    ? "tarea tiene fecha."
-                    : "tareas tienen fecha."}{" "}
-                  Se{" "}
+                    ? msg("task has a date.")
+                    : msg("tasks have a date.")}{" "}
+                  {msg("Skipping")}{" "}
                   {undatedCount === 1
-                    ? "omitirá 1 tarea"
-                    : `omitirán ${undatedCount} tareas`}{" "}
-                  sin fecha.
+                    ? msg("1 task")
+                    : msg("{0} tasks", undatedCount)}{" "}
+                  {msg("without a date.")}
                 </p>
               )}
           </div>
@@ -450,7 +456,7 @@ export function BatchTasksDialog({
 
         {action === "status" && (
           <label className="grid gap-1">
-            Nuevo estado
+            {msg("New status")}
             <StatusSelect value={status} onChange={setStatus} />
           </label>
         )}
@@ -459,12 +465,13 @@ export function BatchTasksDialog({
           <div className="grid gap-2">
             {mixedSpaces ? (
               <p className="text-xs text-muted">
-                Las tareas marcadas pertenecen a varios espacios. Selecciona
-                tareas de un único espacio para añadir o quitar etiquetas.
+                {msg(
+                  "Selected tasks span multiple workspaces. Select tasks in one workspace to add or remove labels.",
+                )}
               </p>
             ) : !tags.length ? (
               <p className="text-xs text-muted">
-                No hay etiquetas creadas en el tablero de este espacio.
+                {msg("This workspace has no board labels.")}
               </p>
             ) : (
               <>
@@ -476,7 +483,7 @@ export function BatchTasksDialog({
                       checked={tagMode === "add"}
                       onChange={() => setTagMode("add")}
                     />
-                    Añadir etiquetas
+                    {msg("Add labels")}
                   </label>
                   <label className="flex items-center gap-1.5">
                     <input
@@ -485,7 +492,7 @@ export function BatchTasksDialog({
                       checked={tagMode === "remove"}
                       onChange={() => setTagMode("remove")}
                     />
-                    Quitar etiquetas
+                    {msg("Remove labels")}
                   </label>
                 </div>
                 <div className="flex max-h-44 flex-wrap gap-1.5 overflow-y-auto py-1">
@@ -522,8 +529,9 @@ export function BatchTasksDialog({
 
         {action === "delete" && (
           <p className="text-xs text-muted">
-            Se abrirá la confirmación antes de borrar las tareas marcadas
-            (incluidas las ocultas por filtros).
+            {msg(
+              "You'll be asked to confirm before deleting selected tasks, including those hidden by filters.",
+            )}
           </p>
         )}
 
@@ -539,7 +547,7 @@ export function BatchTasksDialog({
             className="nav-link px-2 text-xs text-primary"
             onClick={() => setHelpOpen(true)}
           >
-            ¿Cómo funciona?
+            {msg("How does it work?")}
           </button>
           <div className="flex items-center gap-2">
             <button
@@ -548,7 +556,7 @@ export function BatchTasksDialog({
               disabled={busy}
               onClick={close}
             >
-              Cerrar
+              {msg("Close")}
             </button>
             <Button
               type="button"
@@ -561,119 +569,131 @@ export function BatchTasksDialog({
               onClick={() => void applyAction()}
             >
               {action === "delete"
-                ? "Borrar marcadas"
+                ? msg("Delete selected")
                 : busy
-                  ? "Aplicando…"
-                  : "Aplicar"}
+                  ? msg("Applying…")
+                  : msg("Apply")}
             </Button>
           </div>
         </div>
       </div>
       {helpOpen && (
-        <BoardDialog title="¿Cómo funciona?" close={() => setHelpOpen(false)}>
+        <BoardDialog
+          title={msg("How does it work?")}
+          close={() => setHelpOpen(false)}
+        >
           <div className="grid gap-4 text-sm">
             <section className="grid gap-1.5">
-              <h3 className="font-semibold">Botones de selección</h3>
+              <h3 className="font-semibold">{msg("Selection buttons")}</h3>
               <ul className="grid gap-1 text-xs text-muted">
                 <li>
-                  <strong className="text-foreground">Añadir:</strong> marca las
-                  tareas que coinciden sin quitar las que ya estaban marcadas.
+                  <strong className="text-foreground">{msg("Add:")}</strong>{" "}
+                  {msg("select matches and keep the current selection.")}
                 </li>
                 <li>
-                  <strong className="text-foreground">Reemplazar:</strong>{" "}
-                  desmarca todo y deja marcadas solo las que coinciden.
-                </li>
-                <li>
-                  <strong className="text-foreground">Desmarcar:</strong> quita
-                  la marca únicamente a las tareas que coinciden.
+                  <strong className="text-foreground">{msg("Replace:")}</strong>{" "}
+                  {msg("clear the selection and select only matches.")}
                 </li>
                 <li>
                   <strong className="text-foreground">
-                    Limpiar selección:
+                    {msg("Deselect:")}
                   </strong>{" "}
-                  desmarca todas las tareas.
+                  {msg("remove only matches from the selection.")}
+                </li>
+                <li>
+                  <strong className="text-foreground">
+                    {msg("Clear selection:")}
+                  </strong>{" "}
+                  {msg("deselect all tasks.")}
                 </li>
               </ul>
             </section>
 
             <section className="grid gap-1.5">
-              <h3 className="font-semibold">Ejemplos de regex</h3>
+              <h3 className="font-semibold">{msg("Regex examples")}</h3>
               <ul className="grid gap-1.5 text-xs text-muted">
                 <li>
                   <code className="rounded bg-panel px-1 py-0.5 text-foreground">
-                    reunión
+                    {msg("meeting")}
                   </code>{" "}
-                  — Títulos que contengan la palabra «reunión».
+                  {msg("— Titles containing “meeting”.")}
                 </li>
                 <li>
                   <code className="rounded bg-panel px-1 py-0.5 text-foreground">
                     ^\[TEMP\]
                   </code>{" "}
-                  — Títulos que empiecen por «[TEMP]» (<code>^</code> = inicio,{" "}
-                  <code>\</code> escapa los corchetes).
+                  {msg("— Titles starting with “[TEMP]” (")}
+                  <code>^</code> {msg("= start,")} <code>\</code>{" "}
+                  {msg("escapes brackets).")}
                 </li>
                 <li>
                   <code className="rounded bg-panel px-1 py-0.5 text-foreground">
                     2026$
                   </code>{" "}
-                  — Títulos que terminen en «2026» (<code>$</code> = final).
+                  {msg("— Titles ending in “2026” (")}
+                  <code>$</code> {msg("= end).")}
                 </li>
                 <li>
                   <code className="rounded bg-panel px-1 py-0.5 text-foreground">
-                    urgente|importante
+                    {msg("urgent|important")}
                   </code>{" "}
-                  — Títulos que contengan «urgente» o «importante» (
-                  <code>|</code> = O).
+                  {msg("— Titles containing “urgent” or “important” (")}
+                  <code>|</code> {msg("= OR).")}
                 </li>
                 <li>
                   <code className="rounded bg-panel px-1 py-0.5 text-foreground">
-                    Factura \d+
+                    {msg("Invoice \\d+")}
                   </code>{" "}
-                  — «Factura » seguido de uno o más números (<code>\d+</code>).
+                  {msg("— “Invoice ” followed by one or more digits (")}
+                  <code>\d+</code>).
                 </li>
                 <li>
                   <code className="rounded bg-panel px-1 py-0.5 text-foreground">
-                    ^Compra
+                    {msg("^Purchase")}
                   </code>{" "}
-                  — Títulos que empiecen por «Compra».
+                  {msg("— Titles starting with “Purchase”.")}
                 </li>
               </ul>
               <p className="text-xs text-muted">
-                Por defecto no distingue mayúsculas y minúsculas; activa la
-                casilla si quieres que sí lo haga.
+                {msg(
+                  "Matching ignores case by default. Check the box to match case.",
+                )}
               </p>
             </section>
 
             <section className="grid gap-1.5">
-              <h3 className="font-semibold">Acciones por lotes</h3>
+              <h3 className="font-semibold">{msg("Bulk actions")}</h3>
               <ul className="grid gap-1 text-xs text-muted">
                 <li>
-                  <strong className="text-foreground">Proyecto:</strong> asigna
-                  un proyecto o deja las tareas sin proyecto.
+                  <strong className="text-foreground">{msg("Project:")}</strong>{" "}
+                  {msg("assign a project or leave tasks without a project.")}
                 </li>
                 <li>
-                  <strong className="text-foreground">Fecha:</strong> suma o
-                  resta minutos, horas, días, semanas o meses (omite las que no
-                  tienen fecha), asigna una fecha fija o quita la fecha.
+                  <strong className="text-foreground">{msg("Date:")}</strong>{" "}
+                  {msg(
+                    "add or subtract minutes, hours, days, weeks or months (skips undated tasks), set a fixed date or remove the date.",
+                  )}
                 </li>
                 <li>
-                  <strong className="text-foreground">Estado:</strong> cambia
-                  las tareas a Pendiente, En curso o Hecha.
+                  <strong className="text-foreground">{msg("Status:")}</strong>{" "}
+                  {msg("set tasks to Pending, In progress or Done.")}
                 </li>
                 <li>
-                  <strong className="text-foreground">Etiquetas:</strong> añade
-                  o quita etiquetas del tablero sin tocar las demás.
+                  <strong className="text-foreground">{msg("Labels:")}</strong>{" "}
+                  {msg(
+                    "add or remove board labels without affecting other labels.",
+                  )}
                 </li>
                 <li>
-                  <strong className="text-foreground">Borrar:</strong> abre la
-                  confirmación antes de eliminar las tareas marcadas.
+                  <strong className="text-foreground">{msg("Delete:")}</strong>{" "}
+                  {msg("ask for confirmation before deleting selected tasks.")}
                 </li>
               </ul>
             </section>
 
             <div className="flex justify-end border-t border-line pt-3">
               <Button type="button" onClick={() => setHelpOpen(false)}>
-                Entendido
+                {msg("Got it")}
               </Button>
             </div>
           </div>

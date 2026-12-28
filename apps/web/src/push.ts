@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { Capacitor } from "@capacitor/core";
 import {
   pushReminderList,
@@ -109,15 +110,16 @@ function decodeKey(value: string) {
 }
 
 function encodeKey(buffer: ArrayBuffer | null) {
-  if (!buffer) throw new Error("La suscripción push no tiene claves.");
+  if (!buffer) throw new Error(msg("Push subscription has no keys."));
   return btoa(String.fromCharCode(...new Uint8Array(buffer)))
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
 }
 
-const serverMissing =
-  "El proyecto de Supabase no tiene configurados los avisos push. Consulta docs/DEVNOTES.md.";
+const serverMissing = msg(
+  "Push notifications aren't configured in Supabase. See docs/DEVNOTES.md.",
+);
 
 function vapidKey(projectUrl: string) {
   let key = vapidKeys.get(projectUrl);
@@ -134,7 +136,7 @@ function vapidKey(projectUrl: string) {
         throw error instanceof Error && error.message === serverMissing
           ? error
           : new Error(
-              "No se pudo contactar con el servidor de avisos push. Comprueba la conexión.",
+              msg("Could not reach the push server. Check your connection."),
             );
       });
     vapidKeys.set(projectUrl, key);
@@ -146,7 +148,9 @@ async function workerRegistration() {
   const registration = await navigator.serviceWorker.getRegistration();
   if (!registration)
     throw new Error(
-      "Los avisos push necesitan la versión instalada de la web (no el modo de desarrollo).",
+      msg(
+        "Push notifications require the installed web app (unavailable in development).",
+      ),
     );
   return navigator.serviceWorker.ready;
 }
@@ -183,7 +187,7 @@ async function browserSubscription(projectUrl: string, create: boolean) {
 async function register(target: PushAccount, subscription: PushSubscription) {
   const { data: auth } = await target.api.auth.getSession();
   if (auth.session?.user.id !== target.userId)
-    throw new Error("La sesión de los avisos push ha cambiado.");
+    throw new Error(msg("Push notification session changed."));
   const { data, error } = await target.api
     .rpc("organify_push_register", {
       endpoint: subscription.endpoint,
@@ -248,9 +252,9 @@ function pushMessage(error: unknown) {
   if (typeof error === "object" && error !== null && "code" in error) {
     const code = error.code;
     if (code === "PGRST202" || code === "42883")
-      return "Falta la migración de avisos push en Supabase. Consulta docs/DEVNOTES.md.";
+      return msg("Supabase push migration missing. See docs/DEVNOTES.md.");
   }
-  return "No se pudieron actualizar los avisos push.";
+  return msg("Could not update push notifications.");
 }
 
 // Las operaciones se encadenan para no registrar dos veces a la vez.
@@ -274,8 +278,9 @@ async function refreshNow() {
       writeSaved();
       update({
         enabled: false,
-        error:
-          "Los avisos push se desactivaron porque el permiso de notificaciones ya no está concedido.",
+        error: msg(
+          "Push disabled because notification permission was revoked.",
+        ),
       });
       return;
     }
@@ -320,15 +325,15 @@ export function enablePush() {
       const target = account;
       if (!target)
         throw new Error(
-          "Inicia sesión en Cuenta para activar los avisos push.",
+          msg("Sign in under Account to enable push notifications."),
         );
       if ((await permission) !== "granted")
         throw new Error(
-          "Permite las notificaciones de Organify en los ajustes del navegador o del sistema.",
+          msg("Allow Organify notifications in browser or system settings."),
         );
       const subscription = await browserSubscription(target.projectUrl, true);
       if (!subscription)
-        throw new Error("No se pudo crear la suscripción push.");
+        throw new Error(msg("Could not create push subscription."));
       const saved = await register(target, subscription);
       await uploadReminders(target, saved, subscription);
       update({ enabled: true });
@@ -368,7 +373,9 @@ export function disablePush() {
       busy: false,
       enabled: false,
       error: failed
-        ? "Los avisos push se desactivaron en este dispositivo, pero el servidor no confirmó la baja."
+        ? msg(
+            "Push disabled on this device, but the server didn't confirm cancellation.",
+          )
         : "",
     });
   });

@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { Dialog } from "@/components/ui/dialog";
 import { useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import sidebarLogo from "../../../organify_logo_sidebar_beta.png";
@@ -45,7 +46,7 @@ export function WorkspaceSidebar({
         <button
           type="button"
           onClick={onHome}
-          aria-label="Ir a Inicio"
+          aria-label={msg("Go to Home")}
           className="min-w-0 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent md:w-full"
         >
           <span className="relative block w-40 max-w-full md:mb-3 md:w-full md:max-w-53">
@@ -78,7 +79,7 @@ export function WorkspaceSidebar({
           <button
             type="button"
             autoFocus
-            aria-label="Cerrar menú de navegación"
+            aria-label={msg("Close navigation menu")}
             className="nav-link grid size-11 shrink-0 place-items-center p-0"
             onClick={() => drawer.current?.close()}
           >
@@ -100,8 +101,8 @@ export function WorkspaceSidebar({
         {sidebar}
         <button
           type="button"
-          aria-label="Contraer barra lateral"
-          title="Contraer barra lateral"
+          aria-label={msg("Collapse sidebar")}
+          title={msg("Collapse sidebar")}
           className="sidebar-collapse-toggle"
           onClick={onCollapse}
         >
@@ -115,7 +116,7 @@ export function WorkspaceSidebar({
     <Dialog
       id="mobile-navigation"
       ref={drawer}
-      aria-label="Menú de navegación"
+      aria-label={msg("Navigation menu")}
       className="mobile-navigation"
     >
       {sidebar}

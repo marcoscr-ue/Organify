@@ -6,6 +6,12 @@ Los parches exclusivos de Windows pueden avanzar la versión técnica de escrito
 
 ## Cambios de sincronización
 
+### 0.25.0
+
+Web, Windows y Android usan 0.25.0. El proceso de publicación de Android genera el código 25000. La base local independiente `organify-languages` guarda el idioma y sus paquetes por dispositivo. El catálogo `v1` tiene revisiones propias. Los clientes anteriores ignoran esta base. Las operaciones antiguas y nuevas mantienen el mismo formato y significado en ambas direcciones. No cambian el protocolo, las bases de datos de cuenta, las RPC ni el cifrado. No se requiere migración de Supabase ni despliegue simultáneo.
+
+La actualización desde 0.24.0 conserva el español. Consulta [Idiomas](IDIOMAS.md) antes de retirar la copia de migración, cambiar el formato del catálogo o añadir idiomas a los instaladores.
+
 ### 0.23.2
 
 Web, Windows y Android usan `0.23.2`. Android genera `versionCode` 23002. Las preferencias `christmasDecorations` y `reduceChristmasMotion` de `organify.view-preferences` se guardan por dispositivo. Los clientes anteriores las ignoran y pueden omitirlas al guardar sus ajustes.

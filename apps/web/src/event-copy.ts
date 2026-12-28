@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import {
   occurrenceTiming,
   type EventInput,
@@ -10,7 +11,7 @@ export function copyEventOccurrence(
 ): EventInput {
   const { event, start, end } = occurrence;
   return {
-    title: event.title + " (copia)",
+    title: event.title + msg(" (copy)"),
     notes: event.notes,
     projectId: event.projectId,
     color: event.color,
