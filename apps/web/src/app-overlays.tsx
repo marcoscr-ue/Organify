@@ -1,3 +1,5 @@
+import { LanguagePanel } from "./language-panel";
+import { msg, locale } from "./i18n";
 import { Dialog } from "@/components/ui/dialog";
 import {
   useEffect,
@@ -47,25 +49,25 @@ import { releases, type Release } from "./release-history";
 const releaseChangeStyles = {
   new: {
     order: 0,
-    label: "¡Nuevo!",
+    label: msg("New!"),
     badge: "bg-danger/10 text-danger",
     dot: "bg-danger",
   },
   updated: {
     order: 1,
-    label: "Actualizado",
+    label: msg("Updated"),
     badge: "bg-tint text-accent-ink",
     dot: "bg-accent-ink",
   },
   improved: {
     order: 2,
-    label: "Mejorado",
+    label: msg("Improved"),
     badge: "bg-success-tint text-success",
     dot: "bg-success",
   },
 };
 
-const releaseDate = new Intl.DateTimeFormat("es-ES", {
+const releaseDate = new Intl.DateTimeFormat(locale, {
   dateStyle: "long",
   timeZone: "UTC",
 });
@@ -82,8 +84,8 @@ export function CloseDialogButton({
   return (
     <button
       type="button"
-      aria-label="Cerrar"
-      title="Cerrar"
+      aria-label={msg("Close")}
+      title={msg("Close")}
       onClick={onClick}
       disabled={disabled}
       className="flex size-9 shrink-0 items-center justify-center rounded-md text-muted enabled:hover:bg-panel enabled:hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
@@ -142,7 +144,7 @@ export function DeleteConfirmation({
     try {
       await onConfirm();
     } catch {
-      setError("No se pudo completar el borrado. Vuelve a intentarlo.");
+      setError(msg("Could not finish deleting. Please try again."));
       setBusy(false);
     }
   }
@@ -183,7 +185,7 @@ export function DeleteConfirmation({
           disabled={busy}
           onClick={onCancel}
         >
-          Cancelar
+          {msg("Cancel")}
         </button>
         <Button
           type="button"
@@ -192,7 +194,7 @@ export function DeleteConfirmation({
           disabled={busy}
         >
           <InterfaceIcon name="trash" />
-          {busy ? "Borrando…" : confirmLabel}
+          {busy ? msg("Deleting…") : confirmLabel}
         </Button>
       </div>
     </Dialog>
@@ -253,14 +255,14 @@ export function RenameDialog({
             setError(
               cause instanceof Error
                 ? cause.message
-                : "No se pudo guardar el nombre.",
+                : msg("Could not save the name."),
             );
             setSaving(false);
           }
         }}
       >
         <label className="grid gap-1 text-sm">
-          Nombre
+          {msg("Name")}
           <input
             autoFocus
             onFocus={(event) => event.currentTarget.select()}
@@ -281,7 +283,7 @@ export function RenameDialog({
           className="justify-self-end"
           disabled={!draft.trim() || saving}
         >
-          Guardar
+          {msg("Save")}
         </Button>
       </form>
     </Dialog>
@@ -297,6 +299,7 @@ function AppDialog({
   wide = false,
   dialogRef,
   onClose,
+  onOpen,
   children,
 }: {
   title: string;
@@ -307,6 +310,7 @@ function AppDialog({
   wide?: boolean;
   dialogRef?: RefObject<HTMLDialogElement | null>;
   onClose?: () => void;
+  onOpen?: () => void;
   children: ReactNode;
 }) {
   const internalDialog = useRef<HTMLDialogElement>(null);
@@ -320,7 +324,10 @@ function AppDialog({
         aria-haspopup="dialog"
         aria-label={label}
         title={tooltip}
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => {
+          onOpen?.();
+          dialog.current?.showModal();
+        }}
       >
         {trigger}
       </button>
@@ -342,7 +349,7 @@ function AppDialog({
   );
 }
 
-const releaseMonth = new Intl.DateTimeFormat("es-ES", {
+const releaseMonth = new Intl.DateTimeFormat(locale, {
   month: "long",
   year: "numeric",
   timeZone: "UTC",
@@ -360,7 +367,7 @@ function ReleaseChanges({ release }: { release: Release }) {
     <>
       <header className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="font-semibold">
-          Versión {release.label ?? release.version}
+          {msg("Version")} {release.label ?? release.version}
         </h3>
         <time className="text-xs text-muted" dateTime={release.date}>
           {releaseDate.format(new Date(release.date))}
@@ -387,7 +394,7 @@ function ReleaseChanges({ release }: { release: Release }) {
                   className={`absolute top-2.5 left-1/2 size-2 -translate-1/2 rounded-full ${dot}`}
                 />
               </span>
-              <span className="pb-2.5 group-last:pb-0">{text}</span>
+              <span className="pb-2.5 group-last:pb-0">{msg(text)}</span>
             </li>
           );
         })}
@@ -434,7 +441,7 @@ export function StartupDialog({ season }: { season?: number }) {
         try {
           notes = claimUpdateNotes(appVersion(), existing);
         } catch (error) {
-          console.error("No se pudo registrar la versión abierta.", error);
+          console.error(msg("Could not record the current version."), error);
         }
       }
       const greeting = shouldGreet(entrySeason);
@@ -459,7 +466,7 @@ export function StartupDialog({ season }: { season?: number }) {
 
     void prepare()
       .catch((error: unknown) =>
-        console.error("No se pudieron abrir las notas de lanzamiento.", error),
+        console.error(msg("Could not open release notes."), error),
       )
       .then(() => {
         if (!active) return;
@@ -492,7 +499,7 @@ export function StartupDialog({ season }: { season?: number }) {
     void window.__TAURI__?.core
       .invoke("pending_release_notes", { dismiss: true })
       .catch((error: unknown) =>
-        console.error("No se pudieron cerrar las notas de lanzamiento.", error),
+        console.error(msg("Could not close release notes."), error),
       );
   }
 
@@ -525,15 +532,16 @@ export function StartupDialog({ season }: { season?: number }) {
               id={headingId}
               className="text-2xl font-extrabold tracking-tight text-accent-ink"
             >
-              ¡Felices fiestas!
+              {msg("Happy holidays!")}
             </h2>
             <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-balance">
-              Entre tantos planes, guarda un hueco para ti y para quienes más
-              quieres. Gracias por compartir tu día a día con Organify.
+              {msg(
+                "Among all your plans, make time for yourself and the people you love. Thanks for making Organify part of your day.",
+              )}
             </p>
             {!notes && (
               <Button className="mt-6 min-w-32" onClick={close}>
-                ¡Gracias!
+                {msg("Thank you!")}
               </Button>
             )}
           </div>
@@ -546,7 +554,7 @@ export function StartupDialog({ season }: { season?: number }) {
               id={greeting ? undefined : headingId}
               className="text-lg font-semibold"
             >
-              Notas de lanzamiento
+              {msg("Release notes")}
             </h2>
             {!greeting && <CloseDialogButton onClick={close} />}
           </div>
@@ -561,10 +569,10 @@ export function StartupDialog({ season }: { season?: number }) {
                 checked={skip}
                 onChange={(event) => setSkip(event.target.checked)}
               />
-              Ocultar las notas automáticas
+              {msg("Hide automatic release notes")}
             </label>
             <Button type="button" className="shrink-0" onClick={close}>
-              Cerrar
+              {msg("Close")}
             </Button>
           </div>
         </>
@@ -611,7 +619,10 @@ export function ReleaseNotes() {
   const displayVersion = platformReleases.find(
     (entry) => entry.version === currentVersion,
   )?.label;
-  const versionLabel = `Versión ${displayVersion ?? `${platform}++${currentVersion}`}`;
+  const versionLabel = msg(
+    "Version {0}",
+    displayVersion ?? `${platform}++${currentVersion}`,
+  );
   const releasesByMonth = new Map<string, Release[]>();
   for (const release of platformReleases) {
     const key = release.date.slice(0, 7);
@@ -667,8 +678,8 @@ export function ReleaseNotes() {
   return (
     <>
       <AppDialog
-        title="Notas de lanzamiento"
-        label={`${versionLabel}. Ver notas de lanzamiento`}
+        title={msg("Release notes")}
+        label={msg("{0}. View release notes", versionLabel)}
         trigger={
           <>
             <span
@@ -687,7 +698,7 @@ export function ReleaseNotes() {
         <div className="grid h-[min(36rem,calc(100dvh-6rem))] min-h-0 grid-cols-[minmax(5rem,26%)_minmax(0,1fr)]">
           <nav
             ref={versionNav}
-            aria-label="Versiones por mes"
+            aria-label={msg("Versions by month")}
             className="release-version-nav overflow-y-auto overscroll-contain border-r border-line bg-panel px-2 py-3 sm:p-4"
           >
             {[...releasesByMonth].map(([key, entries]) => (
@@ -758,7 +769,7 @@ export function ReleaseNotes() {
             onScroll={updateActiveVersion}
             tabIndex={0}
             role="region"
-            aria-label="Historial de cambios"
+            aria-label={msg("Change history")}
             className="relative overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-primary"
           >
             {platformReleases.map((release) => (
@@ -779,10 +790,10 @@ export function ReleaseNotes() {
 
 const syncStatusLabel: Record<SyncStatus, string> = {
   ...quotaMessages,
-  inactive: "Sincronización inactiva",
-  pending: "Conectando con la sincronización",
-  synced: "Sincronización al día",
-  error: "Problema de sincronización",
+  inactive: msg("Sync inactive"),
+  pending: msg("Connecting to sync"),
+  synced: msg("Up to date"),
+  error: msg("Sync problem"),
 };
 
 function SyncBadge({ status }: { status: SyncStatus }) {
@@ -839,14 +850,15 @@ function AutomaticNotesSetting() {
         }}
       />
       <span>
-        Mostrar las notas de lanzamiento automáticamente
+        {msg("Show release notes automatically")}
         <span className="mt-1 block text-xs text-muted">
-          Verás las novedades la primera vez que abras Organify después de cada
-          actualización en este dispositivo.
+          {msg(
+            "See what's new the first time you open Organify after each update on this device.",
+          )}
         </span>
         {failed && (
           <span role="alert" className="block text-xs text-danger">
-            No se pudo guardar la preferencia.
+            {msg("Could not save this preference.")}
           </span>
         )}
       </span>
@@ -886,21 +898,31 @@ export function AppControls({
     panel.current?.scrollTo(0, 0);
   }, [settings]);
   const sections = [
-    { id: "general", label: "General", visible: true },
+    { id: "general", label: msg("General"), visible: true },
     {
       id: "shortcuts",
-      label: "Atajos de teclado",
+      label: msg("Keyboard shortcuts"),
       visible: preferences.keyboardShortcuts,
     },
-    { id: "cloud", label: "Nube y sincronización", visible: true },
-    { id: "transfer", label: "Importar y exportar", visible: true },
-    { id: "advanced", label: "Avanzado", visible: true },
+    { id: "cloud", label: msg("Cloud and sync"), visible: true },
+    { id: "transfer", label: msg("Import and export"), visible: true },
+    { id: "advanced", label: msg("Advanced"), visible: true },
   ] as const;
-  const accountLabel = `Cuenta. ${syncStatusLabel[syncStatus]}`;
+  const [languages, setLanguages] = useState(false);
+  const accountLabel = msg("Account. {0}", syncStatusLabel[syncStatus]);
   return (
     <>
       <AppDialog
-        title="Ajustes"
+        title={msg("Language")}
+        onOpen={() => setLanguages(true)}
+        onClose={() => setLanguages(false)}
+        triggerClass={iconButtonClass}
+        trigger={<InterfaceIcon name="globe" className="size-5" />}
+      >
+        {languages && <LanguagePanel />}
+      </AppDialog>
+      <AppDialog
+        title={msg("Settings")}
         onClose={() => {
           if (settings === "cloud") setSettings("general");
         }}
@@ -928,7 +950,7 @@ export function AppControls({
       >
         <div className="grid h-[min(40rem,calc(100dvh-6rem))] min-h-0 grid-rows-[auto_minmax(0,1fr)] sm:h-[min(32rem,calc(100dvh-6rem))] sm:grid-cols-[minmax(5rem,26%)_minmax(0,1fr)] sm:grid-rows-1">
           <nav
-            aria-label="Secciones de ajustes"
+            aria-label={msg("Settings sections")}
             className="flex flex-wrap gap-1 overflow-y-auto border-b border-line bg-panel p-2 sm:block sm:space-y-1 sm:border-r sm:border-b-0 sm:p-4"
           >
             {sections
@@ -960,8 +982,7 @@ export function AppControls({
                 <ExperimentalUpdates />
               ) : (
                 <p className="text-sm text-muted">
-                  Las actualizaciones experimentales están disponibles en
-                  Windows.
+                  {msg("Experimental updates are available on Windows.")}
                 </p>
               ))}
             {settings === "general" && (
@@ -975,12 +996,12 @@ export function AppControls({
                       viewPreferences.save({ backToTop: event.target.checked })
                     }
                   />
-                  Mostrar botón flotante para volver arriba
+                  {msg("Show floating back-to-top button")}
                 </label>
                 <AutomaticNotesSetting />
                 <fieldset className="grid gap-3 rounded-xl border border-line p-4 text-sm">
                   <legend className="px-1 font-semibold">
-                    Tareas y confirmaciones
+                    {msg("Tasks and confirmations")}
                   </legend>
                   <label className="flex items-start gap-2">
                     <input
@@ -992,12 +1013,11 @@ export function AppControls({
                       }
                     />
                     <span>
-                      Detectar fechas en la captura rápida
+                      {msg("Detect dates in quick capture")}
                       <span className="mt-1 block text-xs text-muted">
-                        En la lista, el tablero y el calendario, «Llamar mañana
-                        a las 10:00» crea «Llamar» para esa hora. Palabras como
-                        «noche» también pueden asignar una fecha. Si lo dejas
-                        desactivado, se conserva todo el título.
+                        {msg(
+                          "In the list, board and calendar, “Call tomorrow at 10:00” creates “Call” for that time. Words like “night” can also set a date. Turn this off to keep the full title.",
+                        )}
                       </span>
                     </span>
                   </label>
@@ -1011,9 +1031,9 @@ export function AppControls({
                       }
                     />
                     <span>
-                      Ocultar etiquetas en las tareas
+                      {msg("Hide task labels")}
                       <span className="mt-1 block text-xs text-muted">
-                        Seguirán disponibles al editar y filtrar.
+                        {msg("You can still edit and filter by label.")}
                       </span>
                     </span>
                   </label>
@@ -1029,10 +1049,11 @@ export function AppControls({
                       }
                     />
                     <span>
-                      Ocultar nombres de espacios en el calendario
+                      {msg("Hide workspace names in the calendar")}
                       <span className="mt-1 block text-xs text-muted">
-                        Se aplica a las tareas y los eventos de «Todos los
-                        espacios».
+                        {msg(
+                          "Applies to tasks and events in “All workspaces”.",
+                        )}
                       </span>
                     </span>
                   </label>
@@ -1048,9 +1069,9 @@ export function AppControls({
                       }
                     />
                     <span>
-                      Mostrar confirmaciones emergentes
+                      {msg("Show pop-up confirmations")}
                       <span className="mt-1 block text-xs text-muted">
-                        Los errores y recordatorios se muestran siempre.
+                        {msg("Errors and reminders always appear.")}
                       </span>
                     </span>
                   </label>
@@ -1067,10 +1088,11 @@ export function AppControls({
                     }
                   />
                   <span>
-                    Abrir el editor al crear
+                    {msg("Open editor after creation")}
                     <span className="mt-1 block text-xs text-muted">
-                      Abre la edición después de crear una tarea, rutina o
-                      evento.
+                      {msg(
+                        "Start editing after creating a task, routine or event.",
+                      )}
                     </span>
                   </span>
                 </label>
@@ -1086,17 +1108,16 @@ export function AppControls({
                     }
                   />
                   <span>
-                    Guardar notas de tareas al vuelo
+                    {msg("Save task notes as you type")}
                     <span className="mt-1 block text-xs text-muted">
-                      Desactivado por defecto: Guardar confirma también la
-                      descripción y Cancelar descarta sus cambios. Si lo
-                      activas, la descripción se guarda mientras escribes y
-                      Cancelar solo descarta el resto del formulario.
+                      {msg(
+                        "By default, Save also saves the description and Cancel discards its changes. Turn this on to save the description as you type. Cancel will only discard other changes.",
+                      )}
                     </span>
                   </span>
                 </label>
                 <label className="grid gap-1 text-sm">
-                  Tema
+                  {msg("Theme")}
                   <select
                     className="field"
                     value={darkMode ? "dark" : "light"}
@@ -1104,8 +1125,8 @@ export function AppControls({
                       onThemeChange(event.target.value === "dark")
                     }
                   >
-                    <option value="light">Modo claro</option>
-                    <option value="dark">Modo oscuro</option>
+                    <option value="light">{msg("Light mode")}</option>
+                    <option value="dark">{msg("Dark mode")}</option>
                   </select>
                 </label>
                 <label className="flex items-start gap-2 text-sm">
@@ -1120,10 +1141,11 @@ export function AppControls({
                     }
                   />
                   <span>
-                    Decoración de Navidad
+                    {msg("Christmas decorations")}
                     <span className="mt-1 block text-xs text-muted">
-                      Del 15 de diciembre al 13 de enero, muestra guirnaldas en
-                      el logo y nieve en la cabecera de este dispositivo.
+                      {msg(
+                        "From December 15 to January 13, show lights on the logo and snow in the header on this device.",
+                      )}
                     </span>
                   </span>
                 </label>
@@ -1140,10 +1162,11 @@ export function AppControls({
                     }
                   />
                   <span>
-                    Reducir movimiento
+                    {msg("Reduce motion")}
                     <span className="mt-1 block text-xs text-muted">
-                      Mantiene fijas las luces y el paisaje de Navidad. También
-                      se respeta la reducción de movimiento del sistema.
+                      {msg(
+                        "Keep the lights and winter scene still. System motion preferences also apply.",
+                      )}
                     </span>
                   </span>
                 </label>
@@ -1159,16 +1182,16 @@ export function AppControls({
                     }
                   />
                   <span>
-                    Intentar conservar ruta al cambiar de espacio de trabajo
+                    {msg("Keep the current view when switching workspaces")}
                     <span className="mt-1 block text-xs text-muted">
-                      Al cambiar desde el breadcrumb, conserva la sección y la
-                      visualización. Si estabas en un proyecto, abre la sección
-                      general del nuevo espacio.
+                      {msg(
+                        "When switching from the breadcrumb, keep the section and layout. If viewing a project, open the main section in the new workspace.",
+                      )}
                     </span>
                   </span>
                 </label>
                 <label className="grid gap-1 text-sm">
-                  Vista al entrar a un espacio de trabajo
+                  {msg("Default workspace view")}
                   <select
                     className="field"
                     value={viewPreferences.workspaceView}
@@ -1198,11 +1221,11 @@ export function AppControls({
                       })
                     }
                   />
-                  Ocultar los iconos de estado de las tareas
+                  {msg("Hide task status icons")}
                 </label>
                 {supportsFontSize && (
                   <label className="grid gap-1 text-sm">
-                    Tamaño de letra
+                    {msg("Font size")}
                     <select
                       className="field"
                       value={viewPreferences.fontSize}
@@ -1224,7 +1247,7 @@ export function AppControls({
                 {desktopWindow && (
                   <>
                     <DesktopPreference command="maximize_on_startup">
-                      Iniciar con la ventana maximizada
+                      {msg("Start maximized")}
                     </DesktopPreference>
                     <label className="flex items-start gap-2 text-sm">
                       <input
@@ -1237,11 +1260,12 @@ export function AppControls({
                           })
                         }
                       />
-                      Abrir las tareas en ventanas independientes
+                      {msg("Open tasks in separate windows")}
                     </label>
                     <DesktopPreference command="minimize_on_close">
-                      Ocultar en la bandeja al cerrar y seguir recibiendo
-                      recordatorios
+                      {msg(
+                        "Minimize to tray on close to keep receiving reminders",
+                      )}
                     </DesktopPreference>
                   </>
                 )}
@@ -1255,7 +1279,7 @@ export function AppControls({
                         preferences.changeSwipe(event.target.checked)
                       }
                     />
-                    Deslizar hacia la derecha para borrar tareas en la lista
+                    {msg("Swipe right to delete tasks in the list")}
                   </label>
                 )}
                 <CardSettings preferences={viewPreferences} />
@@ -1266,7 +1290,7 @@ export function AppControls({
         </div>
       </AppDialog>
       <AppDialog
-        title="Cuenta"
+        title={msg("Account")}
         onClose={() => {
           if (settings === "cloud") panel.current?.scrollTo(0, 0);
         }}

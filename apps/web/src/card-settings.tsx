@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import type { ViewPreferences } from "./view-preferences";
 
 export function CardSettings({
@@ -7,7 +8,7 @@ export function CardSettings({
 }) {
   return (
     <fieldset className="grid min-w-0 gap-4 border-t border-line pt-4">
-      <legend className="pt-4 font-medium">Tarjetas de Inicio</legend>
+      <legend className="pt-4 font-medium">{msg("Home cards")}</legend>
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
@@ -18,10 +19,11 @@ export function CardSettings({
           }
         />
         <span>
-          Mostrar tareas y pendientes en las tarjetas de proyectos
+          {msg("Show total and pending tasks on project cards")}
           <span className="mt-1 block text-xs text-muted">
-            Añade una línea al pie de cada tarjeta, también cuando el proyecto
-            tiene descripción.
+            {msg(
+              "Add a line to the bottom of each card, even when the project has a description.",
+            )}
           </span>
         </span>
       </label>
@@ -35,11 +37,11 @@ export function CardSettings({
           }
         />
         <span>
-          Desplazar automáticamente las descripciones largas
+          {msg("Auto-scroll long descriptions")}
           <span className="mt-1 block text-xs text-muted">
-            El texto baja lentamente, espera tres segundos al final y vuelve a
-            empezar. Respeta la preferencia del dispositivo de reducir
-            movimiento.
+            {msg(
+              "Text scrolls slowly, pauses for three seconds at the end and starts again. Respects reduced motion settings.",
+            )}
           </span>
         </span>
       </label>
@@ -53,12 +55,11 @@ export function CardSettings({
           }
         />
         <span>
-          Ocultar etiquetas de las portadas de espacios
+          {msg("Hide badges on workspace covers")}
           <span className="mt-1 block text-xs text-muted">
-            Oculta «Solo para ti», la propiedad y el texto «Activo». Conserva el
-            check morado del espacio activo; los demás aparecen al pasar el
-            ratón o al usar el teclado. También puedes activar un espacio desde
-            su menú.
+            {msg(
+              "Hide “Only you”, ownership and “Active”. The active workspace keeps its purple check. Other checks appear on hover or keyboard focus. You can also activate a workspace from its menu.",
+            )}
           </span>
         </span>
       </label>

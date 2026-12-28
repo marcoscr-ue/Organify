@@ -1,3 +1,4 @@
+import { msg, locale } from "./i18n";
 import { Dialog } from "@/components/ui/dialog";
 import {
   useId,
@@ -37,13 +38,16 @@ type RoutineEntry = Progress & { routine: Routine };
 type RoutineAction =
   { type: "create" } | { type: "edit" | "rename" | "delete"; id: string };
 
-const frequencyLabel = { daily: "Diaria", weekly: "Semanal" };
-const dateFormat = new Intl.DateTimeFormat("es-ES", {
+const frequencyLabel = {
+  daily: msg("Daily routine"),
+  weekly: msg("Weekly routine"),
+};
+const dateFormat = new Intl.DateTimeFormat(locale, {
   day: "numeric",
   month: "long",
   timeZone: "UTC",
 });
-const historyFormat = new Intl.DateTimeFormat("es-ES", {
+const historyFormat = new Intl.DateTimeFormat(locale, {
   day: "numeric",
   month: "short",
   year: "numeric",
@@ -65,8 +69,12 @@ function periodLabel(cycle: RoutineCycle, history = false) {
 
 function streakLabel(streak: number, frequency: RoutineFrequency) {
   if (frequency === "weekly")
-    return streak === 1 ? "1 semana seguida" : `${streak} semanas seguidas`;
-  return streak === 1 ? "1 día seguido" : `${streak} días seguidos`;
+    return streak === 1
+      ? msg("1 week in a row")
+      : msg("{0} weeks in a row", streak);
+  return streak === 1
+    ? msg("1 day in a row")
+    : msg("{0} days in a row", streak);
 }
 
 function RoutineProgressBar({ cycle }: { cycle: RoutineCycle }) {
@@ -74,12 +82,12 @@ function RoutineProgressBar({ cycle }: { cycle: RoutineCycle }) {
   return (
     <span className="routine-progress">
       <progress
-        aria-label="Pasos completados"
+        aria-label={msg("Steps completed")}
         value={count}
         max={cycle.steps.length}
       />
       <span>
-        {count} de {cycle.steps.length} pasos
+        {count} {msg("of")} {cycle.steps.length} {msg("steps")}
       </span>
     </span>
   );
@@ -176,7 +184,7 @@ function RoutineEditor({
 
   return (
     <RoutineDialog
-      title={entry ? "Editar rutina" : "Nueva rutina"}
+      title={entry ? msg("Edit routine") : msg("New routine")}
       caption="Checklist"
       busy={busy}
       close={close}
@@ -189,20 +197,20 @@ function RoutineEditor({
         }}
       >
         <label className="routine-field">
-          Nombre de la rutina
+          {msg("Routine name")}
           <input
             autoFocus
             className="field"
             required
             value={draft.name}
-            placeholder="Ej. Revisión semanal"
+            placeholder={msg("E.g. Weekly review")}
             onChange={(event) =>
               setDraft({ ...draft, name: event.target.value })
             }
           />
         </label>
         <label className="routine-field">
-          Proyecto
+          {msg("Project")}
           <ProjectSelect
             value={draft.projectId ?? ""}
             projects={projects}
@@ -210,7 +218,7 @@ function RoutineEditor({
           />
         </label>
         <label className="routine-field">
-          Frecuencia
+          {msg("Frequency")}
           <select
             className="field"
             value={draft.frequency}
@@ -221,19 +229,19 @@ function RoutineEditor({
               })
             }
           >
-            <option value="daily">Diaria</option>
-            <option value="weekly">Semanal</option>
+            <option value="daily">{msg("Daily routine")}</option>
+            <option value="weekly">{msg("Weekly routine")}</option>
           </select>
         </label>
         <fieldset className="grid gap-2">
-          <legend className="mb-2 text-sm font-semibold">Pasos</legend>
+          <legend className="mb-2 text-sm font-semibold">{msg("Steps")}</legend>
           {draft.steps.map((step, index) => (
             <div key={step.id} className="flex items-center gap-1">
               <input
                 className="field min-w-0 flex-1"
                 required
-                aria-label={`Paso ${index + 1}`}
-                placeholder={`Paso ${index + 1}`}
+                aria-label={msg("Step {0}", index + 1)}
+                placeholder={msg("Step {0}", index + 1)}
                 value={step.label}
                 onChange={(event) => {
                   const label = event.currentTarget.value;
@@ -249,7 +257,7 @@ function RoutineEditor({
                 type="button"
                 className="routine-icon-button"
                 disabled={index === 0}
-                aria-label={`Subir paso ${index + 1}`}
+                aria-label={msg("Move step {0} up", index + 1)}
                 onClick={() => moveStep(index, -1)}
               >
                 <InterfaceIcon name="up" />
@@ -258,7 +266,7 @@ function RoutineEditor({
                 type="button"
                 className="routine-icon-button"
                 disabled={index === draft.steps.length - 1}
-                aria-label={`Bajar paso ${index + 1}`}
+                aria-label={msg("Move step {0} down", index + 1)}
                 onClick={() => moveStep(index, 1)}
               >
                 <InterfaceIcon name="down" />
@@ -267,7 +275,7 @@ function RoutineEditor({
                 type="button"
                 className="routine-icon-button"
                 disabled={draft.steps.length === 1}
-                aria-label={`Quitar paso ${index + 1}`}
+                aria-label={msg("Remove step {0}", index + 1)}
                 onClick={() =>
                   setDraft({
                     ...draft,
@@ -286,12 +294,12 @@ function RoutineEditor({
               setDraft({ ...draft, steps: [...draft.steps, emptyStep()] })
             }
           >
-            <InterfaceIcon name="plus" /> Añadir paso
+            <InterfaceIcon name="plus" /> {msg("Add step")}
           </button>
         </fieldset>
         {entry && (
           <p className="text-sm text-muted">
-            Los cambios de frecuencia y pasos se aplican el{" "}
+            {msg("Frequency and step changes apply on")}{" "}
             {dateLabel(entry.cycle.end)}.
           </p>
         )}
@@ -307,10 +315,10 @@ function RoutineEditor({
             disabled={busy}
             onClick={close}
           >
-            Cancelar
+            {msg("Cancel")}
           </Button>
           <Button type="submit" data-quick-save disabled={busy}>
-            {entry ? "Guardar cambios" : "Crear rutina"}
+            {entry ? msg("Save changes") : msg("Create routine")}
           </Button>
         </div>
       </form>
@@ -347,19 +355,21 @@ function RoutineDetail({
   return (
     <RoutineDialog
       title={routine.name}
-      caption={`Periodo actual · ${frequencyLabel[cycle.frequency]}`}
+      caption={msg("Current period · {0}", frequencyLabel[cycle.frequency])}
       busy={busy}
       close={close}
     >
       <p className="mt-1 text-sm text-muted">{periodLabel(cycle)}</p>
       {projectName && (
-        <p className="mt-1 text-sm text-muted">Proyecto · {projectName}</p>
+        <p className="mt-1 text-sm text-muted">
+          {msg("Project ·")} {projectName}
+        </p>
       )}
       {cycle.paused || !started ? (
         <p className="my-5 rounded-lg bg-panel p-3 text-sm text-muted">
           {cycle.paused
-            ? "Rutina en pausa"
-            : `Empieza el ${dateLabel(cycle.start)}`}
+            ? msg("Routine paused")
+            : msg("Starts on {0}", dateLabel(cycle.start))}
         </p>
       ) : (
         <div className="my-5 space-y-2">
@@ -371,9 +381,9 @@ function RoutineDetail({
         <span className="routine-streak">
           <InterfaceIcon name="flame" /> {streakLabel(streak, cycle.frequency)}
         </span>
-        <span className="text-xs text-muted">Racha actual</span>
+        <span className="text-xs text-muted">{msg("Current streak")}</span>
       </div>
-      <h3 className="mt-5 mb-2 text-sm font-semibold">Historial</h3>
+      <h3 className="mt-5 mb-2 text-sm font-semibold">{msg("History")}</h3>
       {history.length ? (
         <>
           <ul>
@@ -384,10 +394,10 @@ function RoutineDetail({
                   className={past.complete ? "text-success" : "text-muted"}
                 >
                   {past.paused
-                    ? "En pausa"
+                    ? msg("Paused")
                     : past.complete
-                      ? "Completado"
-                      : "Incompleto"}
+                      ? msg("Completed")
+                      : msg("Incomplete")}
                 </strong>
               </li>
             ))}
@@ -398,18 +408,18 @@ function RoutineDetail({
               className="nav-link mt-1"
               onClick={() => setHistoryLimit(historyLimit + 10)}
             >
-              Ver más ciclos
+              {msg("View more cycles")}
             </button>
           )}
         </>
       ) : (
         <p className="text-sm text-muted">
-          El historial aparecerá al cerrar el primer ciclo.
+          {msg("History will appear after the first cycle ends.")}
         </p>
       )}
       {pausePending && (
         <p className="mt-4 text-sm text-muted">
-          {nextPaused ? "En pausa" : "Se reanuda"} desde el{" "}
+          {nextPaused ? msg("Paused") : msg("Resumes")} {msg("from")}{" "}
           {dateLabel(cycle.end)}.
         </p>
       )}
@@ -424,14 +434,14 @@ function RoutineDetail({
           disabled={busy}
           onClick={edit}
         >
-          Editar
+          {msg("Edit")}
         </Button>
         <Button
           className="border border-control-line bg-paper text-foreground hover:bg-panel"
           disabled={busy}
           onClick={rename}
         >
-          Renombrar
+          {msg("Rename")}
         </Button>
         <Button
           className="border border-control-line bg-paper text-foreground hover:bg-panel"
@@ -440,17 +450,17 @@ function RoutineDetail({
         >
           {pausePending
             ? nextPaused
-              ? "Cancelar pausa"
-              : "Cancelar reanudación"
+              ? msg("Cancel pause")
+              : msg("Cancel resumption")
             : nextPaused
-              ? "Reanudar"
-              : "Pausar"}
+              ? msg("Resume")
+              : msg("Pause")}
         </Button>
         <button
           type="button"
           className="routine-icon-button ml-auto text-danger"
           disabled={busy}
-          aria-label="Eliminar rutina"
+          aria-label={msg("Delete routine")}
           onClick={remove}
         >
           <InterfaceIcon name="trash" />
@@ -539,9 +549,7 @@ export function RoutinesWorkspace({
       return true;
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : "No se pudo guardar la rutina.",
+        cause instanceof Error ? cause.message : msg("Could not save routine."),
       );
       return false;
     } finally {
@@ -554,7 +562,7 @@ export function RoutinesWorkspace({
     if (!entry || busy) return;
     void write(() =>
       store.create({
-        name: entry.routine.name + " (copia)",
+        name: entry.routine.name + msg(" (copy)"),
         projectId: entry.routine.projectId,
         frequency: entry.nextSchedule.frequency,
         steps: entry.nextSchedule.steps.map((step) => ({
@@ -627,7 +635,7 @@ export function RoutinesWorkspace({
       {action?.type === "rename" && actionEntry && (
         <RenameDialog
           key={actionEntry.routine.id}
-          title="Renombrar rutina"
+          title={msg("Rename routine")}
           name={actionEntry.routine.name}
           close={closeAction}
           save={(name) => store.update(actionEntry.routine.id, { name })}
@@ -635,8 +643,8 @@ export function RoutinesWorkspace({
       )}
       {action?.type === "delete" && actionEntry && (
         <DeleteConfirmation
-          title="Eliminar rutina"
-          confirmLabel="Eliminar rutina"
+          title={msg("Delete routine")}
+          confirmLabel={msg("Delete routine")}
           onCancel={closeAction}
           onConfirm={async () => {
             await store.remove(actionEntry.routine.id);
@@ -644,7 +652,9 @@ export function RoutinesWorkspace({
             if (actionEntry.routine.id === selectedId) closeDetail();
           }}
         >
-          Se eliminará «{actionEntry.routine.name}» y su historial.
+          {msg("This will remove “")}
+          {actionEntry.routine.name}
+          {msg("” and its history.")}
         </DeleteConfirmation>
       )}
     </>
@@ -660,10 +670,12 @@ export function RoutinesWorkspace({
           </span>
           <div className="min-w-0 flex-1">
             <h2 id={todayTitle} className="text-sm font-semibold">
-              Rutinas pendientes{workspaceName && ` · ${workspaceName}`}
+              {msg("Pending routines")}
+              {workspaceName && ` · ${workspaceName}`}
             </h2>
             <p className="text-xs text-muted">
-              {active.length - today.length} de {active.length} completadas
+              {active.length - today.length} {msg("of")} {active.length}{" "}
+              {msg("completed")}
             </p>
           </div>
           <button
@@ -671,7 +683,7 @@ export function RoutinesWorkspace({
             className="nav-link shrink-0"
             onClick={openRoutines}
           >
-            Ver rutinas
+            {msg("View routines")}
           </button>
         </div>
         <ul>
@@ -694,7 +706,7 @@ export function RoutinesWorkspace({
                     {routine.name}
                   </span>
                   <span className="text-muted">
-                    {checkedCount(cycle)} de {cycle.steps.length}
+                    {checkedCount(cycle)} {msg("of")} {cycle.steps.length}
                   </span>
                   <InterfaceIcon
                     name="chevron"
@@ -725,7 +737,7 @@ export function RoutinesWorkspace({
   }
 
   return (
-    <section aria-label="Mis rutinas">
+    <section aria-label={msg("My routines")}>
       <div className="routine-summary routine-overview">
         <span className="routine-symbol">
           <InterfaceIcon name="calendar" />
@@ -733,15 +745,17 @@ export function RoutinesWorkspace({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">
             {active.length}{" "}
-            {active.length === 1 ? "rutina activa" : "rutinas activas"}
+            {active.length === 1
+              ? msg("active routine")
+              : msg("active routines")}
           </p>
           <p className="text-xs text-muted">
-            {active.filter(({ cycle }) => cycle.complete).length} completadas en
-            el ciclo actual
+            {active.filter(({ cycle }) => cycle.complete).length}{" "}
+            {msg("completed this cycle")}
           </p>
         </div>
         <Button onClick={() => openAction({ type: "create" })}>
-          <InterfaceIcon name="plus" /> Nueva rutina
+          <InterfaceIcon name="plus" /> {msg("New routine")}
         </Button>
       </div>
       {ordered.length ? (
@@ -768,17 +782,19 @@ export function RoutinesWorkspace({
                   </span>
                   <span className="text-xs text-muted">
                     {cycle.paused
-                      ? "En pausa"
+                      ? msg("Paused")
                       : nextPaused
-                        ? "Pausa programada"
+                        ? msg("Pause scheduled")
                         : cycle.complete
-                          ? "Completada"
+                          ? msg("Complete")
                           : ""}
                   </span>
                 </span>
                 <span className="mt-3 block text-xs text-muted">
                   {frequencyLabel[cycle.frequency]} ·{" "}
-                  {cycle.frequency === "weekly" ? "Cada lunes" : "Cada día"}
+                  {cycle.frequency === "weekly"
+                    ? msg("Every Monday")
+                    : msg("Daily")}
                 </span>
                 <span className="mt-1 block text-base font-semibold wrap-anywhere">
                   {routine.name}
@@ -794,7 +810,7 @@ export function RoutinesWorkspace({
               <DuplicateMenu
                 className="absolute top-3 right-3"
                 name={routine.name}
-                label="Duplicar rutina"
+                label={msg("Duplicate routine")}
                 disabled={busy}
                 duplicate={() => duplicateRoutine(routine.id)}
               />
@@ -803,7 +819,7 @@ export function RoutinesWorkspace({
         </div>
       ) : (
         <p className="routine-empty">
-          Crea una rutina diaria o semanal para empezar.
+          {msg("Create a daily or weekly routine to get started.")}
         </p>
       )}
 

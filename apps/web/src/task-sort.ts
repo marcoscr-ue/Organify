@@ -1,7 +1,8 @@
+import { locale } from "./i18n";
 import type { Item } from "@organify/core";
 
 export type TaskSort = "manual" | "date" | "name" | "status";
-const names = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
+const names = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
 const statuses = { todo: 0, doing: 1, done: 2 };
 
 export function sortTasks(items: Item[], by: TaskSort, descending: boolean) {

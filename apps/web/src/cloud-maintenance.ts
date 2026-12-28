@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import {
   analyzeAccount,
@@ -48,7 +49,7 @@ export function maintenance(
     } catch {
       update({
         ...state,
-        error: "No se pudo guardar la programación en este dispositivo.",
+        error: msg("Could not save the schedule on this device."),
       });
     }
   }
@@ -94,8 +95,10 @@ export function maintenance(
         next: schedule(),
         error:
           state.phase === "analyzing"
-            ? "No se pudo verificar el historial. No se aplicaron cambios."
-            : "No se pudo confirmar la compactación de todos los espacios. Vuelve a analizar el historial.",
+            ? msg("Could not verify history. No changes were made.")
+            : msg(
+                "Could not confirm compaction for all workspaces. Analyze history again.",
+              ),
       });
       if (mode !== "analyze") refresh();
     } finally {

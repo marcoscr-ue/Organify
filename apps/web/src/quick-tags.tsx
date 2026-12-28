@@ -1,3 +1,4 @@
+import { msg, locale } from "./i18n";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Id, Item } from "@organify/core";
@@ -31,14 +32,14 @@ export function QuickTags({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const name = query.trim();
-  const term = name.toLocaleLowerCase("es");
+  const term = name.toLocaleLowerCase(locale);
   const matches = tags.filter((tag) =>
-    tag.name.toLocaleLowerCase("es").includes(term),
+    tag.name.toLocaleLowerCase(locale).includes(term),
   );
   const index = Math.min(highlight, matches.length - 1);
   const selected = (id: Id) => changes.get(id) ?? item.tagIds.includes(id);
   const canCreate =
-    name && !matches.some((tag) => tag.name.toLocaleLowerCase("es") === term);
+    name && !matches.some((tag) => tag.name.toLocaleLowerCase(locale) === term);
 
   useLayoutEffect(() => {
     const dialog = ref.current!;
@@ -90,9 +91,7 @@ export function QuickTags({
       setError("");
       search.current?.focus();
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "No se pudo crear la etiqueta.",
-      );
+      setError(e instanceof Error ? e.message : msg("Could not create label."));
     } finally {
       setBusy(false);
     }
@@ -114,18 +113,14 @@ export function QuickTags({
       await save([...ids]);
       close();
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "No se pudieron guardar las etiquetas.",
-      );
+      setError(e instanceof Error ? e.message : msg("Could not save labels."));
       setBusy(false);
     }
   }
   return createPortal(
     <Dialog
       ref={ref}
-      aria-label={"Etiquetar " + item.title}
+      aria-label={msg("Label ") + item.title}
       onCancel={(e) => {
         e.preventDefault();
         void finish();
@@ -146,19 +141,19 @@ export function QuickTags({
           disabled={busy}
           onClick={finish}
         >
-          Listo
+          {msg("Ready")}
         </button>
       </div>
       <input
         ref={search}
         className="field w-full"
         role="combobox"
-        aria-label="Buscar o crear etiqueta"
+        aria-label={msg("Find or create label")}
         aria-controls={listId}
         aria-expanded="true"
         aria-autocomplete="list"
         aria-activedescendant={index >= 0 ? listId + "-" + index : undefined}
-        placeholder="Buscar o crear etiqueta"
+        placeholder={msg("Find or create label")}
         maxLength={48}
         readOnly={busy}
         value={query}
@@ -190,7 +185,7 @@ export function QuickTags({
       />
       <div
         role="listbox"
-        aria-label="Etiquetas"
+        aria-label={msg("Labels")}
         aria-multiselectable="true"
         id={listId}
         className="mt-1 grid max-h-52 gap-0.5 overflow-y-auto"
@@ -229,7 +224,7 @@ export function QuickTags({
         <div className="mt-1 flex items-center gap-1 border-t border-line pt-1">
           <input
             type="color"
-            aria-label="Color de la etiqueta"
+            aria-label={msg("Label color")}
             className="size-8 shrink-0 rounded-md border border-line p-0.5"
             value={color}
             disabled={busy}
@@ -242,20 +237,20 @@ export function QuickTags({
             onClick={create}
           >
             <InterfaceIcon name="plus" className="size-4 shrink-0" />
-            <span className="truncate">Crear «{name}»</span>
+            <span className="truncate">{msg("Create “{0}”", name)}</span>
           </button>
         </div>
       )}
       {!tags.length && !name && (
         <p className="px-2 py-2 text-xs text-muted">
-          Escribe un nombre para crear tu primera etiqueta.
+          {msg("Enter a name to create your first label.")}
         </p>
       )}
       {error && (
         <div role="alert" className="px-2 py-1 text-xs text-danger">
           {error}
           <button type="button" className="nav-link" onClick={close}>
-            Descartar cambios
+            {msg("Discard changes")}
           </button>
         </div>
       )}

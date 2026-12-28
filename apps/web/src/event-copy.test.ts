@@ -1,3 +1,4 @@
+import "./test-spanish";
 import { expect, it } from "vitest";
 import type { EventOccurrence } from "@organify/core";
 import { copyEventOccurrence } from "./event-copy";

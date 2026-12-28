@@ -1,3 +1,4 @@
+import { msg, locale } from "./i18n";
 import { Dropdown } from "@/components/ui/dropdown";
 import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 import type {
@@ -37,24 +38,24 @@ function SectionPreferences({
     <Dropdown className="dashboard-customizer">
       <summary
         className="topbar-button gap-2 px-3"
-        aria-label={`Preferencias de ${label}`}
+        aria-label={msg("Preferences for {0}", label)}
       >
         <InterfaceIcon name="filter" />
-        Preferencias
+        {msg("Preferences")}
       </summary>
       <div className="dashboard-customizer-popover">
         <label className="flex-wrap justify-between">
-          Filas visibles
+          {msg("Visible rows")}
           <select
             className="field"
-            aria-label={`Filas visibles de ${label}`}
+            aria-label={msg("Visible rows for {0}", label)}
             value={rows}
             onChange={(event) => onChange(Number(event.target.value))}
           >
-            <option value={0}>Sin límite</option>
+            <option value={0}>{msg("No limit")}</option>
             {[1, 2, 3, 4, 5].map((count) => (
               <option key={count} value={count}>
-                {count} {count === 1 ? "fila" : "filas"}
+                {count} {count === 1 ? msg("row") : msg("rows")}
               </option>
             ))}
           </select>
@@ -105,7 +106,7 @@ function LimitedCardGrid({
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? "Mostrar menos" : `Ver todos (${cards.length})`}
+          {expanded ? msg("Show less") : msg("View all ({0})", cards.length)}
         </button>
       )}
     </>
@@ -113,11 +114,11 @@ function LimitedCardGrid({
 }
 
 const widgetLabels: Record<DashboardWidgetId, string> = {
-  today: "Tareas para hoy",
-  "in-progress": "En curso",
-  agenda: "Agenda",
-  routines: "Rutinas pendientes",
-  calendar: "Calendario",
+  today: msg("Tasks for today"),
+  "in-progress": msg("In progress"),
+  agenda: msg("Agenda"),
+  routines: msg("Pending routines"),
+  calendar: msg("Calendar"),
 };
 
 type PanelPreferences = Pick<
@@ -138,8 +139,10 @@ function WidgetOrderDialog({
   );
   return (
     <OrderDialog
-      title="Personalizar el panel"
-      description="Marca los módulos que quieras ver. Arrástralos o usa las flechas para cambiar su orden."
+      title={msg("Customize dashboard")}
+      description={msg(
+        "Select modules to show. Drag or use arrows to reorder them.",
+      )}
       close={close}
       save={() =>
         preferences.save({
@@ -149,7 +152,7 @@ function WidgetOrderDialog({
       }
     >
       <OrderList
-        label="Orden de los módulos"
+        label={msg("Module order")}
         entries={order.map((id) => ({
           id,
           name: widgetLabels[id],
@@ -163,8 +166,14 @@ function WidgetOrderDialog({
   );
 }
 
-const weekdayLabels = ["L", "M", "X", "J", "V", "S", "D"];
-const monthFormat = new Intl.DateTimeFormat("es-ES", {
+const weekdayFormat = new Intl.DateTimeFormat(locale, {
+  weekday: "narrow",
+  timeZone: "UTC",
+});
+const weekdayLabels = Array.from({ length: 7 }, (_, i) =>
+  weekdayFormat.format(Date.UTC(2024, 0, 1 + i)),
+);
+const monthFormat = new Intl.DateTimeFormat(locale, {
   month: "long",
   year: "numeric",
 });
@@ -203,7 +212,7 @@ function WorkspaceCard({
       <button
         type="button"
         className="dashboard-card-open"
-        aria-label={`Entrar en ${name}`}
+        aria-label={msg("Enter {0}", name)}
         onClick={onClick}
       />
       <div
@@ -242,20 +251,20 @@ function WorkspaceCard({
         type="button"
         className="dashboard-space-select"
         aria-pressed={selected}
-        aria-label={`Seleccionar ${name} y permanecer en Inicio`}
+        aria-label={msg("Select {0} and stay on Home", name)}
         title={
           selected
-            ? `${name}: espacio seleccionado`
-            : `Seleccionar ${name} sin salir de Inicio`
+            ? msg("{0}: selected workspace", name)
+            : msg("Select {0} without leaving Home", name)
         }
         onClick={onSelect}
       >
         <InterfaceIcon name="check" className="size-3.5" />
-        {selected && !cleanWorkspaceCovers && <span>Activo</span>}
+        {selected && !cleanWorkspaceCovers && <span>{msg("Active")}</span>}
       </button>
       {read?.error && (
         <p role="alert" className="px-4 pb-2 text-xs text-danger">
-          No se pudo cargar la personalización.
+          {msg("Could not load customization.")}
         </p>
       )}
       {editing && appearance && (
@@ -292,18 +301,18 @@ function ProjectCard({
   const [editing, setEditing] = useState(false);
   const projectItems = items.filter((item) => item.projectId === project.id);
   const openItems = projectItems.filter((item) => item.status !== "done");
-  const taskSummary = `${projectItems.length} ${projectItems.length === 1 ? "tarea" : "tareas"} · ${openItems.length} ${openItems.length === 1 ? "pendiente" : "pendientes"}`;
+  const taskSummary = `${projectItems.length} ${projectItems.length === 1 ? msg("task") : msg("tasks")} · ${openItems.length} ${openItems.length === 1 ? msg("pending") : msg("pending tasks")}`;
   const description =
     !showTaskCounts && projectItems.length
       ? taskSummary
-      : "Un espacio para organizar este proyecto";
+      : msg("A workspace for this project");
 
   return (
     <div className="dashboard-card group project-card relative">
       <button
         type="button"
         className="dashboard-card-open"
-        aria-label={`Entrar en ${project.name}`}
+        aria-label={msg("Enter {0}", project.name)}
         onClick={onClick}
       />
       <div className="dashboard-cover project-cover pointer-events-none">
@@ -381,7 +390,7 @@ function CalendarWidget({ now, onOpen }: { now: Date; onOpen: () => void }) {
           <InterfaceIcon name="calendar" />
         </div>
         <div className="min-w-0">
-          <h3>Calendario</h3>
+          <h3>{msg("Calendar")}</h3>
           <p>{monthFormat.format(now)}</p>
         </div>
       </div>
@@ -408,7 +417,7 @@ function CalendarWidget({ now, onOpen }: { now: Date; onOpen: () => void }) {
         ))}
       </div>
       <button type="button" className="dashboard-widget-link" onClick={onOpen}>
-        Ver calendario{" "}
+        {msg("View calendar")}{" "}
         <InterfaceIcon name="chevron" className="size-3.5 -rotate-90" />
       </button>
     </article>
@@ -498,12 +507,12 @@ export function HomeDashboard({
       >
         <div className="dashboard-section-heading">
           <div>
-            <p className="dashboard-eyebrow">TU EQUIPO Y TUS IDEAS</p>
-            <h2 id="workspace-section-title">Espacios de trabajo</h2>
+            <p className="dashboard-eyebrow">{msg("YOUR TEAM AND IDEAS")}</p>
+            <h2 id="workspace-section-title">{msg("Workspaces")}</h2>
           </div>
           <div className="dashboard-actions">
             <SectionPreferences
-              label="Espacios de trabajo"
+              label={msg("Workspaces")}
               rows={workspaceRows}
               onChange={onWorkspaceRowsChange}
             />
@@ -513,27 +522,27 @@ export function HomeDashboard({
               onClick={onAddWorkspace}
               title={
                 !canAddWorkspace
-                  ? "Conecta una cuenta para añadir espacios compartidos"
+                  ? msg("Connect an account to add shared workspaces")
                   : undefined
               }
             >
               <InterfaceIcon name="plus" data-icon="inline-start" />
-              Añadir espacio
+              {msg("Add workspace")}
             </Button>
           </div>
         </div>
         <LimitedCardGrid
           key={`spaces-${workspaceRows}`}
           rows={workspaceRows}
-          label="Tus espacios de trabajo"
+          label={msg("Your workspaces")}
         >
           <div role="listitem">
             <WorkspaceCard
               autoScrollDescriptions={autoScrollDescriptions}
               cleanWorkspaceCovers={cleanWorkspaceCovers}
               name="Personal"
-              description="Tu espacio privado para las tareas de cada día."
-              ownerLabel="Solo para ti"
+              description={msg("Your private space for everyday tasks.")}
+              ownerLabel={msg("Only you")}
               selected={!selectedSpaceId}
               repositories={personalRepositories}
               coverIndex={0}
@@ -549,11 +558,13 @@ export function HomeDashboard({
                 name={space.name}
                 description={
                   space.owner
-                    ? "Coordina el trabajo y los proyectos de tu equipo."
-                    : "Un espacio compartido para colaborar y organizarse."
+                    ? msg("Coordinate your team's work and projects.")
+                    : msg("A shared workspace for collaboration and planning.")
                 }
                 ownerLabel={
-                  space.owner ? "Eres propietario" : "Compartido contigo"
+                  space.owner
+                    ? msg("You own this workspace")
+                    : msg("Shared with you")
                 }
                 selected={selectedSpaceId === space.id}
                 repositories={space.repositories}
@@ -566,12 +577,12 @@ export function HomeDashboard({
         </LimitedCardGrid>
         {loading && (
           <p className="dashboard-inline-note" role="status">
-            Cargando espacios…
+            {msg("Loading workspaces…")}
           </p>
         )}
         {error && (
           <p className="dashboard-inline-note" role="status">
-            No se pudieron actualizar los espacios compartidos.
+            {msg("Could not update shared workspaces.")}
           </p>
         )}
       </section>
@@ -582,20 +593,21 @@ export function HomeDashboard({
       >
         <div className="dashboard-section-heading">
           <div>
-            <h2 id="projects-section-title">Proyectos</h2>
+            <h2 id="projects-section-title">{msg("Projects")}</h2>
           </div>
           <span className="dashboard-section-meta ml-auto self-center">
-            {projects.length} {projects.length === 1 ? "proyecto" : "proyectos"}
+            {projects.length}{" "}
+            {projects.length === 1 ? msg("project") : msg("projects")}
           </span>
           <div className="dashboard-actions">
             <SectionPreferences
-              label="Proyectos"
+              label={msg("Projects")}
               rows={projectRows}
               onChange={onProjectRowsChange}
             />
             <Button type="button" className="gap-2" onClick={onAddProject}>
               <InterfaceIcon name="plus" data-icon="inline-start" />
-              Añadir proyecto
+              {msg("Add project")}
             </Button>
           </div>
         </div>
@@ -605,8 +617,8 @@ export function HomeDashboard({
             rows={projectRows}
             label={
               overview
-                ? "Proyectos de todos los espacios"
-                : "Proyectos de este espacio"
+                ? msg("Projects in all workspaces")
+                : msg("Projects in this workspace")
             }
           >
             {projects.map((project) => {
@@ -635,11 +647,13 @@ export function HomeDashboard({
             <div>
               <h3>
                 {overview
-                  ? "Aún no hay proyectos"
-                  : "Aún no hay proyectos en este espacio"}
+                  ? msg("No projects yet")
+                  : msg("No projects in this workspace yet")}
               </h3>
               <p>
-                Cuando crees un proyecto, aparecerá aquí junto a sus tareas.
+                {msg(
+                  "When you create a project, it will appear here with its tasks.",
+                )}
               </p>
             </div>
           </div>
@@ -652,8 +666,8 @@ export function HomeDashboard({
       >
         <div className="dashboard-section-heading">
           <div>
-            <p className="dashboard-eyebrow">TU VISTA, A TU RITMO</p>
-            <h2 id="personal-panel-title">Tu panel personal</h2>
+            <p className="dashboard-eyebrow">{msg("YOUR VIEW, YOUR PACE")}</p>
+            <h2 id="personal-panel-title">{msg("Your personal dashboard")}</h2>
           </div>
           <button
             type="button"
@@ -662,7 +676,7 @@ export function HomeDashboard({
             onClick={() => setCustomizing(true)}
           >
             <InterfaceIcon name="brush" />
-            Personalizar
+            {msg("Customize")}
           </button>
           {customizing && (
             <WidgetOrderDialog
@@ -677,7 +691,7 @@ export function HomeDashboard({
               <div key={widget}>
                 {widget === "today" && (
                   <TaskWidget
-                    title="Tareas para hoy"
+                    title={msg("Tasks for today")}
                     items={todayItems}
                     now={now}
                     inbox="today"
@@ -688,7 +702,7 @@ export function HomeDashboard({
                 )}
                 {widget === "in-progress" && (
                   <TaskWidget
-                    title="En curso"
+                    title={msg("In progress")}
                     items={items}
                     now={now}
                     inbox="in-progress"
@@ -716,8 +730,7 @@ export function HomeDashboard({
         ) : (
           <div className="dashboard-empty-widgets">
             <p>
-              Tu panel está vacío. Añade un módulo para empezar a
-              personalizarlo.
+              {msg("Your dashboard is empty. Add a module to get started.")}
             </p>
             <Button
               type="button"
@@ -726,7 +739,7 @@ export function HomeDashboard({
                 panelPreferences.save({ dashboardWidgets: ["today"] })
               }
             >
-              Añadir tareas para hoy
+              {msg("Add tasks for today")}
             </Button>
           </div>
         )}

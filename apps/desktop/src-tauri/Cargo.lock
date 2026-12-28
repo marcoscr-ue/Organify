@@ -2553,7 +2553,7 @@ dependencies = [
 
 [[package]]
 name = "organify"
-version = "0.23.2"
+version = "0.25.0"
 dependencies = [
  "reqwest",
  "rustls",

@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useState } from "react";
 import {
   columnIcons,
@@ -12,15 +13,20 @@ import { InterfaceIcon } from "./interface-icon";
 import { BoardDialog, TagPicker, type TagProps } from "./task-tags";
 import { statusLabels } from "./task-controls";
 
+export function columnName(c: BoardColumn) {
+  return defaultColumns.some((d) => d.id === c.id && d.name === c.name)
+    ? statusLabels[c.status]
+    : c.name;
+}
 const iconNames = {
-  dot: "Punto",
-  clock: "Reloj",
-  inbox: "Bandeja",
-  flame: "Llama",
-  check: "Hecha",
-  calendar: "Calendario",
-  sparkles: "Ideas",
-  brush: "Diseño",
+  dot: msg("Dot"),
+  clock: msg("Clock"),
+  inbox: msg("Inbox"),
+  flame: msg("Flame"),
+  check: msg("Done"),
+  calendar: msg("Calendar"),
+  sparkles: msg("Ideas"),
+  brush: msg("Design"),
 };
 export function ColumnIcon({ column }: { column: BoardColumn }) {
   return (
@@ -48,14 +54,16 @@ export function ColumnEditor({
   saved: (id: Id) => void;
 }) {
   const [draft, set] = useState<BoardColumn>(
-    column ?? {
-      id: "",
-      name: "",
-      color: "#8c63d5",
-      order: "",
-      status: "doing",
-      icon: "dot",
-    },
+    column
+      ? { ...column, name: columnName(column) }
+      : {
+          id: "",
+          name: "",
+          color: "#8c63d5",
+          order: "",
+          status: "doing",
+          icon: "dot",
+        },
   );
   const [position, setPosition] = useState(
     column
@@ -79,7 +87,14 @@ export function ColumnEditor({
       else {
         const id = await store.saveColumn(
           projectId,
-          { ...draft, id: column?.id },
+          {
+            ...draft,
+            name:
+              column && draft.name === columnName(column)
+                ? column.name
+                : draft.name,
+            id: column?.id,
+          },
           position,
         );
         if (!draft.archived && (!column || column.archived)) saved(id);
@@ -87,7 +102,7 @@ export function ColumnEditor({
       close();
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "No se pudo guardar la columna.",
+        e instanceof Error ? e.message : msg("Could not save the column."),
       );
       setBusy(false);
     }
@@ -96,10 +111,10 @@ export function ColumnEditor({
     <BoardDialog
       title={
         removing
-          ? "Eliminar columna"
+          ? msg("Delete column")
           : column
-            ? "Editar columna"
-            : "Nueva columna"
+            ? msg("Edit column")
+            : msg("New column")
       }
       close={() => {
         if (!busy) close();
@@ -114,9 +129,13 @@ export function ColumnEditor({
       >
         {removing ? (
           <>
-            <p>Las tareas de «{column?.name}» se conservarán.</p>
+            <p>
+              {msg("Tasks in “")}
+              {column && columnName(column)}
+              {msg("” will be kept.")}
+            </p>
             <label className="grid gap-1">
-              Trasladar a
+              {msg("Transfer to")}
               <select
                 className="field"
                 value={destination}
@@ -126,7 +145,7 @@ export function ColumnEditor({
                   .filter((c) => c !== column && !c.archived)
                   .map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {columnName(c)}
                     </option>
                   ))}
               </select>
@@ -136,7 +155,7 @@ export function ColumnEditor({
           <>
             <div className="flex items-end gap-3">
               <label className="grid min-w-0 flex-1 gap-1">
-                Nombre
+                {msg("Name")}
                 <input
                   className="field min-w-0"
                   autoFocus
@@ -147,7 +166,7 @@ export function ColumnEditor({
                 />
               </label>
               <label className="grid gap-1">
-                Color
+                {msg("Color")}
                 <input
                   type="color"
                   className="h-10 w-14 rounded-lg border border-line p-1"
@@ -173,7 +192,7 @@ export function ColumnEditor({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <label className="grid gap-1">
-                Estado
+                {msg("Status")}
                 <select
                   className="field min-w-0"
                   disabled={standard}
@@ -193,7 +212,7 @@ export function ColumnEditor({
                 </select>
               </label>
               <label className="grid gap-1">
-                Posición
+                {msg("Position")}
                 <select
                   className="field"
                   value={position}
@@ -210,7 +229,7 @@ export function ColumnEditor({
                 </select>
               </label>
               <label className="grid gap-1">
-                Orden
+                {msg("Order")}
                 <select
                   className="field min-w-0"
                   value={draft.sort ?? ""}
@@ -222,19 +241,19 @@ export function ColumnEditor({
                     })
                   }
                 >
-                  <option value="">Del tablero</option>
-                  <option value="date">Fecha</option>
-                  <option value="name">Nombre</option>
+                  <option value="">{msg("Board order")}</option>
+                  <option value="date">{msg("Date")}</option>
+                  <option value="name">{msg("Name")}</option>
                 </select>
               </label>
               <label className="grid gap-1">
-                Límite de tareas
+                {msg("Task limit")}
                 <input
                   type="number"
                   className="field min-w-0"
                   min={1}
                   max={999}
-                  placeholder="Sin límite"
+                  placeholder={msg("No limit")}
                   value={draft.limit ?? ""}
                   onChange={(e) =>
                     set({
@@ -254,19 +273,25 @@ export function ColumnEditor({
                     set({ ...draft, archived: e.target.checked })
                   }
                 />
-                Archivar columna
+                {msg("Archive column")}
               </label>
             )}
             <p className="text-xs text-muted">
               {draft.archived
-                ? "Las tareas se mostrarán en su estado de origen hasta que restaures la columna."
+                ? msg(
+                    "Tasks will appear under their original status until you restore the column.",
+                  )
                 : column && column.status !== draft.status
-                  ? "Al guardar se actualizará el estado de todas las tareas de la columna."
+                  ? msg(
+                      "Saving will update the status of every task in this column.",
+                    )
                   : standard
-                    ? "Esta columna recoge las tareas de su estado sin columna personalizada."
-                    : "Al mover una tarea aquí, su estado será «" +
+                    ? msg(
+                        "This column contains tasks of this status without a custom column.",
+                      )
+                    : msg("Tasks moved here will be marked “") +
                       statusLabels[draft.status] +
-                      "» en todas las vistas."}
+                      msg("” in all views.")}
             </p>
           </>
         )}
@@ -282,7 +307,7 @@ export function ColumnEditor({
               className="nav-link mr-auto text-danger"
               onClick={() => setRemoving(true)}
             >
-              Eliminar
+              {msg("Delete")}
             </button>
           )}
           <button
@@ -291,13 +316,13 @@ export function ColumnEditor({
             onClick={close}
             disabled={busy}
           >
-            Cancelar
+            {msg("Cancel")}
           </button>
           <Button
             type="submit"
             disabled={busy || (!removing && !draft.name.trim())}
           >
-            {removing ? "Eliminar columna" : "Guardar"}
+            {removing ? msg("Delete column") : msg("Save")}
           </Button>
         </div>
       </form>
@@ -348,7 +373,7 @@ export function CardActions({
     >
       <div className="grid gap-4">
         <label className="grid gap-1 text-sm">
-          Mover a
+          {msg("Move to")}
           <select
             className="field"
             value={dest ?? current}
@@ -356,7 +381,7 @@ export function CardActions({
           >
             {columns.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {columnName(c)}
               </option>
             ))}
           </select>
@@ -371,7 +396,7 @@ export function CardActions({
             }}
           >
             <InterfaceIcon name="edit" />
-            Editar
+            {msg("Edit")}
           </button>
           <button
             className="nav-link flex items-center gap-2"
@@ -381,7 +406,7 @@ export function CardActions({
             }}
           >
             <InterfaceIcon name="copy" />
-            Duplicar
+            {msg("Duplicate")}
           </button>
           {moveWorkspace && (
             <button
@@ -392,7 +417,7 @@ export function CardActions({
               }}
             >
               <InterfaceIcon name="move" />
-              Mover a otro espacio
+              {msg("Move to another workspace")}
             </button>
           )}
           <button
@@ -403,21 +428,22 @@ export function CardActions({
             }}
           >
             <InterfaceIcon name="trash" />
-            Eliminar
+            {msg("Delete")}
           </button>
         </div>
         {failed && (
           <p role="alert" className="text-sm text-danger">
-            No se pudo guardar. Revisa si la tarea y la columna siguen
-            disponibles.
+            {msg(
+              "Could not save. Check that the task and column are still available.",
+            )}
           </p>
         )}
         <div className="flex justify-end gap-2">
           <button className="nav-link" disabled={busy} onClick={close}>
-            Cancelar
+            {msg("Cancel")}
           </button>
           <Button onClick={save} disabled={busy}>
-            Guardar
+            {msg("Save")}
           </Button>
         </div>
       </div>

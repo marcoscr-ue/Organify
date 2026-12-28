@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { Dialog } from "@/components/ui/dialog";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -110,7 +111,7 @@ export function ProjectNavigation({
         <button
           ref={trigger}
           type="button"
-          aria-label={`Opciones de ${project.name}`}
+          aria-label={msg("Options for {0}", project.name)}
           aria-expanded={menuOpen}
           aria-controls={menuId}
           className="nav-link grid size-11 shrink-0 place-items-center p-0 md:size-8 md:[@media(hover:hover)]:opacity-0 group-hover/project:opacity-100 group-focus-within/project:opacity-100 aria-expanded:opacity-100"
@@ -138,14 +139,14 @@ export function ProjectNavigation({
           aria-keyshortcuts="R"
           onClick={() => choose("rename")}
         >
-          Renombrar <kbd className="text-muted">R</kbd>
+          {msg("Rename")} <kbd className="text-muted">R</kbd>
         </button>
         <button
           type="button"
           className="nav-link w-full"
           onClick={() => choose("customize")}
         >
-          Personalizar
+          {msg("Customize")}
         </button>
         <button
           type="button"
@@ -155,7 +156,7 @@ export function ProjectNavigation({
             remove();
           }}
         >
-          Borrar proyecto
+          {msg("Delete project")}
         </button>
       </div>
       {action && (
@@ -215,9 +216,7 @@ export function ProjectDialog({
       dismiss();
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : "No se pudo guardar el proyecto.",
+        cause instanceof Error ? cause.message : msg("Could not save project."),
       );
       setSaving(false);
     }
@@ -235,7 +234,9 @@ export function ProjectDialog({
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 id={titleId} className="min-w-0 break-words text-lg font-semibold">
-          {renaming ? "Renombrar proyecto" : `Personalizar «${project.name}»`}
+          {renaming
+            ? msg("Rename project")
+            : msg("Customize “{0}”", project.name)}
         </h2>
         <CloseDialogButton onClick={dismiss} disabled={saving} />
       </div>
@@ -255,7 +256,7 @@ export function ProjectDialog({
       >
         {renaming ? (
           <label className="grid gap-1 text-sm">
-            Nombre del proyecto
+            {msg("Project name")}
             <input
               autoFocus
               required
@@ -275,7 +276,7 @@ export function ProjectDialog({
               value={color ?? "#315abb"}
               onChange={(event) => setColor(event.target.value)}
             />
-            Color del proyecto
+            {msg("Project color")}
           </label>
         )}
         {!renaming && (
@@ -298,10 +299,10 @@ export function ProjectDialog({
             disabled={saving}
             onClick={dismiss}
           >
-            Cancelar
+            {msg("Cancel")}
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving ? "Guardando…" : "Guardar"}
+            {saving ? msg("Saving…") : msg("Save")}
           </Button>
           {!renaming && color && (
             <button
@@ -310,7 +311,7 @@ export function ProjectDialog({
               disabled={saving}
               onClick={() => setColor(undefined)}
             >
-              Quitar color
+              {msg("Remove color")}
             </button>
           )}
         </div>

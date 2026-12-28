@@ -1,9 +1,25 @@
 const CACHE_PREFIX = "organify-shell-";
-const CACHE = CACHE_PREFIX + "__BUILD_ID__";
+const CACHE = CACHE_PREFIX + "i18n-__BUILD_ID__";
 const FILES = JSON.parse("__BUILD_FILES__");
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
+  event.waitUntil(
+    (async () => {
+      // Stage Spanish only for upgrades from the pre-0.25 offline shell.
+      const previous = (await caches.keys()).some((key) =>
+        /^organify-shell-[a-f0-9]{16}$/.test(key),
+      );
+      const cache = await caches.open(CACHE);
+      await cache.addAll(FILES);
+      if (previous) {
+        const migration = await caches.open("organify-language-migration");
+        await migration.addAll([
+          "./catalog/v1/index.json",
+          "./catalog/v1/es.json",
+        ]);
+      }
+    })(),
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -60,7 +76,7 @@ self.addEventListener("message", (event) => {
 });
 
 const REMINDER_TITLE = "Organify";
-const REMINDER_BODY = "Tienes un recordatorio de Organify.";
+const REMINDER_BODY = "You have an Organify reminder.";
 const DELIVERED_CACHE = "organify-push-delivered";
 
 function readPush(event) {
@@ -94,11 +110,17 @@ self.addEventListener("push", (event) => {
         );
       }
       // iOS exige mostrar una notificación por cada push recibido.
+      const language = await caches
+        .match(new URL("reminder-language", self.registration.scope), {
+          cacheName: "organify-notification-language",
+        })
+        .then((response) => response?.json())
+        .catch(() => undefined);
       await self.registration.showNotification(REMINDER_TITLE, {
-        body: REMINDER_BODY,
+        body: language?.body ?? REMINDER_BODY,
         tag: "organify-reminder:" + (reminder ?? "push"),
         icon: "./icon-192.png",
-        lang: "es",
+        lang: language?.lang ?? "en",
         data: { reminder },
       });
       for (const client of await windowClients()) {

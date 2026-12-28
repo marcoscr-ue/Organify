@@ -1,3 +1,4 @@
+import "./test-spanish";
 import { afterEach, expect, it, vi } from "vitest";
 import { createOpCodec, createWorkspaceSecret } from "@organify/crypto";
 import { createSyncClient } from "@organify/sync";

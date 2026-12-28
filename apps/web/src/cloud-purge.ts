@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import {
   compareOps,
   mergeOp,
@@ -48,7 +49,7 @@ export async function devicePanel(
     !Number.isSafeInteger(data.days) ||
     !/^\d+$/.test(data.through)
   )
-    throw new Error("Registro no disponible.");
+    throw new Error(msg("Registry unavailable."));
   return data;
 }
 
@@ -134,7 +135,9 @@ export async function projectPurge(
     if (related.some((row) => BigInt(row.cursor) > BigInt(info.through)))
       continue;
     const name = states.get("project:" + id)?.fields.name?.value;
-    names.push(typeof name === "string" ? name : "Proyecto " + id.slice(-8));
+    names.push(
+      typeof name === "string" ? name : msg("Project ") + id.slice(-8),
+    );
     for (const key of entities) keys.push(key);
     for (const row of related) {
       discard.push(row.cursor);
@@ -160,7 +163,7 @@ export async function projectPurge(
     ciphertext: await codec.seal(op),
   };
   if (JSON.stringify(await codec.open(receipt)) !== JSON.stringify(op))
-    throw new Error("No se pudo verificar el comprobante.");
+    throw new Error(msg("Could not verify the receipt."));
   return {
     names,
     bytes,

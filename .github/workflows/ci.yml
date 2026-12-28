@@ -11,6 +11,8 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Validar y generar el catálogo de Cloudflare Pages
+        run: node catalog/build.mjs
       - run: corepack enable
       - run: pnpm install ${{ hashFiles('pnpm-lock.yaml') != '' && '--frozen-lockfile' || '--no-frozen-lockfile' }}
       - run: pnpm format:check

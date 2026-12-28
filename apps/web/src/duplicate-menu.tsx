@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { Dropdown } from "@/components/ui/dropdown";
 import { InterfaceIcon } from "./interface-icon";
 
@@ -18,7 +19,7 @@ export function DuplicateMenu({
     <Dropdown className={className}>
       <summary
         className="nav-link disclosure-trigger grid size-9 place-items-center p-0"
-        aria-label={`Opciones de ${name}`}
+        aria-label={msg("Options for {0}", name)}
       >
         <InterfaceIcon name="more" className="size-5" />
       </summary>

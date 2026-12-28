@@ -1,3 +1,4 @@
+import { msg, locale } from "./i18n";
 import {
   eventOccurrences,
   type CalendarEvent,
@@ -8,11 +9,11 @@ import { calendarZone, matchesTaskInbox } from "./calendar-schedule";
 import { InterfaceIcon } from "./interface-icon";
 import type { Overview } from "./workspace-overview";
 
-const dateFormat = new Intl.DateTimeFormat("es-ES", {
+const dateFormat = new Intl.DateTimeFormat(locale, {
   day: "numeric",
   month: "short",
 });
-const timeFormat = new Intl.DateTimeFormat("es-ES", {
+const timeFormat = new Intl.DateTimeFormat(locale, {
   hour: "2-digit",
   minute: "2-digit",
   timeZone: calendarZone,
@@ -51,9 +52,9 @@ export function TaskWidget({
         <div className="min-w-0">
           <h3>{title}</h3>
           <p>
-            {total} {total === 1 ? "tarea" : "tareas"}
+            {total} {total === 1 ? msg("task") : msg("tasks")}
             {total > matching.length &&
-              ` · ${matching.length} ${matching.length === 1 ? "pendiente" : "pendientes"}`}
+              ` · ${matching.length} ${matching.length === 1 ? msg("pending") : msg("pending tasks")}`}
           </p>
         </div>
       </div>
@@ -89,13 +90,13 @@ export function TaskWidget({
         <p className="dashboard-widget-empty">
           {inbox === "today"
             ? total
-              ? "Todas las tareas de hoy están completadas."
-              : "No hay tareas para hoy."
-            : "No hay tareas en curso ahora."}
+              ? msg("All tasks for today are complete.")
+              : msg("No tasks for today.")
+            : msg("No tasks in progress right now.")}
         </p>
       )}
       <button type="button" className="dashboard-widget-link" onClick={onOpen}>
-        Ver tareas{" "}
+        {msg("View tasks")}{" "}
         <InterfaceIcon name="chevron" className="size-3.5 -rotate-90" />
       </button>
     </article>
@@ -134,10 +135,10 @@ export function AgendaWidget({
           <InterfaceIcon name="calendar" />
         </div>
         <div className="min-w-0">
-          <h3>Agenda</h3>
+          <h3>{msg("Agenda")}</h3>
           <p>
-            Próximos 14 días · {upcoming.length}{" "}
-            {upcoming.length === 1 ? "evento" : "eventos"}
+            {msg("Next 14 days ·")} {upcoming.length}{" "}
+            {upcoming.length === 1 ? msg("event") : msg("events")}
           </p>
         </div>
       </div>
@@ -177,12 +178,10 @@ export function AgendaWidget({
           ))}
         </ul>
       ) : (
-        <p className="dashboard-widget-empty">
-          Todavía no hay eventos en la agenda.
-        </p>
+        <p className="dashboard-widget-empty">{msg("No upcoming events.")}</p>
       )}
       <button type="button" className="dashboard-widget-link" onClick={onOpen}>
-        Abrir agenda{" "}
+        {msg("Open agenda")}{" "}
         <InterfaceIcon name="chevron" className="size-3.5 -rotate-90" />
       </button>
     </article>

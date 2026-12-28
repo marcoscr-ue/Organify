@@ -3,3 +3,4 @@ dist/
 coverage/
 pnpm-lock.yaml
 docs/PROYECTO.md
+apps/web/public/catalog/

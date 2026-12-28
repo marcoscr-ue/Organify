@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { appearanceChanges, type Appearance } from "@organify/core";
 import type { TaskRepositories } from "@organify/storage";
@@ -57,7 +58,7 @@ export function WorkspaceAppearanceDialog({
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 id={titleId} className="min-w-0 break-words text-lg font-semibold">
-          Personalizar «{name}»
+          {msg("Customize “{0}”", name)}
         </h2>
         <CloseDialogButton onClick={close} disabled={saving} />
       </div>
@@ -75,7 +76,7 @@ export function WorkspaceAppearanceDialog({
             setError(
               cause instanceof Error
                 ? cause.message
-                : "No se pudo guardar el espacio.",
+                : msg("Could not save workspace."),
             );
             setSaving(false);
           }
@@ -99,10 +100,10 @@ export function WorkspaceAppearanceDialog({
             disabled={saving}
             onClick={close}
           >
-            Cancelar
+            {msg("Cancel")}
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving ? "Guardando…" : "Guardar"}
+            {saving ? msg("Saving…") : msg("Save")}
           </Button>
         </div>
       </form>

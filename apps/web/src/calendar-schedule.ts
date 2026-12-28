@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import {
   matchesInbox,
   taskDuration,
@@ -11,10 +12,10 @@ export const calendarZone =
   Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 export const repeatOptions = [
-  { value: "", label: "Sin repetición" },
-  { value: "FREQ=DAILY", label: "Cada día" },
-  { value: "FREQ=WEEKLY", label: "Cada semana" },
-  { value: "FREQ=MONTHLY", label: "Cada mes" },
+  { value: "", label: msg("Does not repeat") },
+  { value: "FREQ=DAILY", label: msg("Daily") },
+  { value: "FREQ=WEEKLY", label: msg("Weekly") },
+  { value: "FREQ=MONTHLY", label: msg("Monthly") },
 ];
 
 export function localStamp(date: Date): string {

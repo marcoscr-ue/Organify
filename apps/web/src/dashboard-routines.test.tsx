@@ -1,3 +1,4 @@
+import "./test-spanish";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import type { Routine } from "@organify/core";

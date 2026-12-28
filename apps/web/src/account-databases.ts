@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { createTaskRepositories } from "@organify/storage";
 
 export const legacyDatabase = "organify";
@@ -72,7 +73,7 @@ export async function openAccountDatabase(projectUrl: string, userId: string) {
   const database = accountDatabase(projectUrl, userId);
   const { sync: store } = personalRepositoriesFor(database);
   if (!(await store.tryBind(userId, projectUrl)))
-    throw new Error("La base local de esta cuenta no se pudo abrir.");
+    throw new Error(msg("Could not open the local database for this account."));
   return { database, store };
 }
 

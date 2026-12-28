@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useState, useMemo } from "react";
 import type { Item } from "@organify/core";
 import { BoardDialog } from "./task-tags";
@@ -34,7 +35,7 @@ export function MoveTaskDialog({
   const snapshot = destination && data.get(destination.repositories);
   return (
     <BoardDialog
-      title="Mover a otro espacio"
+      title={msg("Move to another workspace")}
       close={() => {
         if (!busy) close();
       }}
@@ -52,7 +53,7 @@ export function MoveTaskDialog({
             setError(
               cause instanceof Error
                 ? cause.message
-                : "No se pudo mover la tarea.",
+                : msg("Could not move task."),
             );
             setBusy(false);
           }
@@ -62,7 +63,7 @@ export function MoveTaskDialog({
           <strong>{item.title}</strong> · {source.name}
         </p>
         <label className="grid gap-1">
-          Espacio de destino
+          {msg("Destination workspace")}
           <select
             className="field min-w-0"
             required
@@ -74,7 +75,7 @@ export function MoveTaskDialog({
               setError("");
             }}
           >
-            <option value="">Elige otro espacio</option>
+            <option value="">{msg("Choose another workspace")}</option>
             {destinations
               .filter((d) => d.id !== source.id)
               .map((d) => (
@@ -86,13 +87,13 @@ export function MoveTaskDialog({
         </label>
         {snapshot === null && (
           <p role="alert" className="text-danger">
-            No se pudo leer el destino.
+            {msg("Could not read destination.")}
           </p>
         )}
         {snapshot && snapshot.projects.length > 0 && (
           <fieldset disabled={busy} className="grid min-w-0 gap-1">
             <label>
-              Proyecto de destino
+              {msg("Destination project")}
               <ProjectSelect
                 value={project}
                 projects={snapshot.projects}
@@ -102,15 +103,17 @@ export function MoveTaskDialog({
           </fieldset>
         )}
         <p className="text-muted">
-          Se eliminará de «{source.name}» cuando la nube confirme el traslado.
-          Sin conexión quedará pendiente en este dispositivo. Se conservan las
-          notas, fechas, estado y etiquetas. La columna personalizada y los
-          recordatorios locales no se trasladan.
+          {msg("This will remove it from “")}
+          {source.name}
+          {msg(
+            "” once the cloud confirms the move. Offline moves remain pending on this device. Notes, dates, status and labels are preserved. Custom columns and local reminders don't transfer.",
+          )}
         </p>
         {destination?.shared && (
           <p className="rounded-lg bg-tint p-3 text-accent-ink">
-            Los miembros de «{destination.name}» podrán ver la tarea y sus
-            notas.
+            {msg("Members of “")}
+            {destination.name}
+            {msg("” will see the task and its notes.")}
           </p>
         )}
         {error && (
@@ -125,10 +128,10 @@ export function MoveTaskDialog({
             disabled={busy}
             onClick={close}
           >
-            Cancelar
+            {msg("Cancel")}
           </button>
           <Button type="submit" disabled={!snapshot || busy}>
-            {busy ? "Moviendo…" : "Mover tarea"}
+            {busy ? msg("Moving…") : msg("Move task")}
           </Button>
         </div>
       </form>
