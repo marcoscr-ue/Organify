@@ -16,6 +16,15 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    version: "0.25.0",
+    date: "2026-12-28",
+    changes: [
+      introduced(
+        "Choose English or download Spanish from the globe in the toolbar. Installed languages work offline.",
+      ),
+    ],
+  },
+  {
     version: "0.24.0",
     date: "2026-12-28",
     changes: [

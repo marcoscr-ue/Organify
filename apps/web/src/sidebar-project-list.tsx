@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useId, useState } from "react";
 import type { Project } from "@organify/core";
 import { InterfaceIcon } from "./interface-icon";
@@ -35,7 +36,7 @@ export function SidebarProjectList({
   const { visible, remaining } = compactProjects(projects, limit, activeId);
   return (
     <nav
-      aria-label={toggle ? `Proyectos de ${group.name}` : "Proyectos"}
+      aria-label={toggle ? msg("Projects in {0}", group.name) : msg("Projects")}
       className="grid min-w-0 gap-1"
     >
       {toggle && (
@@ -97,7 +98,9 @@ export function SidebarProjectList({
           aria-controls={listId}
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? "Mostrar menos" : `Mostrar más (${remaining.length})`}
+          {expanded
+            ? msg("Show less")
+            : msg("Show more ({0})", remaining.length)}
         </button>
       )}
     </nav>

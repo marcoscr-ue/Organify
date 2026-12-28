@@ -1,3 +1,4 @@
+import { msg, locale } from "./i18n";
 import FullCalendar from "@fullcalendar/react";
 import { useRef } from "react";
 import type { EventInput } from "@fullcalendar/core";
@@ -35,10 +36,10 @@ import {
 
 const plugins = [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin];
 const views = {
-  timeGridDay: "Día",
-  timeGridWeek: "Semana",
-  dayGridMonth: "Mes",
-  listWeek: "Agenda",
+  timeGridDay: msg("Day"),
+  timeGridWeek: msg("Week"),
+  dayGridMonth: msg("Month"),
+  listWeek: msg("Agenda"),
 };
 
 export type CalendarPosition = { view: string; date: string };
@@ -99,13 +100,13 @@ export function CalendarView({
   });
   return (
     <section
-      aria-label="Calendario de tareas y eventos"
+      aria-label={msg("Task and event calendar")}
       className={`organify-calendar min-w-0 overflow-x-auto rounded-lg border border-line p-2 sm:p-3 ${expanded ? "h-full" : ""}`}
     >
       <FullCalendar
         ref={calendar}
         plugins={plugins}
-        locale={es}
+        locale={locale === "es" ? es : locale}
         timeZone="local"
         initialView={
           position && Object.hasOwn(views, position.view)
@@ -185,7 +186,7 @@ export function CalendarView({
             fail(
               error instanceof Error
                 ? error
-                : new Error("No se pudieron cargar las recurrencias."),
+                : new Error(msg("Could not load recurrences.")),
             );
           }
         }}

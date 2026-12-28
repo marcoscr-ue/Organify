@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { SettingsSwitch } from "./settings-switch";
 import { InterfaceIcon } from "./interface-icon";
@@ -105,10 +106,10 @@ export function DataTransferSettings({
     if (!series.has(id)) series.set(id, { ...event, id });
   }
   const options = [
-    { type: "tasks", heading: "Tareas", entries: snapshot?.items ?? [] },
+    { type: "tasks", heading: msg("Tasks"), entries: snapshot?.items ?? [] },
     {
       type: "routines",
-      heading: "Rutinas",
+      heading: msg("Routines"),
       entries: (snapshot?.routines ?? []).map(({ id, name, projectId }) => ({
         id,
         title: name,
@@ -117,7 +118,7 @@ export function DataTransferSettings({
     },
     {
       type: "events",
-      heading: "Eventos y series",
+      heading: msg("Events and series"),
       entries: [...series.values()],
     },
   ] as const;
@@ -164,7 +165,7 @@ export function DataTransferSettings({
       if (outcome !== "cancelled")
         setExportResult({
           text:
-            outcome === "saved" ? "Archivo guardado." : "Descarga iniciada.",
+            outcome === "saved" ? msg("File saved.") : msg("Download started."),
         });
     } catch (error) {
       setExportResult({
@@ -172,7 +173,7 @@ export function DataTransferSettings({
         text:
           error instanceof Error
             ? error.message
-            : "No se pudo exportar el archivo.",
+            : msg("Could not export file."),
       });
     } finally {
       setBusy(undefined);
@@ -191,9 +192,7 @@ export function DataTransferSettings({
       setImportResult({
         error: true,
         text:
-          error instanceof Error
-            ? error.message
-            : "No se pudo leer el archivo.",
+          error instanceof Error ? error.message : msg("Could not read file."),
       });
     } finally {
       setBusy(undefined);
@@ -208,12 +207,12 @@ export function DataTransferSettings({
       await destination.repositories.transfer.import(file.data);
       setFile(undefined);
       setImportResult({
-        text: `Importación completada en «${destination.name}».`,
+        text: msg("Import completed in “{0}”.", destination.name),
       });
     } catch {
       setImportResult({
         error: true,
-        text: "No se pudo completar la importación. Puedes volver a intentarlo.",
+        text: msg("Could not finish importing. You can try again."),
       });
     } finally {
       setBusy(undefined);
@@ -223,20 +222,20 @@ export function DataTransferSettings({
   return (
     <div className="grid gap-5">
       <SettingsSwitch
-        label="Operación con archivos"
+        label={msg("File operation")}
         value={mode}
         change={setMode}
         disabled={!!busy}
         options={[
-          { id: "export", label: "Exportar", icon: "up" },
-          { id: "import", label: "Importar", icon: "down" },
+          { id: "export", label: msg("Export"), icon: "up" },
+          { id: "import", label: msg("Import"), icon: "down" },
         ]}
       />
       {mode === "export" ? (
         <section className="grid min-w-0 gap-4 text-sm">
           <div className="grid min-w-0 gap-3 md:grid-cols-2">
             <label className="grid min-w-0 gap-1">
-              Espacio de origen
+              {msg("Source workspace")}
               <select
                 className="field min-w-0"
                 value={source.id === sourceId ? sourceId : ""}
@@ -250,7 +249,7 @@ export function DataTransferSettings({
                 }}
               >
                 {source.id !== sourceId && (
-                  <option value="">Elige un espacio</option>
+                  <option value="">{msg("Choose a workspace")}</option>
                 )}
                 {destinations.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -260,7 +259,7 @@ export function DataTransferSettings({
               </select>
             </label>
             <div className="grid gap-1 text-sm">
-              <label htmlFor={`${fieldId}-scope`}>Contenido</label>
+              <label htmlFor={`${fieldId}-scope`}>{msg("Contents")}</label>
               <select
                 id={`${fieldId}-scope`}
                 className="field min-w-0"
@@ -271,39 +270,40 @@ export function DataTransferSettings({
                   setExportResult(undefined);
                 }}
               >
-                <option value="workspace">Espacio completo</option>
+                <option value="workspace">{msg("Entire workspace")}</option>
                 <option value="project" disabled={!projects.length}>
-                  Un proyecto y su contenido
+                  {msg("One project and its contents")}
                 </option>
-                <option value="selection">Elegir elementos</option>
+                <option value="selection">{msg("Choose items")}</option>
               </select>
             </div>
           </div>
           {snapshot === null && (
             <p role="alert" className="text-danger">
-              No se pudo leer el espacio.
+              {msg("Could not read workspace.")}
             </p>
           )}
           {kind === "workspace" && snapshot && source.id === sourceId && (
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-              {[{ heading: "Proyectos", entries: projects }, ...options].map(
-                ({ heading, entries }) => (
-                  <div
-                    key={heading}
-                    className="rounded-lg border border-line p-3"
-                  >
-                    <strong className="block text-lg tabular-nums">
-                      {entries.length}
-                    </strong>
-                    <span className="text-xs text-muted">{heading}</span>
-                  </div>
-                ),
-              )}
+              {[
+                { heading: msg("Projects"), entries: projects },
+                ...options,
+              ].map(({ heading, entries }) => (
+                <div
+                  key={heading}
+                  className="rounded-lg border border-line p-3"
+                >
+                  <strong className="block text-lg tabular-nums">
+                    {entries.length}
+                  </strong>
+                  <span className="text-xs text-muted">{heading}</span>
+                </div>
+              ))}
             </div>
           )}
           {kind === "project" && (
             <div className="grid gap-1 text-sm">
-              <label htmlFor={`${fieldId}-project`}>Proyecto</label>
+              <label htmlFor={`${fieldId}-project`}>{msg("Project")}</label>
               <select
                 id={`${fieldId}-project`}
                 className="field min-w-0"
@@ -313,7 +313,7 @@ export function DataTransferSettings({
                   setProjectChoice(event.currentTarget.value)
                 }
               >
-                <option value="">Elige un proyecto</option>
+                <option value="">{msg("Choose a project")}</option>
                 {projects.map(({ id, name }) => (
                   <option key={id} value={id}>
                     {name}
@@ -325,11 +325,11 @@ export function DataTransferSettings({
           {kind === "selection" && (
             <div className="grid gap-2">
               <p className="text-sm text-muted">
-                La selección incluye los proyectos vinculados.
+                {msg("Selection includes linked projects.")}
               </p>
               <div className="flex items-center justify-between gap-2 text-xs">
                 <strong>
-                  {Object.values(selection).flat().length} seleccionados
+                  {Object.values(selection).flat().length} {msg("selected")}
                 </strong>
                 <button
                   type="button"
@@ -339,7 +339,7 @@ export function DataTransferSettings({
                     setSelection({ tasks: [], routines: [], events: [] })
                   }
                 >
-                  Limpiar selección
+                  {msg("Clear selection")}
                 </button>
               </div>
               <div className="max-h-52 space-y-3 overflow-y-auto rounded-md border border-line p-2.5">
@@ -387,15 +387,16 @@ export function DataTransferSettings({
                 )}
                 {options.every(({ entries }) => !entries.length) && (
                   <p className="text-sm text-muted">
-                    No hay elementos para elegir.
+                    {msg("No items to choose from.")}
                   </p>
                 )}
               </div>
             </div>
           )}
           <p className="rounded-lg bg-panel p-3 text-xs text-muted">
-            El archivo JSON se guarda en texto legible. Cualquiera que tenga
-            acceso al archivo podrá leer sus datos.
+            {msg(
+              "The JSON file is saved in plain text. Anyone with access to the file can read its data.",
+            )}
           </p>
           <Button
             type="button"
@@ -406,7 +407,7 @@ export function DataTransferSettings({
             onClick={() => void exportFile()}
           >
             <InterfaceIcon name="up" className="mr-1.5 size-4" />
-            {busy === "export" ? "Exportando…" : "Exportar archivo"}
+            {busy === "export" ? msg("Exporting…") : msg("Export file")}
           </Button>
           {exportResult && <TransferMessage result={exportResult} />}
         </section>
@@ -417,10 +418,12 @@ export function DataTransferSettings({
               <InterfaceIcon name="down" className="size-5" />
             </span>
             <strong className="text-accent-ink">
-              {file ? "Elegir otro archivo" : "Elegir archivo de Organify"}
+              {file ? msg("Choose another file") : msg("Choose Organify file")}
             </strong>
             <span className="text-xs text-muted">
-              Selecciona un JSON para revisar su contenido antes de importarlo.
+              {msg(
+                "Select a JSON file to review its contents before importing.",
+              )}
             </span>
             <input
               type="file"
@@ -436,7 +439,7 @@ export function DataTransferSettings({
           </label>
           {busy === "read" && (
             <p role="status" className="text-sm text-muted">
-              Comprobando archivo…
+              {msg("Checking file…")}
             </p>
           )}
           {file && (
@@ -444,26 +447,29 @@ export function DataTransferSettings({
               <div className="rounded-md border border-line bg-panel p-2.5 text-sm wrap-anywhere">
                 <p className="font-medium">{file.name}</p>
                 <p className="text-muted">
-                  Origen «{file.data.workspace.name}»
+                  {msg("Source “{0}”", file.data.workspace.name)}
                 </p>
                 <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
                   <li>
-                    Proyectos <strong>{file.data.projects.length}</strong>
+                    {msg("Projects")}{" "}
+                    <strong>{file.data.projects.length}</strong>
                   </li>
                   <li>
-                    Tareas <strong>{file.data.tasks.length}</strong>
+                    {msg("Tasks")} <strong>{file.data.tasks.length}</strong>
                   </li>
                   <li>
-                    Rutinas <strong>{file.data.routines.length}</strong>
+                    {msg("Routines")}{" "}
+                    <strong>{file.data.routines.length}</strong>
                   </li>
                   <li>
-                    Eventos y series <strong>{file.data.events.length}</strong>
+                    {msg("Events and series")}{" "}
+                    <strong>{file.data.events.length}</strong>
                   </li>
                 </ul>
               </div>
               <div className="grid gap-1 text-sm">
                 <label htmlFor={`${fieldId}-destination`}>
-                  Espacio de destino
+                  {msg("Destination workspace")}
                 </label>
                 <select
                   id={`${fieldId}-destination`}
@@ -474,7 +480,9 @@ export function DataTransferSettings({
                     setDestinationId(event.currentTarget.value)
                   }
                 >
-                  {!destination && <option value="">Elige un espacio</option>}
+                  {!destination && (
+                    <option value="">{msg("Choose a workspace")}</option>
+                  )}
                   {destinations.map(({ id, name }) => (
                     <option key={id} value={id}>
                       {name}
@@ -484,13 +492,16 @@ export function DataTransferSettings({
               </div>
               <p className="text-sm text-muted">
                 {hasContent
-                  ? "Cada importación crea copias nuevas, incluso si vuelves a elegir el mismo archivo."
-                  : "El archivo no contiene elementos para importar."}
+                  ? msg(
+                      "Every import creates new copies, even if you choose the same file again.",
+                    )
+                  : msg("The file has no items to import.")}
               </p>
               {hasContent && destination?.shared && (
                 <p className="text-sm text-muted">
-                  Los miembros de «{destination.name}» podrán ver las copias
-                  cuando se sincronicen.
+                  {msg("Members of “")}
+                  {destination.name}
+                  {msg("” will see the copies after sync.")}
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
@@ -499,7 +510,7 @@ export function DataTransferSettings({
                   disabled={!destination || Boolean(busy) || !hasContent}
                   onClick={() => void importFile()}
                 >
-                  {busy === "import" ? "Importando…" : "Importar copias"}
+                  {busy === "import" ? msg("Importing…") : msg("Import copies")}
                 </Button>
                 <button
                   type="button"
@@ -510,7 +521,7 @@ export function DataTransferSettings({
                     setImportResult(undefined);
                   }}
                 >
-                  Cancelar
+                  {msg("Cancel")}
                 </button>
               </div>
             </div>

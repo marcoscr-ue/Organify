@@ -126,6 +126,7 @@ jobs:
     needs: prepare
     if: inputs.platform != 'android' && inputs.platform != 'pwa'
     env:
+      VITE_LANGUAGE_CATALOG: ${{ vars.VITE_LANGUAGE_CATALOG }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
       ORGANIFY_RELEASE_REPOSITORY: ${{ github.repository }}
@@ -177,6 +178,7 @@ jobs:
     if: inputs.platform != 'windows' && inputs.platform != 'pwa' && inputs.platform != 'pwa-windows'
     runs-on: ubuntu-latest
     env:
+      VITE_LANGUAGE_CATALOG: ${{ vars.VITE_LANGUAGE_CATALOG }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
       ORGANIFY_ANDROID_UPDATER_ENDPOINT: https://github.com/${{ github.repository }}/releases/latest/download/android.json
@@ -257,6 +259,7 @@ jobs:
     if: inputs.platform != 'windows' && inputs.platform != 'android'
     runs-on: ubuntu-latest
     env:
+      VITE_LANGUAGE_CATALOG: ${{ vars.VITE_LANGUAGE_CATALOG }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
     steps:

@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import {
   useCallback,
   useEffect,
@@ -215,7 +216,7 @@ export function useSyncSettings({
           );
         } catch {
           setMessage(
-            "La cuenta activa se conservará hasta que cierres la app.",
+            msg("The active account will be kept until you close the app."),
           );
         }
         const [saved, boundDatabase] = await Promise.all([
@@ -292,7 +293,7 @@ export function useSyncSettings({
       } catch {
         onStatus("error");
         setMessage(
-          "La configuración se conservará hasta que cierres o recargues la app.",
+          msg("Settings will be kept until you close or reload the app."),
         );
       }
     } catch (error) {
@@ -304,13 +305,13 @@ export function useSyncSettings({
   if (!client) {
     const content = (
       <form className="grid min-w-0 gap-2 text-sm" onSubmit={saveProject}>
-        <h3 className="font-semibold">Configurar Supabase</h3>
+        <h3 className="font-semibold">{msg("Set up Supabase")}</h3>
         <label className="grid gap-1">
-          URL del proyecto
+          {msg("Project URL")}
           <input className="field min-w-0" name="url" type="url" required />
         </label>
         <label className="grid gap-1">
-          Clave pública del proyecto
+          {msg("Project public key")}
           <input
             className="field min-w-0"
             name="publicKey"
@@ -319,7 +320,7 @@ export function useSyncSettings({
             required
           />
         </label>
-        <Button type="submit">Guardar configuración</Button>
+        <Button type="submit">{msg("Save settings")}</Button>
         {message && <p role="status">{message}</p>}
       </form>
     );
@@ -382,7 +383,9 @@ export function useSyncSettings({
     const rememberUnlock = data.get("rememberUnlock") === "on";
     if (method === "passphrase" && secret.trim().length < 12) {
       onStatus("error");
-      setMessage("Usa una frase de cifrado de al menos 12 caracteres.");
+      setMessage(
+        msg("Use an encryption passphrase of at least 12 characters."),
+      );
       return;
     }
 
@@ -416,8 +419,8 @@ export function useSyncSettings({
           if (rememberUnlock || rememberedUnlock) {
             setMessage(
               rememberUnlock
-                ? "No se pudo recordar el desbloqueo en este dispositivo."
-                : "No se pudo borrar el desbloqueo guardado en este dispositivo.",
+                ? msg("Could not remember unlock on this device.")
+                : msg("Could not remove saved unlock from this device."),
             );
           }
         }
@@ -444,11 +447,9 @@ export function useSyncSettings({
       setRememberedUnlock(false);
       setRetryRestore(false);
       if (!activeEngine) onStatus("inactive");
-      setMessage("El desbloqueo guardado se ha borrado.");
+      setMessage(msg("Saved unlock removed."));
     } catch {
-      setMessage(
-        "No se pudo borrar el desbloqueo guardado en este dispositivo.",
-      );
+      setMessage(msg("Could not remove saved unlock from this device."));
     } finally {
       setBusy(false);
     }
@@ -505,7 +506,7 @@ export function useSyncSettings({
       await endSession();
       setLoginEmail(account?.email ?? "");
       if (forgetError) throw forgetError.error;
-      setMessage("Sesión cerrada. Sincronización pausada.");
+      setMessage(msg("Signed out. Sync paused."));
     } catch (error) {
       onStatus("error");
       setMessage(syncConnectionMessage(error));
@@ -533,21 +534,21 @@ export function useSyncSettings({
   }
 
   const content = (
-    <section aria-label="Sincronización" className="min-w-0 text-sm">
-      <h3 className="font-semibold">Sincronización</h3>
+    <section aria-label={msg("Sync")} className="min-w-0 text-sm">
+      <h3 className="font-semibold">{msg("Sync")}</h3>
       {activeEmail && activeEmail !== account?.email && (
         <p className="mt-2 break-words text-muted">
-          Datos locales abiertos de <strong>{activeEmail}</strong>.
+          {msg("Local data open for")} <strong>{activeEmail}</strong>.
         </p>
       )}
       {account && (
         <p className="mt-2 break-words text-muted">
           {account.email ? (
             <>
-              Sesión iniciada como <strong>{account.email}</strong>.
+              {msg("Signed in as")} <strong>{account.email}</strong>.
             </>
           ) : (
-            "Sesión iniciada."
+            msg("Signed in.")
           )}
         </p>
       )}
@@ -555,7 +556,7 @@ export function useSyncSettings({
         <div className="mt-2 grid gap-2">
           {knownAccounts.some(({ userId }) => userId !== account?.userId) && (
             <label className="grid gap-1">
-              Cambiar de cuenta
+              {msg("Switch account")}
               <select
                 className="field"
                 value=""
@@ -568,7 +569,7 @@ export function useSyncSettings({
                 }}
               >
                 <option value="" disabled>
-                  Elige una cuenta
+                  {msg("Choose an account")}
                 </option>
                 {knownAccounts
                   .filter(({ userId }) => userId !== account?.userId)
@@ -586,34 +587,35 @@ export function useSyncSettings({
               disabled={busy}
               onClick={() => void switchAccount("", "__login__")}
             >
-              Añadir otra cuenta
+              {msg("Add another account")}
             </Button>
           )}
           {account && (
             <p className="text-muted">
-              Las cuentas recordadas se abren al seleccionarlas. Guarda también
-              su desbloqueo para entrar directamente.
+              {msg(
+                "Select a remembered account to open it. Remember its unlock too for direct access.",
+              )}
             </p>
           )}
         </div>
       )}
       {restoring ? (
         <p role="status" className="mt-2 text-muted">
-          Comprobando la sesión…
+          {msg("Checking session…")}
         </p>
       ) : activeEngine ? (
         <p role="status" className="mt-2 text-muted">
           {quotaNotice(status) ??
             (status === "error"
-              ? "Sincronización interrumpida. Se volverá a intentar automáticamente."
+              ? msg("Sync interrupted. Retrying automatically.")
               : status === "synced"
-                ? "Sincronización al día."
-                : "Conectando con la sincronización…")}
+                ? msg("Sync up to date.")
+                : msg("Connecting to sync…"))}
         </p>
       ) : !account ? (
         <form onSubmit={signIn} className="mt-2 grid min-w-0 gap-2">
           <label className="grid gap-1">
-            Correo
+            {msg("Email")}
             <input
               className="field min-w-0"
               name="email"
@@ -625,7 +627,7 @@ export function useSyncSettings({
             />
           </label>
           <label className="grid gap-1">
-            Contraseña de acceso
+            {msg("Sign-in password")}
             <input
               className="field min-w-0"
               name="password"
@@ -643,26 +645,26 @@ export function useSyncSettings({
                 setRememberLogin(event.currentTarget.checked)
               }
             />
-            Mantener sesión iniciada
+            {msg("Stay signed in")}
           </label>
           <Button type="submit" disabled={busy}>
-            {busy ? "Iniciando sesión…" : "Iniciar sesión"}
+            {busy ? msg("Signing in…") : msg("Sign in")}
           </Button>
         </form>
       ) : (
         <form onSubmit={unlock} className="mt-2 grid min-w-0 gap-2">
           <p className="text-muted">
-            Desbloquea el cifrado para abrir los datos de esta cuenta.
+            {msg("Unlock encryption to open this account's data.")}
           </p>
           <label className="grid gap-1">
-            Método
+            {msg("Method")}
             <select className="field" name="method">
-              <option value="passphrase">Frase de cifrado</option>
-              <option value="recovery">Clave de recuperación</option>
+              <option value="passphrase">{msg("Encryption passphrase")}</option>
+              <option value="recovery">{msg("Recovery key")}</option>
             </select>
           </label>
           <label className="grid gap-1">
-            Frase o clave
+            {msg("Phrase or key")}
             <input
               className="field min-w-0"
               name="secret"
@@ -673,26 +675,28 @@ export function useSyncSettings({
           </label>
           <label className="flex items-center gap-2">
             <input type="checkbox" name="initialize" />
-            Configurar el primer dispositivo
+            {msg("Set up first device")}
           </label>
           {deviceUnlockStore && (
             <div className="grid gap-1">
               <label className="flex items-center gap-2">
                 <input type="checkbox" name="rememberUnlock" defaultChecked />
-                Recordar el desbloqueo en este dispositivo
+                {msg("Remember unlock on this device")}
               </label>
               <p className="text-muted">
-                Con la sesión y el desbloqueo recordados, puedes entrar en esta
-                cuenta directamente desde el selector.
+                {msg(
+                  "Remember the session and unlock to open this account directly from the account picker.",
+                )}
               </p>
             </div>
           )}
           <p className="text-muted">
-            Usa una frase distinta de tu contraseña de acceso. Guarda la frase y
-            la clave de recuperación para poder recuperar tus datos.
+            {msg(
+              "Use a phrase different from your sign-in password. Save the phrase and recovery key to recover your data.",
+            )}
           </p>
           <Button type="submit" disabled={busy}>
-            {busy ? "Desbloqueando…" : "Desbloquear"}
+            {busy ? msg("Unlocking…") : msg("Unlock")}
           </Button>
         </form>
       )}
@@ -703,7 +707,7 @@ export function useSyncSettings({
           disabled={busy}
           onClick={restoreAgain}
         >
-          Reintentar la restauración
+          {msg("Retry restore")}
         </Button>
       )}
       {account && (
@@ -714,7 +718,7 @@ export function useSyncSettings({
               disabled={busy}
               onClick={() => void forgetUnlock()}
             >
-              Olvidar desbloqueo
+              {msg("Forget unlock")}
             </Button>
           )}
           <Button
@@ -724,8 +728,8 @@ export function useSyncSettings({
             onClick={() => void disconnect()}
           >
             {rememberedUnlock
-              ? "Cerrar sesión y olvidar desbloqueo"
-              : "Cerrar sesión"}
+              ? msg("Sign out and forget unlock")
+              : msg("Sign out")}
           </Button>
         </div>
       )}
@@ -736,7 +740,7 @@ export function useSyncSettings({
           disabled={busy}
           onClick={() => void changeProject()}
         >
-          Cambiar configuración de Supabase
+          {msg("Change Supabase settings")}
         </Button>
       )}
       {message && (
@@ -746,7 +750,7 @@ export function useSyncSettings({
       )}
       {recovery && (
         <label className="mt-2 grid gap-1">
-          Copia la clave de recuperación
+          {msg("Copy recovery key")}
           <input
             className="field min-w-0"
             value={recovery}

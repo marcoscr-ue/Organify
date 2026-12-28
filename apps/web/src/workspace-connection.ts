@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import {
   createOpCodec,
   createWorkspaceSecret,
@@ -119,7 +120,7 @@ export async function acceptWorkspace(
     /^organify-v1\.([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.([a-f0-9]{64})$/.exec(
       code.trim(),
     );
-  if (!match) throw new Error("Introduce un código de invitación válido.");
+  if (!match) throw new Error(msg("Enter a valid invitation code."));
   const [, invite, encoded] = match;
   const secret = await decodeWorkspaceSecret(encoded);
   const invite_proof = await workspaceInvitationProof(secret);
@@ -132,7 +133,9 @@ export async function acceptWorkspace(
   if (error) throw error;
   if (!data)
     throw new Error(
-      "La invitación ha caducado, ya se ha usado o pertenece a otra cuenta.",
+      msg(
+        "This invitation expired, was already used or belongs to another account.",
+      ),
     );
   const { workspace_id: space } = data;
   const workspaceKey = await openWorkspaceValue(

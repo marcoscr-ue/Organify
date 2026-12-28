@@ -1,3 +1,4 @@
+import "./test-spanish";
 import { describe, expect, it, vi } from "vitest";
 import {
   createAccountClient,

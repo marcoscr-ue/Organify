@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import type { SavedDeviceUnlock } from "@organify/storage";
 
 type UnlockContext = Pick<
@@ -40,7 +41,7 @@ export async function protectDeviceUnlock(
 }
 
 export async function openDeviceUnlock(saved: SavedDeviceUnlock) {
-  if (saved.v !== 1) throw new Error("Desbloqueo guardado incompatible.");
+  if (saved.v !== 1) throw new Error(msg("Incompatible saved unlock."));
   const key = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: saved.iv, additionalData: associatedData(saved) },
     saved.deviceKey,

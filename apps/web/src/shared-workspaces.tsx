@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { Dialog } from "@/components/ui/dialog";
 import {
   forwardRef,
@@ -259,7 +260,7 @@ export const WorkspacePicker = forwardRef<
         if (!next.some((entry) => entry.id === id)) next = await refresh();
       } catch {
         setMessage(
-          "El espacio se ha guardado. Aparecerá cuando se recupere la conexión.",
+          msg("Workspace saved. It will appear when the connection returns."),
         );
         return;
       }
@@ -277,9 +278,9 @@ export const WorkspacePicker = forwardRef<
       }
     >
       <label className={compact ? "min-w-0" : "grid gap-1"}>
-        {!compact && <span className="sidebar-label">Espacio de trabajo</span>}
+        {!compact && <span className="sidebar-label">{msg("Workspace")}</span>}
         <select
-          aria-label="Espacio de trabajo"
+          aria-label={msg("Workspace")}
           className={
             compact ? "workspace-picker-select" : "field min-w-0 w-full"
           }
@@ -288,7 +289,7 @@ export const WorkspacePicker = forwardRef<
           onChange={(event) => onSelect(event.target.value || undefined)}
         >
           {spaces.length > 0 && (
-            <option value={allSpacesId}>Todos los espacios</option>
+            <option value={allSpacesId}>{msg("All workspaces")}</option>
           )}
           <option value="">Personal</option>
           {spaces.map((entry) => (
@@ -304,10 +305,10 @@ export const WorkspacePicker = forwardRef<
           className="nav-link text-left"
           onClick={open}
           disabled={disabled}
-          aria-label="Gestionar espacios compartidos"
-          title="Gestionar espacios compartidos"
+          aria-label={msg("Manage shared workspaces")}
+          title={msg("Manage shared workspaces")}
         >
-          Espacios compartidos
+          {msg("Shared workspaces")}
         </button>
       )}
       {space && (
@@ -317,15 +318,15 @@ export const WorkspacePicker = forwardRef<
         >
           {quotaNotice(status ?? "") ??
             (status === "error"
-              ? "Sincronización interrumpida. Los cambios se guardan en este dispositivo."
+              ? msg("Sync interrupted. Changes are saved on this device.")
               : status === "synced"
-                ? "Espacio sincronizado."
-                : "Sincronizando espacio.")}
+                ? msg("Workspace synced.")
+                : msg("Syncing workspace."))}
         </p>
       )}
       <Dialog
         ref={dialog}
-        aria-label="Espacios compartidos"
+        aria-label={msg("Shared workspaces")}
         className="m-auto w-[min(30rem,calc(100%-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-line bg-paper p-5 text-foreground shadow-xl backdrop:bg-black/35"
         onClose={() => {
           setCode("");
@@ -336,7 +337,7 @@ export const WorkspacePicker = forwardRef<
         }}
       >
         <div className="flex items-start justify-between gap-4">
-          <h2 className="text-lg font-semibold">Espacios compartidos</h2>
+          <h2 className="text-lg font-semibold">{msg("Shared workspaces")}</h2>
           <CloseDialogButton
             disabled={busy}
             onClick={() => dialog.current?.close()}
@@ -346,7 +347,7 @@ export const WorkspacePicker = forwardRef<
           <div className="mt-4 grid gap-4 text-sm">
             <div
               className="flex flex-wrap gap-2"
-              aria-label="Acciones del espacio"
+              aria-label={msg("Workspace actions")}
             >
               <Button
                 type="button"
@@ -358,7 +359,7 @@ export const WorkspacePicker = forwardRef<
                   setMessage("");
                 }}
               >
-                Crear espacio
+                {msg("Create workspace")}
               </Button>
               <Button
                 type="button"
@@ -370,7 +371,7 @@ export const WorkspacePicker = forwardRef<
                   setMessage("");
                 }}
               >
-                Aceptar invitación
+                {msg("Accept invitation")}
               </Button>
               {context.space && (
                 <Button
@@ -383,17 +384,17 @@ export const WorkspacePicker = forwardRef<
                     setMessage("");
                   }}
                 >
-                  Gestionar acceso
+                  {msg("Manage access")}
                 </Button>
               )}
             </div>
             <form key={mode} className="grid gap-2" onSubmit={submit}>
               <label className="grid gap-1">
                 {mode === "create"
-                  ? "Nombre del espacio"
+                  ? msg("Workspace name")
                   : mode === "accept"
-                    ? "Código de invitación"
-                    : "Correo de la cuenta invitada"}
+                    ? msg("Invitation code")
+                    : msg("Invitee's account email")}
                 <input
                   className="field min-w-0"
                   name="value"
@@ -411,18 +412,19 @@ export const WorkspacePicker = forwardRef<
               </label>
               <Button type="submit" disabled={busy}>
                 {mode === "create"
-                  ? "Crear"
+                  ? msg("Create")
                   : mode === "accept"
-                    ? "Unirme al espacio"
-                    : "Generar invitación"}
+                    ? msg("Join workspace")
+                    : msg("Generate invitation")}
               </Button>
             </form>
             {mode === "manage" && context.space && (
               <>
                 {code && (
                   <label className="grid gap-1">
-                    Envía este código a la persona invitada por un canal
-                    privado. Caduca en 48 horas y se puede usar una vez.
+                    {msg(
+                      "Send this code privately. It expires in 48 hours and can be used once.",
+                    )}
                     <input
                       className="field min-w-0"
                       readOnly
@@ -432,7 +434,7 @@ export const WorkspacePicker = forwardRef<
                   </label>
                 )}
                 <h3 className="font-semibold">
-                  Miembros de {context.space.name}
+                  {msg("Members of")} {context.space.name}
                 </h3>
                 {members.length ? (
                   <ul className="grid gap-2">
@@ -450,19 +452,19 @@ export const WorkspacePicker = forwardRef<
                           disabled={busy}
                           onClick={() => setRemove(member)}
                         >
-                          Retirar acceso
+                          {msg("Remove access")}
                         </Button>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-muted">Todavía no hay otros miembros.</p>
+                  <p className="text-muted">{msg("No other members yet.")}</p>
                 )}
                 {remove && (
                   <div className="grid gap-2 rounded border border-line p-3">
                     <p>
-                      ¿Retirar el acceso de {remove.email}? Conservará los datos
-                      que haya descargado.
+                      {msg("Remove access for")} {remove.email}
+                      {msg("? They will keep any data already downloaded.")}
                     </p>
                     <div className="flex flex-wrap gap-2">
                       <Button
@@ -471,7 +473,7 @@ export const WorkspacePicker = forwardRef<
                         disabled={busy}
                         onClick={() => setRemove(undefined)}
                       >
-                        Cancelar
+                        {msg("Cancel")}
                       </Button>
                       <Button
                         type="button"
@@ -494,7 +496,7 @@ export const WorkspacePicker = forwardRef<
                           });
                         }}
                       >
-                        Confirmar
+                        {msg("Confirm")}
                       </Button>
                     </div>
                   </div>

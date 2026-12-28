@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import {
   useId,
   useLayoutEffect,
@@ -45,7 +46,7 @@ export function BoardDialog({
         <button
           type="button"
           className="nav-link"
-          aria-label="Cerrar"
+          aria-label={msg("Close")}
           onClick={close}
         >
           <InterfaceIcon name="close" />
@@ -139,9 +140,7 @@ export function TagPicker({
       }
       close();
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "No se pudo guardar la etiqueta.",
-      );
+      setError(e instanceof Error ? e.message : msg("Could not save label."));
     } finally {
       setBusy(false);
     }
@@ -150,7 +149,7 @@ export function TagPicker({
     <div className="grid gap-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-1">
         <span className="font-medium">
-          {filter ? "Etiquetas de tarea" : "Etiquetas"}
+          {filter ? msg("Task labels") : msg("Labels")}
         </span>
         {!readOnly && (
           <button
@@ -159,7 +158,7 @@ export function TagPicker({
             onClick={() => start()}
           >
             <InterfaceIcon name="plus" />
-            Nueva etiqueta
+            {msg("New label")}
           </button>
         )}
       </div>
@@ -191,7 +190,7 @@ export function TagPicker({
               {!readOnly && (
                 <button
                   type="button"
-                  aria-label={"Editar etiqueta " + tag.name}
+                  aria-label={msg("Edit label ") + tag.name}
                   onClick={() => start(tag)}
                   className="nav-link px-2"
                 >
@@ -206,10 +205,10 @@ export function TagPicker({
         <BoardDialog
           title={
             removing
-              ? "¿Eliminar etiqueta?"
+              ? msg("Delete label?")
               : draft.id
-                ? "Editar etiqueta"
-                : "Nueva etiqueta"
+                ? msg("Edit label")
+                : msg("New label")
           }
           close={() => {
             if (!busy) close();
@@ -225,13 +224,15 @@ export function TagPicker({
           >
             {removing ? (
               <p>
-                «{draft.name}» dejará de mostrarse en todas las tareas del
-                espacio.
+                {msg(
+                  "“{0}” will disappear from all tasks in this workspace.",
+                  draft.name,
+                )}
               </p>
             ) : (
               <>
                 <label className="grid gap-1">
-                  Nombre
+                  {msg("Name")}
                   <input
                     className="field"
                     autoFocus
@@ -252,10 +253,10 @@ export function TagPicker({
                       setDraft({ ...draft, color: e.target.value })
                     }
                   />
-                  Color
+                  {msg("Color")}
                 </label>
                 <p className="text-xs text-muted">
-                  Las etiquetas se guardan para todo el espacio.
+                  {msg("Labels are saved for the entire workspace.")}
                 </p>
               </>
             )}
@@ -271,7 +272,7 @@ export function TagPicker({
                   className="nav-link mr-auto text-danger"
                   onClick={() => setRemoving(true)}
                 >
-                  Eliminar
+                  {msg("Delete")}
                 </button>
               )}
               <button
@@ -280,10 +281,10 @@ export function TagPicker({
                 disabled={busy}
                 onClick={close}
               >
-                Cancelar
+                {msg("Cancel")}
               </button>
               <Button disabled={busy || !draft.name.trim()} type="submit">
-                {removing ? "Eliminar etiqueta" : "Guardar etiqueta"}
+                {removing ? msg("Delete label") : msg("Save label")}
               </Button>
             </div>
           </form>

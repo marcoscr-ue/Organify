@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import type { CalendarEvent } from "@organify/core";
@@ -13,8 +14,8 @@ export const eventRemindersStorageKey = "organify.event-reminders.v1";
 export const remindersChangedEvent = "organify:reminders-changed";
 export const reminderPermissionEvent = "organify:reminder-permission";
 const title = "Organify";
-const taskBody = "Tienes una tarea pendiente.";
-const genericBody = "Tienes un recordatorio de Organify.";
+const taskBody = msg("You have a pending task.");
+const genericBody = msg("You have an Organify reminder.");
 const pushLimit = 500;
 // Native event IDs live apart from the IDs used by older versions for tasks.
 const firstEventNativeId = 100_000;
@@ -164,12 +165,12 @@ async function requestNotificationPermission() {
     if (display !== "granted")
       ({ display } = await LocalNotifications.requestPermissions());
     if (display !== "granted")
-      throw new Error("Permite las notificaciones en Android.");
+      throw new Error(msg("Allow notifications on Android."));
   } else if (!window.__TAURI__) {
     if (!("Notification" in window))
-      throw new Error("Este navegador no admite avisos locales.");
+      throw new Error(msg("This browser doesn't support local notifications."));
     if ((await Notification.requestPermission()) !== "granted")
-      throw new Error("Permite las notificaciones en el navegador.");
+      throw new Error(msg("Allow notifications in your browser."));
   }
 }
 
@@ -184,7 +185,7 @@ export async function scheduleReminder(
   database = legacyDatabase,
 ) {
   if (!Number.isFinite(at) || at <= Date.now()) {
-    throw new Error("Elige una fecha y hora futuras.");
+    throw new Error(msg("Choose a future date and time."));
   }
   const key = crypto.randomUUID();
   const storageKey = reminderStorageKey(remindersStorageKey, database);
@@ -481,7 +482,7 @@ export function watchReminders(
       },
     );
     void listener.catch((error: unknown) =>
-      console.error("No se pudo escuchar el aviso.", error),
+      console.error(msg("Could not listen for notifications."), error),
     );
     return () => {
       void listener.then(
@@ -506,7 +507,7 @@ export function watchReminders(
       );
     void withReminderLock(run)
       .catch((error: unknown) =>
-        console.error("No se pudo mostrar el recordatorio.", error),
+        console.error(msg("Could not show reminder."), error),
       )
       .finally(() => {
         running = false;

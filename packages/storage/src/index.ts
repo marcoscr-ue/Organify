@@ -244,3 +244,8 @@ export {
   createDeviceUnlockStore,
   type SavedDeviceUnlock,
 } from "./device-unlock";
+export {
+  languageStore,
+  type LanguageInfo,
+  type LanguageFile,
+} from "./language-store";

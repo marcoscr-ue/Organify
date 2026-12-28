@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useState } from "react";
 import {
   coverPresets,
@@ -7,11 +8,11 @@ import {
 } from "@organify/core";
 
 const presetNames = {
-  workspace: "Espacio",
-  project: "Proyecto",
-  mountains: "Montañas",
-  sea: "Mar",
-  forest: "Bosque",
+  workspace: msg("Space"),
+  project: msg("Project"),
+  mountains: msg("Mountains"),
+  sea: msg("Sea"),
+  forest: msg("Forest"),
 };
 
 export function coverSource(
@@ -73,7 +74,7 @@ export function AppearanceFields({
   return (
     <>
       <label className="grid gap-1 text-sm">
-        Descripción
+        {msg("Description")}
         <textarea
           className="field min-w-0 resize-y"
           rows={3}
@@ -86,7 +87,9 @@ export function AppearanceFields({
         />
       </label>
       <fieldset className="grid min-w-0 gap-3" disabled={disabled}>
-        <legend className="mb-2 text-sm font-medium">Imagen de portada</legend>
+        <legend className="mb-2 text-sm font-medium">
+          {msg("Cover image")}
+        </legend>
         <div className="flex gap-2">
           <button
             type="button"
@@ -98,7 +101,7 @@ export function AppearanceFields({
               setImage(undefined);
             }}
           >
-            Preestablecidas
+            {msg("Presets")}
           </button>
           <button
             type="button"
@@ -110,12 +113,12 @@ export function AppearanceFields({
               setImage("");
             }}
           >
-            URL de imagen
+            {msg("Image URL")}
           </button>
         </div>
         {custom ? (
           <label className="grid gap-1 text-sm">
-            URL de imagen
+            {msg("Image URL")}
             <input
               type="url"
               required
@@ -126,7 +129,9 @@ export function AppearanceFields({
               onChange={(event) => setImage(event.target.value.trim())}
             />
             <span className="text-xs text-muted">
-              La imagen se carga desde esa dirección y necesita conexión.
+              {msg(
+                "The image loads from this address and requires a connection.",
+              )}
             </span>
           </label>
         ) : (
@@ -152,7 +157,7 @@ export function AppearanceFields({
         )}
         <div
           className="dashboard-cover rounded-lg bg-panel [&_img]:size-full [&_img]:object-cover"
-          aria-label="Vista previa de la imagen"
+          aria-label={msg("Image preview")}
         >
           <CoverImage
             image={value.coverImage}
@@ -161,7 +166,7 @@ export function AppearanceFields({
           />
         </div>
         <label className="grid gap-1 text-sm">
-          Ajuste de imagen
+          {msg("Image fit")}
           <select
             className="field min-w-0"
             value={frame.fit}
@@ -175,8 +180,8 @@ export function AppearanceFields({
               })
             }
           >
-            <option value="cover">Rellenar la portada</option>
-            <option value="contain">Mostrar la imagen completa</option>
+            <option value="cover">{msg("Fill cover")}</option>
+            <option value="contain">{msg("Show full image")}</option>
           </select>
         </label>
         {(
@@ -190,14 +195,14 @@ export function AppearanceFields({
             },
             {
               field: "x",
-              label: "Posición horizontal",
+              label: msg("Horizontal position"),
               min: 0,
               max: 100,
               value: frame.x,
             },
             {
               field: "y",
-              label: "Posición vertical",
+              label: msg("Vertical position"),
               min: 0,
               max: 100,
               value: frame.y,
@@ -236,7 +241,7 @@ export function AppearanceFields({
           className="nav-link justify-self-start text-sm"
           onClick={() => onChange({ ...value, coverFrame: undefined })}
         >
-          Restablecer encuadre
+          {msg("Reset framing")}
         </button>
         <button
           type="button"
@@ -246,7 +251,7 @@ export function AppearanceFields({
             setImage(undefined);
           }}
         >
-          Restablecer imagen
+          {msg("Reset image")}
         </button>
       </fieldset>
     </>

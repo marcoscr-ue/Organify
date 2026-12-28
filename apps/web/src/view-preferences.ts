@@ -1,14 +1,15 @@
+import { msg } from "./i18n";
 import { useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import type { Inbox } from "@organify/core";
 import type { TaskSort } from "./task-sort";
 
 export const inboxes = [
-  { id: "today", label: "Hoy" },
-  { id: "in-progress", label: "En curso" },
-  { id: "all", label: "Todas" },
-  { id: "upcoming", label: "Próximas" },
-  { id: "undated", label: "Sin fecha" },
+  { id: "today", label: msg("Today") },
+  { id: "in-progress", label: msg("In progress") },
+  { id: "all", label: msg("All") },
+  { id: "upcoming", label: msg("Upcoming") },
+  { id: "undated", label: msg("Undated") },
 ] as const satisfies ReadonlyArray<{ id: Inbox; label: string }>;
 
 export const dashboardWidgetIds = [
@@ -29,18 +30,18 @@ const defaultDashboardWidgets: DashboardWidgetId[] = [
 export const workspaceViews = [
   ...inboxes.map(({ id, label }) => ({
     id,
-    label: id === "today" ? label : `Tareas / ${label}`,
+    label: id === "today" ? label : msg("Tasks / {0}", label),
   })),
-  { id: "routines", label: "Rutinas" },
-  { id: "events", label: "Eventos" },
-  { id: "board", label: "Tablero" },
-  { id: "calendar", label: "Calendario" },
+  { id: "routines", label: msg("Routines") },
+  { id: "events", label: msg("Events") },
+  { id: "board", label: msg("Board") },
+  { id: "calendar", label: msg("Calendar") },
 ] as const;
 
 export const taskLayouts = [
-  { id: "list", label: "Lista", icon: "list" },
-  { id: "board", label: "Tablero", icon: "board" },
-  { id: "calendar", label: "Calendario", icon: "calendar" },
+  { id: "list", label: msg("List"), icon: "list" },
+  { id: "board", label: msg("Board"), icon: "board" },
+  { id: "calendar", label: msg("Calendar"), icon: "calendar" },
 ] as const;
 
 export const fontSizes = [100, 110, 125] as const;

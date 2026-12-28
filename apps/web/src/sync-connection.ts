@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import {
   createKeyEnvelope,
   createOpCodec,
@@ -22,16 +23,18 @@ export interface SyncProject {
 }
 
 export const quotaMessages = {
-  spaceQuota: "Los cambios superan el límite del espacio.",
-  accountQuota: "Los cambios superan el límite de la cuenta propietaria.",
-  projectQuota: "Los cambios superan el límite de espacio de la nube.",
+  spaceQuota: msg("Changes exceed the workspace limit."),
+  accountQuota: msg("Changes exceed the owner's account limit."),
+  projectQuota: msg("Changes exceed the cloud storage limit."),
 };
 export type QuotaStatus = keyof typeof quotaMessages;
 export function quotaNotice(status: string) {
   if (!(status in quotaMessages)) return;
   return (
     quotaMessages[status as QuotaStatus] +
-    " Los cambios quedan en este dispositivo. Las descargas continúan y la subida se reintentará automáticamente."
+    msg(
+      " Changes remain on this device. Downloads continue and uploads retry automatically.",
+    )
   );
 }
 
@@ -75,7 +78,7 @@ export function createAccountClient(project: SyncProject, slot = "") {
     project,
     setRememberSession(remember: boolean) {
       if (remember && !persistentStorage) {
-        throw new Error("Este dispositivo no permite guardar la sesión.");
+        throw new Error(msg("This device cannot save the session."));
       }
       if (!remember) persistentStorage?.removeItem(storageKey);
       rememberSession = remember;
@@ -122,11 +125,11 @@ export async function resumeSync(api: SyncClient, saved: SavedDeviceUnlock) {
   const { data, error } = await api.auth.getUser();
   if (error) throw error;
   if (data.user.id !== saved.userId) {
-    throw new Error("El desbloqueo guardado pertenece a otra cuenta.");
+    throw new Error(msg("Saved unlock belongs to another account."));
   }
   const envelope = await readKeyEnvelope(api, saved.userId);
   if (!envelope || envelopeId(envelope) !== saved.envelopeId) {
-    throw new Error("La clave de sincronización cambió.");
+    throw new Error(msg("Sync key changed."));
   }
   const key = await openDeviceUnlock(saved);
   const { database, store } = await openAccountDatabase(
@@ -147,7 +150,9 @@ export async function unlockSync(
   const existing = await readKeyEnvelope(api, userId);
   if (!existing && (!initialize || method === "recovery")) {
     throw new Error(
-      "Esta cuenta aún no tiene clave. Marca la opción de primer dispositivo para crearla.",
+      msg(
+        "This account has no key yet. Select first device setup to create one.",
+      ),
     );
   }
   const { envelope, key, recoveryKey } = existing
@@ -175,8 +180,9 @@ export async function unlockSync(
 }
 
 export function readSyncProject(url: string, key: string): SyncProject {
-  const urlMessage =
-    "Introduce la URL del proyecto de Supabase, sin rutas como /rest/v1.";
+  const urlMessage = msg(
+    "Enter the Supabase project URL without paths like /rest/v1.",
+  );
   let projectUrl: URL;
   try {
     projectUrl = new URL(url.trim());
@@ -201,7 +207,7 @@ export function readSyncProject(url: string, key: string): SyncProject {
   const publicKey = key.trim();
   if (!/^sb_publishable_[\w-]+$/.test(publicKey) && !isAnonKey(publicKey)) {
     throw new Error(
-      "Introduce la clave pública del proyecto de Supabase (sb_publishable_… o anon).",
+      msg("Enter the Supabase project public key (sb_publishable_… or anon)."),
     );
   }
 
@@ -218,8 +224,9 @@ function isAnonKey(key: string) {
   }
 }
 
-export const protocolMessage =
-  "Esta versión no es compatible con la sincronización. Actualiza Organify e inténtalo de nuevo. Puedes seguir trabajando en local.";
+export const protocolMessage = msg(
+  "This version is incompatible with sync. Update Organify and try again. You can continue working locally.",
+);
 
 export function cloudSaveError(error: unknown) {
   const cause = error && typeof error === "object" ? error : {};
@@ -232,14 +239,16 @@ export function cloudSaveError(error: unknown) {
   if (/UPDATE requires a WHERE clause/i.test(message)) {
     return {
       repair: true,
-      message:
-        "Supabase ha bloqueado una actualización sin filtro. Aplica la migración del límite global en SQL Editor y vuelve a guardar.",
+      message: msg(
+        "Supabase blocked an unfiltered update. Apply the global limit migration in SQL Editor and save again.",
+      ),
     };
   }
   if (code === "42501")
     return {
-      message:
-        "Supabase denegó el cambio (42501). Comprueba que la cuenta activa administra el almacenamiento de este proyecto.",
+      message: msg(
+        "Supabase denied the change (42501). Check that the active account manages storage for this project.",
+      ),
     };
   if (
     code === "PGRST301" ||
@@ -247,8 +256,9 @@ export function cloudSaveError(error: unknown) {
     ("status" in cause && cause.status === 401)
   )
     return {
-      message:
-        "Supabase no pudo validar la sesión. Vuelve a iniciar sesión y guarda de nuevo.",
+      message: msg(
+        "Supabase could not validate the session. Sign in again and save.",
+      ),
     };
   if (
     code === "PGRST202" ||
@@ -257,27 +267,35 @@ export function cloudSaveError(error: unknown) {
     code === "42P01"
   )
     return {
-      message: `Supabase no encuentra la configuración de cuotas (${code}). Comprueba las migraciones de nube y actualiza el panel.`,
+      message: msg(
+        "Supabase could not find quota settings ({0}). Check cloud migrations and refresh the panel.",
+        code,
+      ),
     };
   if (code === "P0002" && message === "organify_cloud_settings_missing")
     return {
-      message:
-        "Falta la fila de configuración del proyecto en organify_cloud_settings (P0002).",
+      message: msg(
+        "Missing project settings row in organify_cloud_settings (P0002).",
+      ),
     };
   if (code === "23514" || code === "22003" || code === "22P02")
     return {
-      message: `Introduce las cuotas en MB usando números enteros positivos (${code}).`,
+      message: msg("Enter quotas in MB as positive integers ({0}).", code),
     };
   if (code === "" || /failed to fetch|networkerror/i.test(message))
     return {
-      message:
-        "No se pudo contactar con Supabase. Comprueba la conexión e inténtalo de nuevo.",
+      message: msg(
+        "Could not reach Supabase. Check your connection and try again.",
+      ),
     };
   // Avoid displaying raw responses that can contain URLs or account data.
   const suffix =
     code && /^(?:[A-Z0-9]{5}|PGRST\d{3})$/.test(code) ? ` (${code})` : "";
   return {
-    message: `No se pudieron guardar las cuotas${suffix}. Consulta los registros de Supabase para ver el motivo.`,
+    message: msg(
+      "Could not save quotas{0}. See Supabase logs for details.",
+      suffix,
+    ),
   };
 }
 
@@ -286,25 +304,33 @@ export function syncConnectionMessage(error: unknown) {
   if (typeof error === "object" && error !== null) {
     const code = "code" in error ? error.code : undefined;
     if (code === "invalid_credentials") {
-      return "Supabase rechazó el correo o la contraseña. Comprueba que el usuario existe en el proyecto configurado.";
+      return msg(
+        "Supabase rejected the email or password. Check the user exists in the configured project.",
+      );
     }
     if (code === "email_not_confirmed") {
-      return "Confirma el correo de la cuenta de Supabase antes de conectar.";
+      return msg("Confirm your Supabase account email before connecting.");
     }
     if (code === "PGRST202" || code === "PGRST205" || code === "42P01") {
-      return "Falta la configuración de sincronización en Supabase. Comprueba que se hayan aplicado en orden las migraciones de Organify.";
+      return msg(
+        "Supabase sync setup missing. Check Organify migrations were applied in order.",
+      );
     }
     if ("status" in error && error.status === 401) {
-      return "Supabase rechazó el acceso. Comprueba que la URL y la clave pública correspondan al mismo proyecto.";
+      return msg(
+        "Supabase denied access. Check the URL and public key belong to the same project.",
+      );
     }
     if (
       ("name" in error && error.name === "AuthRetryableFetchError") ||
       code === ""
     ) {
-      return "No se pudo contactar con Supabase. Comprueba la conexión a Internet, la URL del proyecto y que esté activo.";
+      return msg(
+        "Could not reach Supabase. Check your connection, project URL and project status.",
+      );
     }
   }
   return error instanceof Error
     ? error.message
-    : "No se pudo iniciar la sincronización. Comprueba la configuración de Supabase.";
+    : msg("Could not start sync. Check Supabase settings.");
 }

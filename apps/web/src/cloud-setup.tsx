@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { SettingsSwitch } from "./settings-switch";
 import { InterfaceIcon } from "./interface-icon";
 import { useState } from "react";
@@ -27,20 +28,20 @@ const setupSQL = [syncSQL, protocolSQL, workspacesSQL, cloudSQL].join("\n\n");
 export function UpgradeQuotas() {
   return (
     <div className="grid gap-2 rounded-xl bg-panel p-3">
-      <h4 className="font-semibold">Activa las cuotas personalizadas</h4>
+      <h4 className="font-semibold">{msg("Enable custom quotas")}</h4>
       <p>
-        Ya tienes estadísticas. Ejecuta el script de cuotas en el editor SQL de
-        Supabase y pulsa Actualizar. El límite global pasará a ser real. Se
-        conservará el importe actual o se aplicarán 500 MB si estaba vacío.
+        {msg(
+          "Statistics are ready. Run the quota script in the Supabase SQL editor and click Refresh. The global limit will be enforced at its current value or 500 MB if blank.",
+        )}
       </p>
-      <CopySQL label="Copiar migración de cuotas" sql={quotaUpgradeSQL} />
+      <CopySQL label={msg("Copy quota migration")} sql={quotaUpgradeSQL} />
     </div>
   );
 }
 
 export function CloudLimitUpgrade() {
   return (
-    <CopySQL label="Copiar migración del límite global" sql={limitUpgradeSQL} />
+    <CopySQL label={msg("Copy global limit migration")} sql={limitUpgradeSQL} />
   );
 }
 
@@ -48,14 +49,15 @@ export function BreakdownUpgrade() {
   return (
     <details className="text-xs">
       <summary className="cursor-pointer font-semibold text-accent-ink">
-        Activar desglose de la nube
+        {msg("Enable cloud breakdown")}
       </summary>
       <p className="my-2 text-muted">
-        Ejecuta esta migración en el editor SQL de Supabase y pulsa Actualizar.
-        Se conservarán todas las cuotas.
+        {msg(
+          "Run this migration in the Supabase SQL editor and click Refresh. All quotas will be kept.",
+        )}
       </p>
       <CopySQL
-        label="Copiar migración del desglose"
+        label={msg("Copy breakdown migration")}
         sql={breakdownUpgradeSQL}
       />
     </details>
@@ -66,13 +68,14 @@ export function CompactionUpgrade() {
   return (
     <details>
       <summary className="cursor-pointer font-semibold text-accent-ink">
-        Activar mantenimiento del historial
+        {msg("Enable history maintenance")}
       </summary>
       <p className="my-2 text-muted">
-        Ejecuta esta migración en el editor SQL de Supabase y pulsa Actualizar.
-        La compactación automática se activa por separado.
+        {msg(
+          "Run this migration in the Supabase SQL editor and click Refresh. Automatic compaction is enabled separately.",
+        )}
       </p>
-      <CopySQL label="Copiar migración de compactación" sql={maintenanceSQL} />
+      <CopySQL label={msg("Copy compaction migration")} sql={maintenanceSQL} />
     </details>
   );
 }
@@ -81,20 +84,21 @@ export function PurgeUpgrade() {
   return (
     <details>
       <summary className="cursor-pointer font-semibold text-accent-ink">
-        Activar registro de dispositivos y purga
+        {msg("Enable device registry and purge")}
       </summary>
       <p className="my-2">
-        Ejecuta esta migración una sola vez en Supabase y pulsa Actualizar. Cada
-        propietario decide si activa la purga.
+        {msg(
+          "Run this migration once in Supabase and click Refresh. Each owner decides whether to enable purging.",
+        )}
       </p>
-      <CopySQL label="Copiar migración de dispositivos" sql={deviceSQL} />
+      <CopySQL label={msg("Copy device migration")} sql={deviceSQL} />
     </details>
   );
 }
 
 export function DeviceVersionsUpgrade() {
   return (
-    <CopySQL label="Copiar migración de versiones" sql={versionsUpgradeSQL} />
+    <CopySQL label={msg("Copy version migration")} sql={versionsUpgradeSQL} />
   );
 }
 
@@ -102,14 +106,14 @@ export function MoveUpgrade() {
   return (
     <details className="text-xs">
       <summary className="cursor-pointer font-semibold text-accent-ink">
-        Traslados entre espacios
+        {msg("Moves between workspaces")}
       </summary>
       <p className="my-2">
-        Si ya tienes el registro de versiones y al mover tareas aparece un aviso
-        de migración, ejecuta este SQL en Supabase. No hace falta activar la
-        purga.
+        {msg(
+          "If you already have the version registry and see a migration warning when moving tasks, run this SQL in Supabase. Purging is optional.",
+        )}
       </p>
-      <CopySQL label="Copiar migración de traslados" sql={moveSQL} />
+      <CopySQL label={msg("Copy move migration")} sql={moveSQL} />
     </details>
   );
 }
@@ -134,7 +138,7 @@ function CopySQL({ label, sql }: { label: string; sql: string }) {
       </button>
       {state === "copied" && (
         <span role="status" className="text-xs text-success">
-          SQL copiado. Ejecútalo en el editor SQL de tu proyecto.
+          {msg("SQL copied. Run it in your project's SQL editor.")}
         </span>
       )}
       {state === "manual" && (
@@ -167,60 +171,66 @@ export function CloudSetup({
           <InterfaceIcon name="cloud" className="size-5" />
         </span>
         <h4 className="font-semibold">
-          {projectUrl ? "Continúa con tu cuenta" : "Conecta tu propio Supabase"}
+          {projectUrl
+            ? msg("Continue with your account")
+            : msg("Connect your own Supabase")}
         </h4>
         <p className="mt-1 text-muted">
           {projectUrl ??
-            "Sincroniza tus dispositivos y comparte espacios con cifrado de extremo a extremo. También puedes seguir trabajando solo en este dispositivo."}
+            msg(
+              "Sync your devices and share workspaces with end-to-end encryption. You can also keep working on this device alone.",
+            )}
         </p>
       </div>
       {!projectUrl && (
         <>
           <SettingsSwitch
-            label="Configuración de Supabase"
+            label={msg("Supabase setup")}
             value={path}
             change={setPath}
             options={[
               {
                 id: "existing",
-                label: "Tengo un proyecto o invitación",
+                label: msg("I have a project or invitation"),
                 icon: "cloud",
               },
-              { id: "new", label: "Crear un proyecto", icon: "plus" },
+              { id: "new", label: msg("Create a project"), icon: "plus" },
             ]}
           />
           {path === "new" ? (
             <div className="grid gap-2 rounded-lg border border-line p-3">
-              <h4 className="font-semibold">1. Prepara Supabase</h4>
+              <h4 className="font-semibold">{msg("1. Prepare Supabase")}</h4>
               <p>
-                En supabase.com, crea un proyecto vacío. Abre SQL Editor y
-                ejecuta el siguiente script una sola vez. Incluye la
-                sincronización, los espacios compartidos y las estadísticas.
+                {msg(
+                  "Create an empty project at supabase.com. Open SQL Editor and run this script once. It includes sync, shared workspaces and statistics.",
+                )}
               </p>
               <CopySQL
-                label="Copiar SQL para un proyecto nuevo"
+                label={msg("Copy SQL for a new project")}
                 sql={setupSQL}
               />
               <p>
-                En Authentication → Users, crea una cuenta con correo confirmado
-                para cada persona.
+                {msg(
+                  "In Authentication → Users, create an account with confirmed email for each person.",
+                )}
               </p>
             </div>
           ) : (
             <p>
-              Usa un proyecto preparado para Organify. Si te han invitado, pide
-              a quien lo administra la URL, la clave pública y una cuenta en ese
-              mismo proyecto. Una vez dentro, abre Añadir espacio → Aceptar
-              invitación.
+              {msg(
+                "Use a project configured for Organify. If invited, ask the admin for the URL, public key and an account in the same project. Once signed in, open Add workspace → Accept invitation.",
+              )}
             </p>
           )}
           <div>
             <h4 className="font-semibold">
-              {path === "new" ? "2. " : ""}Vincula el proyecto
+              {path === "new" ? "2. " : ""}
+              {msg("Link your project")}
             </h4>
             <p className="mt-1 text-muted">
-              En Cuenta, introduce la URL del proyecto y la clave pública de
-              Supabase (publishable o anon). Nunca uses una clave secreta.
+              {msg(
+                "In Account, enter the Supabase project URL and public key (publishable or anon). Never use a secret key.",
+              )}
             </p>
           </div>
         </>
@@ -229,18 +239,18 @@ export function CloudSetup({
         <h4 className="font-semibold">
           {!projectUrl && path === "new" ? "3. " : ""}
           {signedIn
-            ? "Desbloquea tus datos"
-            : "Inicia sesión y activa el cifrado"}
+            ? msg("Unlock your data")
+            : msg("Sign in and enable encryption")}
         </h4>
         <p className="mt-1 text-muted">
-          En el primer dispositivo, marca la opción de configuración inicial.
-          Elige una frase distinta de tu contraseña y guarda la clave de
-          recuperación en un lugar seguro. En los demás dispositivos usa esa
-          frase o clave.
+          {msg(
+            "On the first device, select initial setup. Choose a phrase different from your password and store the recovery key safely. Use that phrase or key on other devices.",
+          )}
         </p>
         <p className="mt-2 text-muted">
-          Al conectar tu primera cuenta, los datos locales de Personal se
-          sincronizarán con ella.
+          {msg(
+            "Your local Personal data will sync to the first account you connect.",
+          )}
         </p>
       </div>
       <Button
@@ -249,10 +259,10 @@ export function CloudSetup({
         onClick={onAccount}
       >
         {!projectUrl
-          ? "Configurar Supabase"
+          ? msg("Set up Supabase")
           : signedIn
-            ? "Desbloquear cuenta"
-            : "Iniciar sesión"}
+            ? msg("Unlock account")
+            : msg("Sign in")}
       </Button>
     </div>
   );
@@ -269,30 +279,31 @@ export function CloudSQLHelp({
     return (
       <div className="grid gap-2 rounded-xl bg-panel p-3">
         <p>
-          Falta la migración de estadísticas de la versión 0.22.0. La
-          sincronización puede continuar.
+          {msg(
+            "The 0.22.0 statistics migration is missing. Sync can continue.",
+          )}
         </p>
         <p>
-          Si administras el proyecto, aplica primero las migraciones anteriores,
-          incluida la de espacios compartidos. Después ejecuta este SQL una sola
-          vez.
+          {msg(
+            "If you manage this project, apply earlier migrations first, including shared workspaces. Then run this SQL once.",
+          )}
         </p>
-        <CopySQL label="Copiar migración de estadísticas" sql={cloudSQL} />
+        <CopySQL label={msg("Copy statistics migration")} sql={cloudSQL} />
       </div>
     );
   if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(userId)) return null;
   return (
     <details>
       <summary className="font-semibold text-accent-ink">
-        ¿Administras este proyecto?
+        {msg("Do you manage this project?")}
       </summary>
       <p className="my-2">
-        Para ver el uso global y ajustar las cuotas, ejecuta este SQL en el
-        editor de tu proyecto. Concede permisos de administración de
-        almacenamiento a tu cuenta actual. Después pulsa Actualizar.
+        {msg(
+          "To view global usage and adjust quotas, run this SQL in your project's editor. It grants storage administration rights to your current account. Then click Refresh.",
+        )}
       </p>
       <CopySQL
-        label="Copiar SQL para habilitar la administración"
+        label={msg("Copy SQL to enable administration")}
         sql={`insert into public.organify_cloud_admins (user_id) values ('${userId}') on conflict do nothing;`}
       />
     </details>

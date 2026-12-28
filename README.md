@@ -57,6 +57,7 @@ También puedes bajar una copia desde **Code → Download ZIP** en GitHub. Desco
 
 ## Documentación
 
+- [Configurar tu propio Supabase](docs/SUPABASE.md) guía paso a paso para crear un proyecto nuevo, ejecutar el SQL unificado y evitar que `pg_cron` llene la base de datos.
 - [Notas de desarrollo](docs/DEVNOTES.md) para preparar el entorno, ejecutar las comprobaciones, configurar Supabase y compilar o publicar cada plataforma.
 - [Diseño y arquitectura](docs/PROYECTO.md) para conocer la estructura y las decisiones del proyecto.
 - [Versionado y compatibilidad](docs/VERSIONADO.md) para preparar releases y cambios en la sincronización.

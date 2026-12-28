@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useState } from "react";
 import {
   letterKey,
@@ -18,25 +19,26 @@ export function ShortcutSettings({ bindings, assign }: WorkspacePreferences) {
       <input
         type="search"
         className="field w-full"
-        aria-label="Buscar acciones"
-        placeholder="Buscar acciones"
+        aria-label={msg("Search actions")}
+        placeholder={msg("Search actions")}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
       <p className="text-xs text-muted">
-        Selecciona una asignación y pulsa una letra. Si ya está en uso, se
-        reasignará a la acción elegida.
+        {msg(
+          "Select a shortcut and press a letter. If already in use, it will be reassigned to the selected action.",
+        )}
       </p>
       <p className="text-xs text-muted">
-        Los atajos actúan sobre la tarea, rutina o evento bajo el cursor o con
-        foco de teclado. En eventos repetibles, editar, renombrar y borrar
-        permiten elegir el alcance.
+        {msg(
+          "Shortcuts act on the task, routine or event under the pointer or with keyboard focus. For recurring events, choose the scope when editing, renaming or deleting.",
+        )}
       </p>
       {bindings.save && (
         <p className="text-xs text-muted">
-          Para guardar en el editor, pulsa {bindings.save.toUpperCase()}. Si
-          estás escribiendo, usa Ctrl + {bindings.save.toUpperCase()} o ⌘ +{" "}
-          {bindings.save.toUpperCase()}.
+          {msg("To save in the editor, press")} {bindings.save.toUpperCase()}
+          {msg(". When typing, use Ctrl +")} {bindings.save.toUpperCase()}{" "}
+          {msg("or ⌘ +")} {bindings.save.toUpperCase()}.
         </p>
       )}
       {actions.length ? (
@@ -44,14 +46,14 @@ export function ShortcutSettings({ bindings, assign }: WorkspacePreferences) {
           {actions.map(({ id, label }) => {
             const key = bindings[id];
             const active = recording === id;
-            const value = key?.toUpperCase() ?? "Sin asignar";
+            const value = key?.toUpperCase() ?? msg("Unassigned");
             return (
               <li key={id} className="flex items-center gap-2 py-2 text-sm">
                 <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
                 <button
                   type="button"
                   className="topbar-button shrink-0 px-2"
-                  aria-label={`${label}, ${active ? "pulsa una letra" : value}`}
+                  aria-label={`${label}, ${active ? msg("press a letter") : value}`}
                   aria-pressed={active}
                   onClick={() => setRecording(active ? undefined : id)}
                   onBlur={() => setRecording(undefined)}
@@ -78,7 +80,7 @@ export function ShortcutSettings({ bindings, assign }: WorkspacePreferences) {
                   }}
                 >
                   {active ? (
-                    "Pulsa una letra"
+                    msg("Press a letter")
                   ) : key ? (
                     <kbd>{value}</kbd>
                   ) : (
@@ -88,7 +90,7 @@ export function ShortcutSettings({ bindings, assign }: WorkspacePreferences) {
                 <button
                   type="button"
                   className="topbar-button size-9 shrink-0 disabled:opacity-40"
-                  aria-label={`Desasignar ${label.toLowerCase()}`}
+                  aria-label={msg("Unassign {0}", label.toLowerCase())}
                   disabled={!key}
                   onClick={() => assign(id, null)}
                 >
@@ -99,7 +101,7 @@ export function ShortcutSettings({ bindings, assign }: WorkspacePreferences) {
           })}
         </ul>
       ) : (
-        <p className="text-sm text-muted">No hay acciones que coincidan.</p>
+        <p className="text-sm text-muted">{msg("No matching actions.")}</p>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { msg, locale } from "./i18n";
 import { useEffect, useState } from "react";
 import type { TaskRepositories } from "@organify/storage";
 import type { SyncEngine } from "@organify/sync";
@@ -59,7 +60,7 @@ export function CloudDevices({
           setPending(queue);
         }
       } catch {
-        if (active) setError("No se pudo consultar el registro.");
+        if (active) setError(msg("Could not load the registry."));
       }
     }
     void load();
@@ -90,13 +91,13 @@ export function CloudDevices({
       ) {
         setConfirm(undefined);
         setRevision((n) => n + 1);
-        setError(
-          "Ha cambiado la compatibilidad de los dispositivos. La purga no se ha activado.",
-        );
+        setError(msg("Device compatibility changed. Purging was not enabled."));
         return;
       }
       setError(
-        "No se pudo completar la operación. Actualiza el registro y revisa los cambios pendientes.",
+        msg(
+          "Could not complete the operation. Refresh the registry and review pending changes.",
+        ),
       );
     } finally {
       setBusy(false);
@@ -115,7 +116,7 @@ export function CloudDevices({
             setRevision((n) => n + 1);
           }}
         >
-          Actualizar registro
+          {msg("Refresh registry")}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
@@ -128,33 +129,35 @@ export function CloudDevices({
             >
               <div>
                 <span className="font-medium">
-                  {d.label ?? "Instalación anterior"} · {d.id.slice(-8)}{" "}
+                  {d.label ?? msg("Previous installation")} · {d.id.slice(-8)}{" "}
                   {local === d.id
-                    ? "· Este dispositivo"
+                    ? msg("· This device")
                     : d.mine
-                      ? "· Tu cuenta"
+                      ? msg("· Your account")
                       : ""}
                 </span>
                 <p className="text-muted">
-                  {d.version ? "Organify v" + d.version : "Versión desconocida"}
+                  {d.version
+                    ? "Organify v" + d.version
+                    : msg("Unknown version")}
                   {!d.revoked && d.compatible === false && (
                     <strong className="text-foreground">
                       {d.version
-                        ? " · Requiere actualización"
-                        : " · Sin verificar"}
+                        ? msg(" · Update required")
+                        : msg(" · Unverified")}
                     </strong>
                   )}
                 </p>
                 <p className="text-muted">
                   {d.revoked
-                    ? "Desvinculado"
+                    ? msg("Unlinked")
                     : d.current
-                      ? "Al día"
-                      : "Pendiente"}{" "}
+                      ? msg("Up to date")
+                      : msg("Pending")}{" "}
                   ·{" "}
                   {d.seen
-                    ? new Date(d.seen).toLocaleString("es-ES")
-                    : "Sin confirmación"}
+                    ? new Date(d.seen).toLocaleString(locale)
+                    : msg("Unconfirmed")}
                 </p>
               </div>
               {owner &&
@@ -168,7 +171,7 @@ export function CloudDevices({
                     className={action}
                     onClick={() => setConfirm({ unlink: d.id })}
                   >
-                    Desvincular
+                    {msg("Unlink")}
                   </button>
                 )}
             </div>
@@ -176,7 +179,7 @@ export function CloudDevices({
           {owner && (
             <>
               <label className="flex flex-wrap items-center justify-between gap-2">
-                Periodo de seguridad
+                {msg("Safety period")}
                 <select
                   className="field"
                   disabled={busy}
@@ -187,7 +190,7 @@ export function CloudDevices({
                 >
                   {[0, 7, 15, 30].map((n) => (
                     <option key={n} value={n}>
-                      {n === 0 ? "Sin espera" : n + " días"}
+                      {n === 0 ? msg("No waiting period") : n + msg(" days")}
                     </option>
                   ))}
                 </select>
@@ -203,17 +206,17 @@ export function CloudDevices({
                 }
               >
                 {panel.enabled
-                  ? "Desactivar purga"
-                  : "Activar purga definitiva"}
+                  ? msg("Disable purge")
+                  : msg("Enable permanent purge")}
               </button>
               {!canActivate && (
                 <div className="grid gap-1 text-muted">
                   {panel.compatible === undefined ? (
                     <>
                       <p>
-                        Falta la migración de versiones en Supabase. Hasta que
-                        se aplique, este cliente no puede activar ni ejecutar la
-                        purga.
+                        {msg(
+                          "The Supabase version migration is missing. This client cannot enable or run a purge until it's applied.",
+                        )}
                       </p>
                       {admin && <DeviceVersionsUpgrade />}
                     </>
@@ -221,15 +224,15 @@ export function CloudDevices({
                     <>
                       <p>
                         {panel.enabled
-                          ? "Purga en pausa."
-                          : "Activación bloqueada."}{" "}
-                        Cada dispositivo vinculado debe comunicar una versión
-                        estable de Organify igual o posterior a la 0.23.0. Abre
-                        y sincroniza la aplicación actualizada en cada uno.
+                          ? msg("Purge paused.")
+                          : msg("Activation blocked.")}{" "}
+                        {msg(
+                          "Every linked device must report a stable Organify version of 0.23.0 or later. Open and sync the updated app on each device.",
+                        )}
                       </p>
                       {!!panel.missingMembers && (
                         <p>
-                          Miembros sin dispositivos registrados ·{" "}
+                          {msg("Members without registered devices ·")}{" "}
                           {panel.missingMembers}
                         </p>
                       )}
@@ -240,30 +243,40 @@ export function CloudDevices({
               {panel.enabled && canActivate && (
                 <p className="text-muted">
                   {panel.ready
-                    ? "Dispositivos al día. El análisis comprobará el plazo y los posibles conflictos."
-                    : "Faltan confirmaciones. Cada miembro debe sincronizar al menos un dispositivo y todas las instalaciones registradas deben estar al día."}
+                    ? msg(
+                        "Devices up to date. Analysis will check the waiting period and potential conflicts.",
+                      )
+                    : msg(
+                        "Missing confirmations. Each member must sync at least one device and all registered installations must be up to date.",
+                      )}
                 </p>
               )}
               {confirm && (
                 <div className="grid gap-2 rounded-lg border border-line p-3">
                   <p>
                     {confirm.unlink
-                      ? "Desvincular " +
+                      ? msg("Unlinking ") +
                         confirm.unlink.slice(-8) +
-                        " lo excluye de las confirmaciones. Al volver tendrá que revisar su cola y reconstruir la copia. No cierra su sesión."
+                        msg(
+                          " excludes it from confirmations. On return it must review its queue and rebuild its copy. It stays signed in.",
+                        )
                       : confirm.activate
-                        ? "La próxima limpieza manual o semanal eliminará definitivamente los proyectos borrados que cumplan el plazo de " +
+                        ? msg(
+                            "The next manual or weekly cleanup will permanently remove deleted projects that pass all checks after ",
+                          ) +
                           panel.days +
-                          " días y las comprobaciones."
-                        : "Cambiar el plazo a " +
+                          msg(" days.")
+                        : msg("Changing the waiting period to ") +
                           confirm.keep_days +
-                          " días afectará también a los proyectos ya borrados."}
+                          msg(
+                            " days will also affect projects already deleted.",
+                          )}
                   </p>
                   {confirm.activate && (
                     <p>
-                      Actualiza antes todos los dispositivos a la versión
-                      0.23.0. Las versiones anteriores ya no podrán subir
-                      cambios a este espacio, incluso si desactivas la purga.
+                      {msg(
+                        "Update all devices to 0.23.0 first. Older versions will no longer be able to upload changes to this workspace, even if you disable purging.",
+                      )}
                     </p>
                   )}
                   <div className="flex gap-4">
@@ -275,14 +288,14 @@ export function CloudDevices({
                       }
                       onClick={() => void save(confirm)}
                     >
-                      Confirmar
+                      {msg("Confirm")}
                     </button>
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => setConfirm(undefined)}
                     >
-                      Cancelar
+                      {msg("Cancel")}
                     </button>
                   </div>
                 </div>
@@ -292,27 +305,27 @@ export function CloudDevices({
           {pending && (
             <div className="grid gap-2 rounded-lg border border-line p-3">
               <strong>
-                Sincronización pausada · {pending.length} cambios pendientes
+                {msg("Sync paused ·")} {pending.length} {msg("pending changes")}
               </strong>
               <p>
-                Revisa los cambios antes de reconstruir la copia desde la nube.
-                Las ediciones de datos purgados quedarán archivadas solo en este
-                dispositivo. Las demás volverán a sincronizarse.
+                {msg(
+                  "Review changes before rebuilding from the cloud. Edits to purged data will be archived only on this device. Other edits will sync again.",
+                )}
               </p>
               {pending.length > 0 && (
                 <details>
                   <summary className="cursor-pointer">
-                    Revisar operaciones locales
+                    {msg("Review local operations")}
                   </summary>
                   <ul className="my-2 max-h-44 overflow-auto">
                     {pending.map((op) => (
                       <li key={op.id}>
-                        {op.entity === "project" ? "Proyecto" : "Elemento"} ·{" "}
-                        {op.entityId.slice(-8)} ·{" "}
+                        {op.entity === "project" ? msg("Project") : msg("Item")}{" "}
+                        · {op.entityId.slice(-8)} ·{" "}
                         {op.kind === "delete"
-                          ? "Borrado"
+                          ? msg("Deleted")
                           : op.field.startsWith("doc:")
-                            ? "Edición de nota"
+                            ? msg("Note edit")
                             : op.field +
                               " · " +
                               JSON.stringify(op.value).slice(0, 120)}
@@ -327,10 +340,10 @@ export function CloudDevices({
                         setReviewed(e.target.checked ? revisionIds : "")
                       }
                     />
-                    He revisado los cambios pendientes
+                    {msg("I have reviewed pending changes")}
                   </label>
                   <details>
-                    <summary>Datos completos</summary>
+                    <summary>{msg("Full data")}</summary>
                     <pre className="max-h-44 overflow-auto whitespace-pre-wrap">
                       {JSON.stringify(pending, null, 2)}
                     </pre>
@@ -345,14 +358,14 @@ export function CloudDevices({
                 }
                 onClick={() => void save()}
               >
-                Reconstruir y volver a vincular
+                {msg("Rebuild and relink")}
               </button>
             </div>
           )}
           {recovery.map((value, i) => (
             <details key={i}>
               <summary>
-                Cambios archivados en este dispositivo · {i + 1}
+                {msg("Changes archived on this device ·")} {i + 1}
               </summary>
               <textarea
                 readOnly

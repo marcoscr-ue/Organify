@@ -1,3 +1,4 @@
+import { msg, locale } from "./i18n";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,7 +31,9 @@ export function QuotaSummary({
       <div className="flex flex-wrap justify-between gap-x-2 gap-y-1">
         <span>
           {formatSize(bytes)}
-          {mb ? " de " + formatSize(mb * 1e6) : " · Sin límite propio"}
+          {mb
+            ? msg(" of ") + formatSize(mb * 1e6)
+            : msg(" · No individual limit")}
         </span>
         {mb && (
           <span
@@ -38,7 +41,7 @@ export function QuotaSummary({
               percent >= 95 ? "font-semibold text-danger" : "text-muted"
             }
           >
-            {hard ? "Límite real" : "Aviso"} ·{" "}
+            {hard ? msg("Enforced limit") : msg("Warning")} ·{" "}
             {percent > 0 && percent < 1 ? "<1" : Math.floor(percent)} %
           </span>
         )}
@@ -77,8 +80,8 @@ export function ModeSelect({
       className="field min-w-0 w-full"
       defaultValue={hard ? "hard" : "soft"}
     >
-      <option value="soft">Solo avisar</option>
-      <option value="hard">Límite real</option>
+      <option value="soft">{msg("Warn only")}</option>
+      <option value="hard">{msg("Enforced limit")}</option>
     </select>
   );
 }
@@ -124,10 +127,12 @@ function EditQuota({
           : "";
       setError(
         code === "42501"
-          ? "Ya no tienes permiso para modificar esta cuota. Actualiza el panel."
+          ? msg(
+              "You no longer have permission to change this quota. Refresh the panel.",
+            )
           : code === "22023"
-            ? "Comprueba la cuota de tu cuenta antes de guardar."
-            : "No se pudo guardar la cuota. Vuelve a intentarlo.",
+            ? msg("Check your account quota before saving.")
+            : msg("Could not save quota. Please try again."),
       );
       setBusy(false);
     }
@@ -136,7 +141,7 @@ function EditQuota({
     <form className="mt-2 grid gap-3 rounded-xl bg-panel p-3" onSubmit={submit}>
       <div className="grid items-end gap-2 sm:grid-cols-2">
         <label className="grid min-w-0 gap-1">
-          Cuota (MB)
+          {msg("Quota (MB)")}
           <input
             className="field min-w-0"
             type="number"
@@ -147,20 +152,21 @@ function EditQuota({
             defaultValue={row.mb ?? ""}
           />
         </label>
-        <ModeSelect name="mode" label="Tipo de cuota" hard={row.hard} />
+        <ModeSelect name="mode" label={msg("Quota type")} hard={row.hard} />
       </div>
       {maximum && (
         <p className="text-xs text-muted">
-          Máximo por espacio según tu cuenta · {maximum} MB
+          {msg("Maximum per workspace for your account ·")} {maximum} MB
         </p>
       )}
       <p className="text-xs text-muted">
-        Un límite real pausa las subidas que lo superarían. Los cambios se
-        guardan en local. Borrar elementos conserva el historial.
+        {msg(
+          "An enforced limit pauses uploads that would exceed it. Changes are saved locally. Deleting items preserves history.",
+        )}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy}>
-          Guardar cuota
+          {msg("Save quota")}
         </Button>
         <button
           type="button"
@@ -168,7 +174,7 @@ function EditQuota({
           disabled={busy}
           onClick={cancel}
         >
-          Cancelar
+          {msg("Cancel")}
         </button>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-accent-ink">
@@ -180,7 +186,7 @@ function EditQuota({
             value="reset"
             disabled={busy}
           >
-            {account ? "Usar cuota predeterminada" : "Quitar cuota del espacio"}
+            {account ? msg("Use default quota") : msg("Remove workspace quota")}
           </button>
         )}
         {account && (
@@ -191,7 +197,7 @@ function EditQuota({
             value="unlimited"
             disabled={busy}
           >
-            Sin límite de cuenta
+            {msg("No account limit")}
           </button>
         )}
       </div>
@@ -248,7 +254,7 @@ export function QuotaManager({
   }, [open, session, checkedAt]);
 
   const names = new Map(spaces.map((s) => [s.id, s.name]));
-  const query = filter.trim().toLocaleLowerCase("es");
+  const query = filter.trim().toLocaleLowerCase(locale);
   const filtered = rows
     ?.filter((row) => (row.kind === "account") === (view === "accounts"))
     .map((row) => {
@@ -257,14 +263,14 @@ export function QuotaManager({
           ? row.email || row.id
           : row.kind === "personal"
             ? "Personal"
-            : (names.get(row.id) ?? "Espacio compartido");
+            : (names.get(row.id) ?? msg("Shared workspace"));
       const owner =
         admin && row.kind !== "account" ? row.email || row.owner : "";
       return { row, name, owner };
     })
     .filter(({ name, owner, row }) =>
       [name, owner, row.id].some((value) =>
-        value.toLocaleLowerCase("es").includes(query),
+        value.toLocaleLowerCase(locale).includes(query),
       ),
     );
   return (
@@ -282,9 +288,7 @@ export function QuotaManager({
           setOpen(!open);
         }}
       >
-        {admin
-          ? "Gestionar almacenamiento"
-          : "Gestionar cuotas de mis espacios"}
+        {admin ? msg("Manage storage") : msg("Manage quotas for my workspaces")}
         <InterfaceIcon
           name="chevron"
           className={open ? "size-4 rotate-180" : "size-4"}
@@ -307,33 +311,40 @@ export function QuotaManager({
                     setFilter("");
                   }}
                 >
-                  {tab === "accounts" ? "Cuentas" : "Espacios"}
+                  {tab === "accounts" ? msg("Accounts") : msg("Workspaces")}
                 </button>
               ))}
             </div>
           )}
           <p className="text-xs text-muted">
             {view === "accounts"
-              ? "Cada cuenta incluye Personal y todos los espacios de su propiedad. Una cuota individual sustituye a la predeterminada."
+              ? msg(
+                  "Each account includes Personal and all workspaces it owns. An individual quota overrides the default.",
+                )
               : admin
-                ? "Fuera de tus espacios verás el identificador y el propietario. Las cuotas que fijes aquí solo podrán modificarlas los administradores."
-                : "Cada espacio comparte la cuota de tu cuenta. Los límites fijados por un administrador están protegidos."}
+                ? msg(
+                    "For other workspaces you'll see the ID and owner. Only admins can change quotas you set here.",
+                  )
+                : msg(
+                    "Each workspace shares your account quota. Admin limits are protected.",
+                  )}
           </p>
           {error ? (
             <p role="alert">
-              No se pudieron consultar las cuotas. Pulsa Actualizar para
-              reintentar.
+              {msg("Could not check quotas. Click Refresh to try again.")}
             </p>
           ) : !filtered ? (
-            <p role="status">Consultando cuotas…</p>
+            <p role="status">{msg("Checking quotas…")}</p>
           ) : (
             <>
               <input
                 className="field min-w-0 w-full"
                 type="search"
-                aria-label="Filtrar cuotas"
+                aria-label={msg("Filter quotas")}
                 placeholder={
-                  admin ? "Buscar por correo, nombre o ID" : "Buscar espacio"
+                  admin
+                    ? msg("Search by email, name or ID")
+                    : msg("Search workspaces")
                 }
                 value={filter}
                 onChange={(event) => {
@@ -343,11 +354,11 @@ export function QuotaManager({
               />
               {saved && (
                 <p role="status" className="text-xs text-success">
-                  Cuota guardada.
+                  {msg("Quota saved.")}
                 </p>
               )}
               {!filtered.length && (
-                <p className="text-muted">Sin resultados.</p>
+                <p className="text-muted">{msg("No results.")}</p>
               )}
               <ul className="grid gap-2">
                 {filtered.map(({ row, name, owner }) => {
@@ -374,14 +385,18 @@ export function QuotaManager({
                           <button
                             className="flex items-center gap-1 py-1 text-xs font-semibold text-accent-ink hover:underline"
                             type="button"
-                            title={`Editar cuota de ${name} ${owner}`.trim()}
+                            title={msg(
+                              "Edit quota for {0} {1}",
+                              name,
+                              owner,
+                            ).trim()}
                             onClick={() => {
                               setEdit(key);
                               setSaved(false);
                             }}
                           >
                             <InterfaceIcon name="edit" />
-                            Editar
+                            {msg("Edit")}
                           </button>
                         )}
                       </div>
@@ -392,13 +407,13 @@ export function QuotaManager({
                       />
                       <div className="text-xs text-muted">
                         {row.inherited
-                          ? "Predeterminada"
+                          ? msg("Default")
                           : row.kind === "account"
-                            ? "Personalizada"
+                            ? msg("Custom")
                             : row.managed
-                              ? "Fijada por administración"
+                              ? msg("Set by admin")
                               : row.mb
-                                ? "Fijada por el propietario"
+                                ? msg("Set by owner")
                                 : ""}
                       </div>
                       {edit === key && !locked && (

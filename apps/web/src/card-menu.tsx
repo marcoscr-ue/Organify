@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import type { MouseEvent } from "react";
 import { Dropdown } from "@/components/ui/dropdown";
 import { InterfaceIcon } from "./interface-icon";
@@ -29,7 +30,7 @@ export function CardMenu({
     <Dropdown className="dashboard-card-menu">
       <summary
         className="nav-link grid size-8 cursor-pointer place-items-center p-0"
-        aria-label={`Opciones de ${name}`}
+        aria-label={msg("Options for {0}", name)}
       >
         <InterfaceIcon
           name="more"
@@ -44,7 +45,7 @@ export function CardMenu({
           onClick={(event) => choose(event, customize)}
         >
           <InterfaceIcon name="brush" />
-          Personalizar
+          {msg("Customize")}
         </button>
         {select && (
           <button
@@ -54,7 +55,7 @@ export function CardMenu({
             onClick={(event) => choose(event, select)}
           >
             <InterfaceIcon name="check" />
-            {selected ? "Espacio activo" : "Marcar como activo"}
+            {selected ? msg("Active workspace") : msg("Set as active")}
           </button>
         )}
         {remove && (
@@ -64,7 +65,7 @@ export function CardMenu({
             onClick={(event) => choose(event, remove)}
           >
             <InterfaceIcon name="trash" />
-            Borrar proyecto
+            {msg("Delete project")}
           </button>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { useEffect, useState } from "react";
 import { InterfaceIcon } from "./interface-icon";
 
@@ -13,8 +14,8 @@ export function BackToTop() {
   return (
     <button
       type="button"
-      aria-label="Volver arriba"
-      title="Volver arriba"
+      aria-label={msg("Back to top")}
+      title={msg("Back to top")}
       className="fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-20 grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       onClick={() =>
         window.scrollTo({

@@ -36,4 +36,14 @@ select cron.schedule(
   $$
 );
 
--- Para detenerlo: select cron.unschedule('organify-push-reminders');
+-- Limpia cada día el historial de ejecuciones de pg_cron (1.440 filas/día)
+-- para evitar que cron.job_run_details haga crecer la base de datos.
+select cron.schedule(
+  'cleanup-cron-job-run-details',
+  '0 3 * * *',
+  $$delete from cron.job_run_details where end_time < now() - interval '1 day';$$
+);
+
+-- Para detenerlos:
+--   select cron.unschedule('organify-push-reminders');
+--   select cron.unschedule('cleanup-cron-job-run-details');

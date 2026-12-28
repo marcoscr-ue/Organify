@@ -350,8 +350,11 @@ Se hace una vez por proyecto Supabase, que ya debe tener aplicadas las migracion
 
    ```sql
    select cron.unschedule('organify-push-reminders');
+   select cron.unschedule('cleanup-cron-job-run-details');
    delete from vault.secrets where name in ('organify_push_url', 'organify_push_cron_secret');
    ```
+
+   `supabase/push-schedule.sql` programa también `cleanup-cron-job-run-details` para borrar a diario los registros antiguos de `cron.job_run_details` (que crece ~1.440 filas al día). Consulta [SUPABASE.md](SUPABASE.md) para la guía inicial y la limpieza de instalaciones existentes.
 
 6. Despliega `apps/web/dist` por HTTPS, o el ZIP del workflow **Publicar PWA**. No necesita variables nuevas.
 
