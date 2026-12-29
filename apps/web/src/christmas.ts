@@ -9,9 +9,11 @@ export function christmasSeason(date: Date) {
 
 const greetingKey = "organify.christmas-greeting-season";
 
-export function shouldGreet(season?: number) {
+export function shouldGreet(season?: number, showingRelease = false) {
+  // A seen greeting can accompany an update without reopening on its own.
   return (
-    season !== undefined && localStorage.getItem(greetingKey) !== String(season)
+    season !== undefined &&
+    (showingRelease || localStorage.getItem(greetingKey) !== String(season))
   );
 }
 

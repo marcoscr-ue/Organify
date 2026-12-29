@@ -1,5 +1,14 @@
-import { en, es } from "chrono-node";
+import { de, en, es, fr, pt, zh } from "chrono-node";
 import type { NewItem } from "@organify/core";
+
+const parsers = new Map<string, Pick<typeof en, "parse">>([
+  ["de", de],
+  ["en-GB", en.GB],
+  ["zh-CN", zh.hans],
+  ["es", es],
+  ["fr", fr],
+  ["pt-BR", pt],
+]);
 
 export function parseCapture(
   input: string,
@@ -9,7 +18,7 @@ export function parseCapture(
 ): NewItem {
   const text = input.trim();
   if (!detectDates) return { title: text };
-  const [match] = (language === "es" ? es : en).parse(text, now, {
+  const [match] = (parsers.get(language) ?? en).parse(text, now, {
     forwardDate: true,
   });
   if (!match) return { title: text };

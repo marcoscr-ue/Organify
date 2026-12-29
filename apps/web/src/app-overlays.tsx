@@ -24,6 +24,7 @@ import {
   subscribeToAutomaticNotes,
 } from "./startup-notes";
 import { rememberGreeting, shouldGreet } from "./christmas";
+import worldBanner from "./world-banner.svg";
 import christmasBanner from "./christmas-banner.svg";
 import {
   DesktopPreference,
@@ -408,7 +409,13 @@ const previousInstallation =
     ? hadInstallation(readActiveAccount().database)
     : undefined;
 
-export function StartupDialog({ season }: { season?: number }) {
+export function StartupDialog({
+  season,
+  reduceMotion,
+}: {
+  season?: number;
+  reduceMotion: boolean;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const headingId = useId();
   // Only greet on entry, never in the middle of a session or when changing settings.
@@ -418,16 +425,33 @@ export function StartupDialog({ season }: { season?: number }) {
     notes?: Release;
   }>();
   const [skip, setSkip] = useState(false);
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(
+    () =>
+      reduceMotion ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  const carousel = Boolean(announcement?.notes && announcement.greeting);
+  const [hidden, setHidden] = useState(() => document.hidden);
+  useEffect(() => {
+    if (!carousel) return;
+    const syncVisibility = () => setHidden(document.hidden);
+    syncVisibility();
+    document.addEventListener("visibilitychange", syncVisibility);
+    return () =>
+      document.removeEventListener("visibilitychange", syncVisibility);
+  }, [carousel]);
 
   useEffect(() => {
     const core = window.__TAURI__?.core;
     let active = true;
     let notes: Release | undefined;
     let existing = false;
+    const featured = Boolean(releaseForVersion(appVersion())?.banner);
 
     function present() {
       // Check and mark the version once even if two PWA tabs start together.
-      if (previousInstallation && navigator.locks) {
+      if ((previousInstallation || featured) && navigator.locks) {
         void navigator.locks
           .request("organify-startup-notes", show)
           .catch(() => show());
@@ -437,14 +461,14 @@ export function StartupDialog({ season }: { season?: number }) {
     function show() {
       if (!active || document.querySelector("dialog[open]")) return;
       document.removeEventListener("close", present, true);
-      if (previousInstallation) {
+      if (previousInstallation || featured) {
         try {
-          notes = claimUpdateNotes(appVersion(), existing);
+          notes = claimUpdateNotes(appVersion(), existing) ?? notes;
         } catch (error) {
           console.error(msg("Could not record the current version."), error);
         }
       }
-      const greeting = shouldGreet(entrySeason);
+      const greeting = shouldGreet(entrySeason, Boolean(notes));
       if (greeting || notes) setAnnouncement({ greeting, notes });
     }
 
@@ -506,76 +530,214 @@ export function StartupDialog({ season }: { season?: number }) {
   if (!announcement) return null;
   const { greeting, notes } = announcement;
   const close = () => dialog.current?.close();
+  const slides: { title: string; image?: string; body: ReactNode }[] = [];
+  if (notes) {
+    slides.push({
+      title: notes.banner ? msg(notes.banner.title) : msg("Release notes"),
+      image: notes.banner?.artwork === "world" ? worldBanner : undefined,
+      body: (
+        <>
+          <p>
+            {msg(
+              notes.banner?.summary ??
+                notes.changes.find(
+                  (change) => !change.windowsOnly || desktopWindow,
+                )?.text ??
+                "Release notes",
+            )}
+          </p>
+          {notes.banner?.tip && (
+            <p className="mt-2 text-muted">{msg(notes.banner.tip)}</p>
+          )}
+          <details
+            key={index}
+            className="mt-3 text-left"
+            onToggle={(event) => {
+              if (event.currentTarget.open) setPaused(true);
+            }}
+          >
+            <summary className="cursor-pointer text-left font-medium text-accent-ink">
+              {msg("Version {0}", notes.label ?? notes.version)}
+            </summary>
+            <div className="mt-3">
+              <ReleaseChanges release={notes} />
+            </div>
+          </details>
+        </>
+      ),
+    });
+  }
+  if (greeting)
+    slides.push({
+      title: msg("Happy holidays!"),
+      image: christmasBanner,
+      body: (
+        <p className="mx-auto max-w-sm text-balance">
+          {msg(
+            "Among all your plans, make time for yourself and the people you love. Thanks for making Organify part of your day.",
+          )}
+        </p>
+      ),
+    });
+
+  function select(next: number) {
+    setPaused(true);
+    setIndex((next + slides.length) % slides.length);
+    dialog.current?.scrollTo(0, 0);
+  }
+
   return (
     <Dialog
       ref={dialog}
       aria-labelledby={headingId}
       onClose={acknowledge}
-      className={`${dialogClass} ${notes ? "w-[min(42rem,calc(100%-2rem))]" : "w-[min(30rem,calc(100%-2rem))]"}`}
+      onKeyDown={(event) => {
+        if (!carousel) return;
+        if (event.key === "Tab") setPaused(true);
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        event.stopPropagation();
+        select(index + (event.key === "ArrowRight" ? 1 : -1));
+      }}
+      className={`${dialogClass} w-[min(36rem,calc(100%-2rem))]`}
     >
-      {greeting && (
-        <>
-          <div className="relative">
-            <img
-              src={christmasBanner}
-              width={960}
-              height={384}
-              alt=""
-              className="w-full"
-            />
-            <div className="absolute top-2 right-2 rounded-full bg-paper">
-              <CloseDialogButton onClick={close} />
-            </div>
-          </div>
-          <div className="px-6 py-6 text-center">
-            <h2
-              id={headingId}
-              className="text-2xl font-extrabold tracking-tight text-accent-ink"
+      <div className="relative overflow-clip @container">
+        <button
+          type="button"
+          aria-label={msg("Close")}
+          title={msg("Close")}
+          onClick={close}
+          className="absolute top-1 right-1 z-10 grid size-9 place-items-center rounded-full text-muted hover:text-foreground"
+        >
+          <span className="grid size-7 place-items-center rounded-full bg-paper shadow-sm">
+            <InterfaceIcon name="close" className="size-4" />
+          </span>
+        </button>
+        <div
+          className={`flex ${reduceMotion ? "" : "motion-safe:transition-transform motion-safe:duration-500"}`}
+          style={{ transform: `translateX(-${index * 100}%)` }}
+          aria-live={paused ? "polite" : "off"}
+        >
+          {slides.map(({ title, image, body }, i) => (
+            <section
+              key={title}
+              inert={i !== index}
+              className="flex w-full shrink-0 flex-col"
             >
-              {msg("Happy holidays!")}
-            </h2>
-            <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-balance">
-              {msg(
-                "Among all your plans, make time for yourself and the people you love. Thanks for making Organify part of your day.",
+              {image ? (
+                <img
+                  src={image}
+                  alt=""
+                  width={960}
+                  height={carousel || notes ? 300 : 384}
+                  className={`w-full object-cover ${notes ? "aspect-[20/7]" : ""}`}
+                />
+              ) : (
+                <div className="flex aspect-[20/7] items-center justify-center bg-linear-to-br from-indigo-950 to-violet-600 px-12 text-center text-lg font-bold text-white">
+                  Organify · {notes?.label ?? notes?.version}
+                </div>
               )}
-            </p>
-            {!notes && (
-              <Button className="mt-6 min-w-32" onClick={close}>
-                {msg("Thank you!")}
-              </Button>
-            )}
-          </div>
-        </>
-      )}
-      {notes && (
-        <>
-          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
-            <h2
-              id={greeting ? undefined : headingId}
-              className="text-lg font-semibold"
+              <div className="my-auto px-5 pt-4 pb-3 text-center text-sm leading-relaxed text-pretty">
+                <h2
+                  id={i === index ? headingId : undefined}
+                  className="mb-2 text-xl font-extrabold tracking-tight text-accent-ink"
+                >
+                  {title}
+                </h2>
+                {body}
+              </div>
+            </section>
+          ))}
+        </div>
+        {carousel && (
+          <div className="flex items-center justify-center pb-2">
+            {([-1, 1] as const).map((direction) => (
+              <button
+                type="button"
+                key={direction}
+                aria-label={
+                  direction < 0
+                    ? msg("Previous announcement")
+                    : msg("Next announcement")
+                }
+                onClick={() => select(index + direction)}
+                className={`group absolute bottom-2 grid size-9 place-items-center rounded-full text-accent-ink @min-[410px]:bottom-auto @min-[410px]:top-[17.5cqw] @min-[410px]:-translate-y-1/2 ${direction < 0 ? "left-2" : "right-2"}`}
+              >
+                <span className="grid size-7 place-items-center rounded-full bg-paper/95 shadow-sm group-hover:bg-paper">
+                  <InterfaceIcon
+                    name="chevron"
+                    className={`size-4 ${direction < 0 ? "rotate-90" : "-rotate-90"}`}
+                  />
+                </span>
+              </button>
+            ))}
+            {slides.map(({ title }, i) => (
+              <button
+                type="button"
+                key={title}
+                aria-label={title}
+                aria-current={index === i ? "true" : undefined}
+                onClick={() => select(i)}
+                className="grid h-8 min-w-8 place-items-center rounded-full px-1 hover:bg-panel"
+              >
+                {index === i ? (
+                  <span className="h-2 w-8 overflow-hidden rounded-full bg-primary/25">
+                    <span
+                      className="block h-full origin-left animate-[announcement-progress_8s_linear_forwards] rounded-full bg-primary"
+                      style={{
+                        animationPlayState:
+                          paused || hidden ? "paused" : "running",
+                      }}
+                      onAnimationEnd={() => setIndex((i + 1) % slides.length)}
+                    />
+                  </span>
+                ) : (
+                  <span className="size-2 rounded-full bg-muted/50" />
+                )}
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-label={
+                paused ? msg("Resume carousel") : msg("Pause carousel")
+              }
+              onClick={() => setPaused(!paused)}
+              className="grid size-8 place-items-center rounded-full text-muted @min-[410px]:absolute @min-[410px]:right-4 hover:bg-panel"
             >
-              {msg("Release notes")}
-            </h2>
-            {!greeting && <CloseDialogButton onClick={close} />}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                className="size-4 fill-current"
+              >
+                <path
+                  d={paused ? "M4 2v12l10-6Z" : "M3 2h3v12H3zM10 2h3v12h-3z"}
+                />
+              </svg>
+            </button>
           </div>
-          <div className="p-5">
-            <ReleaseChanges release={notes} />
-          </div>
-          <div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-line bg-paper px-4 py-3 sm:px-5">
-            <label className="flex items-center gap-2 text-sm text-muted">
-              <input
-                type="checkbox"
-                className="accent-primary"
-                checked={skip}
-                onChange={(event) => setSkip(event.target.checked)}
-              />
-              {msg("Hide automatic release notes")}
-            </label>
-            <Button type="button" className="shrink-0" onClick={close}>
-              {msg("Close")}
-            </Button>
-          </div>
-        </>
+        )}
+      </div>
+      {notes ? (
+        <div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-line bg-paper px-4 py-3 sm:px-5">
+          <label className="flex items-center gap-2 text-sm text-muted">
+            <input
+              type="checkbox"
+              className="accent-primary"
+              checked={skip}
+              onChange={(event) => setSkip(event.target.checked)}
+            />
+            {msg("Hide automatic release notes")}
+          </label>
+          <Button type="button" className="shrink-0" onClick={close}>
+            {msg("Close")}
+          </Button>
+        </div>
+      ) : (
+        <div className="pb-6 text-center">
+          <Button className="min-w-32" onClick={close}>
+            {msg("Thank you!")}
+          </Button>
+        </div>
       )}
     </Dialog>
   );
@@ -917,7 +1079,7 @@ export function AppControls({
         onOpen={() => setLanguages(true)}
         onClose={() => setLanguages(false)}
         triggerClass={iconButtonClass}
-        trigger={<InterfaceIcon name="globe" className="size-5" />}
+        trigger={<InterfaceIcon name="globe" className="size-4.5" />}
       >
         {languages && <LanguagePanel />}
       </AppDialog>

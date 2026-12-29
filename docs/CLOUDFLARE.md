@@ -1,43 +1,43 @@
-# Organify Packages en Cloudflare Pages
+# Organify Packages on Cloudflare Pages
 
-El repositorio contiene el código y las traducciones. Pages publica únicamente los archivos generados en `catalog/dist`. El cliente descarga el índice al abrir el globo y el JSON al instalar o actualizar un idioma. Estos archivos son públicos. No añadas claves de Supabase, credenciales ni datos de usuarios al catálogo ni a las variables de Pages.
+The repository contains the source code and translations. Cloudflare Pages publishes only the generated files in `catalog/dist`. The client downloads the index when opening the globe and the JSON file when installing or updating a language. These files are public. Do not add Supabase keys, credentials, or user data to the catalog or to Pages environment variables.
 
-## 1. Preparar GitHub
+## 1. Prepare GitHub
 
-Desde la raíz del repositorio ejecuta `node catalog/build.mjs` y `corepack pnpm test`. Comprueba que [el directorio catalog en main](https://github.com/marcoscr-ue/Organify/tree/main/catalog) ya contiene `build.mjs`, `_headers` y `languages/v1/es.json` antes de elegir esa rama en Pages. El primer despliegue necesita que esos cambios estén en GitHub. Integra la rama de trabajo por el flujo habitual de revisión. No hace falta publicar una versión de la app para que Pages pueda leer el catálogo.
+From the root of the repository, run `node catalog/build.mjs` and `corepack pnpm test`. Verify that the [catalog directory in main](https://github.com/marcoscr-ue/Organify/tree/main/catalog) already contains `build.mjs`, `_headers`, and `languages/v1/es.json` before selecting that branch for Pages. The first deployment requires these changes to be present in GitHub. Integrate your work branch via the standard pull request workflow. You do not need to publish an app version for Pages to read the catalog.
 
-## 2. Vincular Cloudflare y GitHub
+## 2. Link Cloudflare and GitHub
 
-1. Entra en [Cloudflare](https://dash.cloudflare.com/). En **Workers & Pages**, elige **Create application**. Abajo, sigue **Get started** o **Continue to Pages** y elige **Import an existing Git repository**.
-2. Elige **GitHub**. Autoriza la aplicación **Cloudflare Workers & Pages** con tu cuenta. Instálala en **marcoscr-ue** y limita el acceso mediante **Only select repositories** a **Organify**. Si ya estaba instalada, revisa [las instalaciones de GitHub](https://github.com/settings/installations) y añade el repositorio a su configuración.
-3. Selecciona **marcoscr-ue/Organify** y pulsa **Begin setup**. Configura los campos de la tabla y pulsa **Save and Deploy**.
+1. Go to [Cloudflare](https://dash.cloudflare.com/). In **Workers & Pages**, choose **Create application**. Below, follow **Get started** or **Continue to Pages** and select **Import an existing Git repository**.
+2. Choose **GitHub**. Authorize the **Cloudflare Workers & Pages** app with your account. Install it in **marcoscr-ue** and restrict access via **Only select repositories** to **Organify**. If it's already installed, check [your GitHub installations](https://github.com/settings/installations) and add the repository to its configuration.
+3. Select **marcoscr-ue/Organify** and click **Begin setup**. Configure the table fields and click **Save and Deploy**.
 
-| Campo                  | Valor                                  |
-| ---------------------- | -------------------------------------- |
-| Project name           | `organify-packages` si está disponible |
-| Production branch      | `main`                                 |
-| Framework preset       | `None`                                 |
-| Root directory         | `catalog`                              |
-| Build command          | `node build.mjs`                       |
-| Build output directory | `dist`                                 |
+| Field                  | Value                            |
+| ---------------------- | -------------------------------- |
+| Project name           | `organify-packages` if available |
+| Production branch      | `main`                           |
+| Framework preset       | `None`                           |
+| Root directory         | `catalog`                        |
+| Build command          | `node build.mjs`                 |
+| Build output directory | `dist`                           |
 
-La ruta de salida se interpreta desde el directorio raíz elegido. El generador usa solo Node.js. El proyecto de Pages no necesita un dominio propio, tokens de despliegue en GitHub ni acceso a Supabase.
+The output path is interpreted relative to the selected root directory. The builder uses only Node.js. The Pages project does not require a custom domain, GitHub deployment tokens, or access to Supabase.
 
-4. En **Settings → Build → Build watch paths** sustituye el patrón de inclusión global por `catalog/*` para evitar despliegues al editar otras partes del monorepositorio. Deja vacías las exclusiones. En **Branch control** puedes desactivar las vistas previas si solo quieres desplegar producción.
-5. Abre la dirección estable del proyecto. Debe mostrar **Organify Packages**. El enlace **Language catalog v1** debe mostrar el índice JSON con `es`, su revisión, número de bytes y SHA-256. No uses la dirección temporal de una compilación concreta.
+4. In **Settings → Build → Build watch paths**, replace the global inclusion pattern with `catalog/*` to prevent deployments when editing other parts of the monorepo. Leave exclusions empty. In **Branch control**, you can disable preview views if you only want to deploy production.
+5. Open the project's permanent URL. It should display **Organify Packages**. The **Language catalog v1** link should show the JSON index with `de`, `en-GB`, `zh-CN`, `es`, `fr`, and `pt-BR`, including the revision, byte count, and SHA-256 hash for each package. Do not use a specific build's temporary URL.
 
-Referencias de Cloudflare sobre [integración Git](https://developers.cloudflare.com/pages/get-started/git-integration/), [permisos de GitHub](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/), [filtros por ruta](https://developers.cloudflare.com/pages/configuration/build-watch-paths/) y [cabeceras](https://developers.cloudflare.com/pages/configuration/headers/).
+Cloudflare references on [Git integration](https://developers.cloudflare.com/pages/get-started/git-integration/), [GitHub permissions](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/), [route filters](https://developers.cloudflare.com/pages/configuration/build-watch-paths/) and [headers](https://developers.cloudflare.com/pages/configuration/headers/).
 
-## 3. Conectar PWA, Windows y Android
+## 3. Connect PWA, Windows, and Android
 
-1. En [las variables de Actions de Organify](https://github.com/marcoscr-ue/Organify/settings/variables/actions) elige **New repository variable**. También se llega desde **Settings → Secrets and variables → Actions → Variables**.
-2. Pon `VITE_LANGUAGE_CATALOG` como nombre y la URL estable seguida de `/languages/v1/` como valor. Si obtuviste el nombre propuesto, será `https://organify-packages.pages.dev/languages/v1/`. Sustituye el dominio si es diferente. No añadas `index.json`. Es una [variable pública de compilación](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-variables).
-3. Guarda y ejecuta **Actions → Comprobar catálogo de Cloudflare → Run workflow** en `main` tras finalizar el despliegue. El flujo comprueba HTTPS, CORS, tipo de contenido, revisión, bytes e integridad frente al mismo código que generó el catálogo.
-4. Compila los tres clientes usando los flujos habituales de publicación una vez configurada la variable. Un binario ya construido conserva su URL anterior. Con el dominio estable, las revisiones posteriores de las traducciones se publican al integrar los cambios del catálogo en `main`.
+1. In [Organify's Actions environment variables](https://github.com/marcoscr-ue/Organify/settings/variables/actions), select **New repository variable**. You can also access it from **Settings → Secrets and variables → Actions → Variables**.
+2. Enter `VITE_LANGUAGE_CATALOG` as the name and the stable URL followed by `/languages/v1/` as the value. If you received the suggested name, it will be `https://organify-packages.pages.dev/languages/v1/`. Replace the domain if different. Do not include `index.json`. This is a [build-time public variable](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-variables).
+3. Save the variable, open the [catalog check workflow](../.github/workflows/check-catalog.yml) in GitHub Actions and select **Run workflow** on `main` after deployment completes. The workflow verifies HTTPS, CORS, content type, revision, size, and integrity against the same code that generated the catalog.
+4. Build the three clients using the standard publishing workflows once the variable is configured. A pre-built binary retains its previous URL. With the stable domain, subsequent translation revisions are published when changes to the catalog are integrated into `main`.
 
-## 4. Comprobar desde PowerShell
+## 4. Verify from PowerShell
 
-Desde la misma revisión desplegada, sustituye el dominio de ejemplo por el asignado.
+From the same deployed version, replace the example domain with the assigned one.
 
 ```powershell
 $env:VITE_LANGUAGE_CATALOG = "https://organify-packages.pages.dev/languages/v1/"
@@ -46,6 +46,6 @@ node catalog/check.mjs
 corepack pnpm dev
 ```
 
-La variable de esta sesión también se puede definir en `apps/web/.env.local` para desarrollo. En una instalación nueva en inglés abre el globo y comprueba la petición a `index.json`. Instala Español, comprueba la petición a `es.json` y vuelve a abrir la app. Para verificar el arranque offline usa una compilación de producción con el service worker activo. Consulta [Idiomas](IDIOMAS.md) para probar la migración.
+The session variable can also be defined in `apps/web/.env.local` for development. In a new English installation, open the globe and verify the request to `index.json`. Install Spanish, verify the request to `es.json`, and reopen the app. To verify offline startup, use a production build with the service worker active. See [Languages](IDIOMAS.md) to test migration.
 
-Si el índice devuelve HTML o 404, comprueba la rama, la raíz, el directorio de salida y la URL. Si falta CORS, comprueba que Pages recibió `_headers` en la raíz de la salida y que no hay una pantalla de autenticación delante de los JSON. Si el hash difiere, compara el commit desplegado con el usado por el comprobador y espera a que concluya la publicación.
+If the index returns HTML or 404, check the branch, root, output directory, and URL. If CORS is missing, verify that Pages received `_headers` at the output root and that there is no authentication screen blocking access to the JSON files. If the hash differs, compare the deployed commit with the one used by the checker and wait for the deployment to complete.

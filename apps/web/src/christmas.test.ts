@@ -23,6 +23,8 @@ it("saluda una vez por temporada, aunque cambie el año", () => {
   expect(shouldGreet(undefined)).toBe(false);
   expect(shouldGreet(christmasSeason(new Date(2026, 11, 24)))).toBe(true);
   rememberGreeting(2026);
+  expect(shouldGreet(2026, true)).toBe(true);
+  expect(shouldGreet(undefined, true)).toBe(false);
   expect(shouldGreet(christmasSeason(new Date(2026, 11, 25)))).toBe(false);
   expect(shouldGreet(christmasSeason(new Date(2027, 0, 6)))).toBe(false);
   expect(shouldGreet(christmasSeason(new Date(2027, 11, 15)))).toBe(true);

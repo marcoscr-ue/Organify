@@ -45,7 +45,7 @@ export function releaseForVersion(version: string) {
   );
 }
 
-// Called only for web and Android. A stale PWA tab must never move the
+// Featured banners also welcome new profiles. A stale tab must never move the
 // marker backwards, even if it is opened again after an update.
 export function claimUpdateNotes(version: string, existing: boolean) {
   const release = releaseForVersion(version);
@@ -57,7 +57,7 @@ export function claimUpdateNotes(version: string, existing: boolean) {
   )
     return;
   localStorage.setItem(versionKey, release.version);
-  if (!previous && !existing) return;
+  if (!previous && !existing && !release.banner) return;
   if (!automaticNotesEnabled()) return;
   if (release.changes.some((change) => !change.windowsOnly)) return release;
 }

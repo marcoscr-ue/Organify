@@ -540,7 +540,7 @@ export function HomeDashboard({
             <WorkspaceCard
               autoScrollDescriptions={autoScrollDescriptions}
               cleanWorkspaceCovers={cleanWorkspaceCovers}
-              name="Personal"
+              name={msg("Personal")}
               description={msg("Your private space for everyday tasks.")}
               ownerLabel={msg("Only you")}
               selected={!selectedSpaceId}

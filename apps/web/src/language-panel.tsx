@@ -62,7 +62,7 @@ export function LanguagePanel() {
       !installed.some((f) => f.code === item.code) && matches(item.name),
   );
   const installedRows = [
-    { code: "en", name: "English", revision: 0, bytes: 0, sha256: "" },
+    { code: "en", name: "English (US)", revision: 0, bytes: 0, sha256: "" },
     ...installed,
   ].filter((item) => matches(item.name));
   if (removing)

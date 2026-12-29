@@ -262,7 +262,7 @@ export function QuotaManager({
         row.kind === "account"
           ? row.email || row.id
           : row.kind === "personal"
-            ? "Personal"
+            ? msg("Personal")
             : (names.get(row.id) ?? msg("Shared workspace"));
       const owner =
         admin && row.kind !== "account" ? row.email || row.owner : "";

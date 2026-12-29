@@ -106,7 +106,7 @@ export function CloudDevices({
   return (
     <div className="grid gap-2 border-t border-line py-3 text-xs">
       <div className="flex items-center justify-between gap-2">
-        <strong>{workspace?.name ?? "Personal"}</strong>
+        <strong>{workspace?.name ?? msg("Personal")}</strong>
         <button
           className={action}
           type="button"

@@ -30,7 +30,7 @@ it("incluye los cambios exclusivos de Windows según la plataforma", () => {
       windowsChange.text,
     );
   expect(releaseNotes("0.7.1", "windows")).toContain(
-    "Los controles de ventana funcionan",
+    "Window controls now work in the top bar on Windows.",
   );
 });
 
