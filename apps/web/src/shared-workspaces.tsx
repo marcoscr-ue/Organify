@@ -291,7 +291,7 @@ export const WorkspacePicker = forwardRef<
           {spaces.length > 0 && (
             <option value={allSpacesId}>{msg("All workspaces")}</option>
           )}
-          <option value="">Personal</option>
+          <option value="">{msg("Personal")}</option>
           {spaces.map((entry) => (
             <option key={entry.id} value={entry.id}>
               {entry.name}

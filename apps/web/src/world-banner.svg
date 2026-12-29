@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300">
+  <defs>
+    <linearGradient id="sky" x2=".15" y2="1">
+      <stop stop-color="#181649"/><stop offset=".6" stop-color="#5540a0"/><stop offset="1" stop-color="#bb82cc"/>
+    </linearGradient>
+    <radialGradient id="sea" cx=".35" cy=".2" r=".8">
+      <stop stop-color="#83efff"/><stop offset=".6" stop-color="#3689eb"/><stop offset="1" stop-color="#2539a5"/>
+    </radialGradient>
+    <linearGradient id="land" x2=".4" y2="1">
+      <stop stop-color="#e0ffc3"/><stop offset="1" stop-color="#30cd9d"/>
+    </linearGradient>
+    <clipPath id="earth"><circle cx="480" cy="147" r="118"/></clipPath>
+    <clipPath id="card"><rect width="88" height="56" rx="9"/></clipPath>
+    <rect id="rim" width="88" height="56" rx="9" stroke="white" stroke-width="5" fill="none"/>
+    <path id="spark" fill="#ffe5ae" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12"/>
+    <path id="star" fill="#ffdb39" d="M0-10 2.3-3 9.5-3 3.7 1 6 8 0 4-6 8-3.7 1-9.5-3-2.3-3Z"/>
+    <pattern id="stars" width="8" height="7" patternUnits="userSpaceOnUse"><circle cx="4" cy="3" r="1.5" fill="white"/></pattern>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H960V300H0Z"/>
+  <g fill="#e1d6ff" opacity=".8">
+    <circle cx="60" cy="100" r="3"/><circle cx="168" cy="29" r="2"/><circle cx="330" cy="47" r="4"/><circle cx="608" cy="21" r="2"/><circle cx="756" cy="81" r="3"/><circle cx="913" cy="149" r="3"/><circle cx="699" cy="131" r="2"/><circle cx="221" cy="138" r="3"/>
+  </g>
+  <use href="#spark" x="85" y="52"/><use href="#spark" x="290" y="123"/><use href="#spark" x="655" y="64"/><use href="#spark" x="805" y="149"/>
+  <circle cx="480" cy="147" r="142" fill="#e1ceff" opacity=".1"/>
+  <circle cx="480" cy="147" r="128" fill="#bbfaff" opacity=".17"/>
+  <circle cx="480" cy="147" r="118" fill="url(#sea)" stroke="#bafaff" stroke-width="4"/>
+  <g clip-path="url(#earth)">
+    <g fill="none" stroke="#ddf9ff" opacity=".28" stroke-width="2">
+      <ellipse cx="480" cy="147" rx="67" ry="118"/><path d="M480 29V265M357 147H603M367 79Q480 109 593 79M367 205Q480 175 593 205"/>
+    </g>
+    <path fill="url(#land)" d="M411 128 424 114 450 111 466 120 485 119 506 151 527 148 516 166 503 174 507 188 490 214 472 223 459 199 460 180 448 165 422 165 407 151ZM422 103 425 91 437 89 439 76 454 71 461 56 481 42 498 48 477 64 486 76 498 63 522 57 549 44 578 69 607 110 581 133 557 127 546 147 535 128 519 117 508 126 486 109 471 110 463 95 450 92 440 105ZM409 78 414 64 421 76 418 85 406 87ZM518 187 525 181 522 200 515 206ZM357 107 376 123 387 152 372 166 364 146ZM366 51 418 27 443 31 416 53 395 56Z"/>
+    <path d="M374 119A112 112 0 0 1 473 36" stroke="white" stroke-width="5" opacity=".6" stroke-linecap="round" fill="none"/>
+  </g>
+  <path d="M-20 177C99 211 192 21 240 74S120 128 172 171C245 230 628 188 718 84" stroke="#fff1cd" stroke-width="3.5" stroke-dasharray="9 12" stroke-linecap="round" fill="none"/>
+  <g transform="translate(704 63) rotate(-12)">
+    <path d="M0 14 109-15 48 56 37 26Z" fill="#fff9df"/><path d="M37 26 109-15 47 35 33 49Z" fill="#dbb7fc"/><path d="M33 49 47 35 51 43Z" fill="#996dd1"/>
+  </g>
+  <path d="M0 248Q32 218 63 236Q85 175 147 224Q208 206 246 269H730Q744 224 802 228Q834 171 885 213Q938 189 960 218V300H0Z" fill="#d9c0ff" opacity=".55"/>
+  <path d="M0 271Q41 241 88 261Q121 224 170 258Q480 224 790 265Q828 230 880 251Q929 225 960 243V300H0Z" fill="#f3daff" opacity=".75"/>
+  <g transform="translate(84 193) rotate(-10 44 28)">
+    <g clip-path="url(#card)"><path fill="#bd173c" d="M0 0H88V56H0Z"/><path stroke="white" stroke-width="4.3" d="M0 6.5H88M0 15H88M0 23.7H88M0 32.3H88M0 41H88M0 49.5H88"/><path fill="#253979" d="M0 0H37V30H0Z"/><path fill="url(#stars)" d="M0 0H37V30H0Z"/></g><use href="#rim"/>
+  </g>
+  <g transform="translate(201 209) rotate(-7 44 28)">
+    <g clip-path="url(#card)"><path fill="#18357d" d="M0 0H88V56H0Z"/><path stroke="white" stroke-width="12" d="M0 0 88 56M88 0 0 56"/><path stroke="#d71e42" stroke-width="5" d="M0 0 88 56M88 0 0 56"/><path stroke="white" stroke-width="19" d="M44 0V56M0 28H88"/><path stroke="#d71e42" stroke-width="11" d="M44 0V56M0 28H88"/></g><use href="#rim"/>
+  </g>
+  <g transform="translate(318 219) rotate(-4 44 28)">
+    <g clip-path="url(#card)"><path fill="#cf1635" d="M0 0H88V56H0Z"/><path fill="#ffca26" d="M0 14H88V42H0Z"/><path fill="#be2139" stroke="#fff3cb" stroke-width="2" d="M21 23H32V32Q26 39 21 32Z"/><path stroke="#bc2740" stroke-width="3" d="M21 20H32M17 24V34M36 24V34"/></g><use href="#rim"/>
+  </g>
+  <g transform="translate(436 224)">
+    <g clip-path="url(#card)"><path fill="#fff" d="M0 0H88V56H0Z"/><path fill="#15429c" d="M0 0H29V56H0Z"/><path fill="#ed3242" d="M59 0H88V56H59Z"/></g><use href="#rim"/>
+  </g>
+  <g transform="translate(554 219) rotate(4 44 28)">
+    <g clip-path="url(#card)"><path fill="#171520" d="M0 0H88V56H0Z"/><path fill="#e12331" d="M0 19H88V56H0Z"/><path fill="#ffcf32" d="M0 37H88V56H0Z"/></g><use href="#rim"/>
+  </g>
+  <g transform="translate(671 209) rotate(7 44 28)">
+    <g clip-path="url(#card)"><path fill="#009b58" d="M0 0H88V56H0Z"/><path fill="#ffdc36" d="M7 28 44 5 81 28 44 51Z"/><circle cx="44" cy="28" r="14" fill="#243483"/><path stroke="white" stroke-width="3" fill="none" d="M31 24Q43 23 57 32"/></g><use href="#rim"/>
+  </g>
+  <g transform="translate(788 193) rotate(10 44 28)">
+    <g clip-path="url(#card)"><path fill="#e52632" d="M0 0H88V56H0Z"/><use href="#star" x="17" y="18"/><use href="#star" transform="translate(30 7) scale(.34)"/><use href="#star" transform="translate(36 14) scale(.34)"/><use href="#star" transform="translate(36 23) scale(.34)"/><use href="#star" transform="translate(30 30) scale(.34)"/></g><use href="#rim"/>
+  </g>
+</svg>

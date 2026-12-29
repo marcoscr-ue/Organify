@@ -734,7 +734,7 @@ export function CloudPanel({
               )}
               <ul className="my-3 grid gap-2">
                 <SpaceRow
-                  name="Personal"
+                  name={msg("Personal")}
                   role={msg("Private")}
                   usage={usage?.personal}
                   mb={usage?.personalMB}

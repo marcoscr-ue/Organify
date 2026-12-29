@@ -1,48 +1,52 @@
 # Organify
 
-Organify es una aplicación personal para organizar tareas y proyectos. Puedes ver las mismas tareas en una lista, un tablero Kanban o un calendario, y guardar notas en bloques dentro de cada tarea.
+Organify is a personal task and project manager. View the same tasks in a list, on a Kanban board or in a calendar. Each task can contain block-based notes.
 
-La app funciona sin conexión y guarda los datos en el dispositivo. Si quieres usar tus tareas en varios dispositivos, puedes configurar la sincronización con Supabase. El contenido se cifra de extremo a extremo al sincronizar.
+Organify works offline and stores data on your device. To work across devices, connect a Supabase project. Synced content is end-to-end encrypted.
 
-## Trabajar con tareas en la 0.23.0
+## Languages in 0.25.0
 
-Si participas en un espacio compartido, elige **Todos los espacios** en el selector superior. La lista, el tablero y el calendario identifican el origen de cada tarea. En la captura rápida puedes elegir dónde guardarla. El destino inicial es Personal. El tablero conjunto agrupa por estado. Para configurar columnas, abre el espacio correspondiente.
+Open the globe between **Commands** and **Settings** to choose English (US or UK), Spanish, French, German, Brazilian Portuguese or Simplified Chinese. Save your changes first. Downloading a language activates it and reloads the app. Select an installed language to switch back, or use its trash icon to uninstall it. US English is built in. [Language packages](docs/IDIOMAS.md) work offline once installed.
 
-Abre una tarea para completarla o reabrirla. En **Mover a otro espacio**, elige el espacio y, si quieres, un proyecto. La tarea conserva sus notas, etiquetas, fechas, repetición, estado y tiempos. Las columnas personalizadas y los recordatorios locales no se trasladan. Los miembros del destino compartido podrán leer la tarea y sus notas.
+## Working with tasks
 
-La nube confirma el alta y el borrado en una sola operación. Si estás sin conexión, la solicitud queda en este dispositivo y la tarea sigue en origen. Cuando vuelva la conexión se reintentará. Si falla por cuota, libera espacio y pulsa **Reintentar**. **Dejar de reintentar** retira la solicitud pendiente y no deshace un traslado ya confirmado.
+Choose **All workspaces** in the top selector to see tasks from your personal and shared workspaces together. The list, board and calendar identify each task’s source. Quick capture lets you choose where to save a task and defaults to Personal. The combined board groups tasks by status. Open an individual workspace to configure its columns.
 
-Si otro dispositivo modifica la tarea mientras está sin conexión, revisa el aviso en el espacio de origen. **Recuperar en origen** hace visibles allí los cambios sin compartirlos con el destino. Los traslados y las exportaciones incluyen solo la versión visible de las notas. Si ya hay una etiqueta del mismo nombre en el destino, se conserva su color.
+Open a task to complete or reopen it. Under **Move to another workspace**, choose a workspace and optionally a project. The task keeps its notes, labels, dates, recurrence, status and time tracking. Custom columns and local reminders stay behind. Members of the destination workspace will be able to read the task and its notes.
 
-Para habilitar los traslados en un servidor existente, aplica [la migración de traslados](supabase/migrations/202612160001_task_move.sql) después de la de versiones de dispositivos. Consulta [el orden de actualización](docs/DEVNOTES.md).
+The cloud commits creation and deletion in a single operation. Offline requests stay on this device and the task remains in its source workspace until Organify can retry. If a quota blocks the move, free up space and select **Retry**. **Stop retrying** cancels a pending request. It cannot undo a confirmed move.
 
-### Fechas en la captura rápida
+If another device edits the task offline, check the notice in the source workspace. **Restore in source** makes those changes visible there without sharing them with the destination. Moves and exports include only the visible version of the notes. An existing label with the same name at the destination keeps its color.
 
-Por defecto, «Tarea noche» se guarda tal cual y sin fecha. Para interpretar fechas, activa **Ajustes → General → Detectar fechas en la captura rápida**. Se aplica también al añadir tarjetas en las columnas del tablero.
+To enable moves on an existing server, apply the [task move migration](supabase/migrations/202612160001_task_move.sql) after the device versions migration. See the [upgrade sequence](docs/DEVNOTES.md).
 
-| Texto escrito             | Título           | Programación        |
-| ------------------------- | ---------------- | ------------------- |
-| Comprar pan mañana        | Comprar pan      | Mañana, todo el día |
-| Llamar mañana a las 10:00 | Llamar           | Mañana a las 10:00  |
-| Revisar facturas          | Revisar facturas | Sin fecha           |
+### Dates in quick capture
 
-Se usa la primera expresión reconocida en español y se retira del título si queda otro texto. Palabras sueltas como «noche» pueden interpretarse como una hora. Puedes editar o quitar la fecha desde la tarea. Al desactivar la opción se conservan las fechas ya guardadas.
+By default, “Task tonight” retains its full title and has no date. Enable **Settings → General → Detect dates in quick capture** to recognize dates, including when you add cards to board columns.
 
-En **Ajustes → General** también puedes ocultar las etiquetas sin perder los filtros y desactivar las confirmaciones emergentes. Los errores y recordatorios siguen visibles.
+| Input                  | Title           | Schedule          |
+| ---------------------- | --------------- | ----------------- |
+| Buy bread tomorrow     | Buy bread       | Tomorrow, all day |
+| Call tomorrow at 10:00 | Call            | Tomorrow at 10:00 |
+| Review invoices        | Review invoices | No date           |
 
-## Descargar Organify
+Organify uses the first date expression recognized in the selected language and removes it from the title if other text remains. Even a single word such as “tonight” can set a time. Edit or remove the date in the task. Turning off detection preserves saved dates.
 
-Abre [GitHub Releases](https://github.com/marcoscr-ue/Organify/releases), elige la versión que quieras instalar y despliega **Assets**. Los archivos disponibles pueden variar según la versión.
+In **Settings → General**, you can also hide labels while keeping filters and disable confirmation pop-ups. Errors and reminders remain visible.
 
-| Plataforma | Archivo                | Qué hacer                                                                                                                                                                   |
-| ---------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows    | Instalador `.exe`      | Descárgalo, ábrelo y sigue los pasos del instalador.                                                                                                                        |
-| Android    | `Organify-android.apk` | Descárgalo en el móvil y ábrelo para instalarlo. Android puede pedirte permiso para instalar apps desde el navegador o el gestor de archivos.                               |
-| Web (PWA)  | `Organify-PWA.zip`     | Si quieres alojar la versión web, descomprime el ZIP y publica su contenido en un alojamiento estático con HTTPS. Desde un navegador compatible puedes instalarla como app. |
+## Download Organify
 
-## Ejecutar y modificar el código
+Open [GitHub Releases](https://github.com/marcoscr-ue/Organify/releases), choose a version and expand **Assets**. Available files vary by release.
 
-Con [Git](https://git-scm.com/) y [Node.js 24](https://nodejs.org/) instalados, ejecuta estos comandos en una terminal:
+| Platform  | File                   | Installation                                                                                                          |
+| --------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Windows   | `.exe` installer       | Download and run the installer, then follow the prompts.                                                              |
+| Android   | `Organify-android.apk` | Download and open the APK on your phone. Android may ask you to allow installation from your browser or file manager. |
+| Web (PWA) | `Organify-PWA.zip`     | Extract the ZIP and publish its contents on a static HTTPS host. Compatible browsers can install the app.             |
+
+## Run and modify the code
+
+Install [Git](https://git-scm.com/) and [Node.js 24](https://nodejs.org/), then run these commands in a terminal.
 
 ```sh
 git clone https://github.com/marcoscr-ue/Organify.git
@@ -51,14 +55,16 @@ corepack pnpm install
 corepack pnpm dev
 ```
 
-Abre la URL que muestra Vite, normalmente `http://localhost:5173`. Puedes probar la app sin cuenta ni configuración de Supabase. La interfaz está en [apps/web/src](apps/web/src) y el código compartido en [packages](packages). Si quieres partir del código en desarrollo, cambia a la rama `dev` antes de instalar las dependencias.
+Open the URL Vite prints, usually `http://localhost:5173`. You can try the app without an account or Supabase configuration. The UI lives in [apps/web/src](apps/web/src) and shared code in [packages](packages). For the development version, switch to the `dev` branch before installing dependencies.
 
-También puedes bajar una copia desde **Code → Download ZIP** en GitHub. Descomprime el archivo, abre una terminal en esa carpeta y ejecuta los dos comandos de `corepack`.
+You can also use **Code → Download ZIP** on GitHub. Extract the archive, open a terminal in that folder and run the two `corepack` commands above.
 
-## Documentación
+## Documentation
 
-- [Configurar tu propio Supabase](docs/SUPABASE.md) guía paso a paso para crear un proyecto nuevo, ejecutar el SQL unificado y evitar que `pg_cron` llene la base de datos.
-- [Notas de desarrollo](docs/DEVNOTES.md) para preparar el entorno, ejecutar las comprobaciones, configurar Supabase y compilar o publicar cada plataforma.
-- [Diseño y arquitectura](docs/PROYECTO.md) para conocer la estructura y las decisiones del proyecto.
-- [Versionado y compatibilidad](docs/VERSIONADO.md) para preparar releases y cambios en la sincronización.
-- [Diseño de Eventos](docs/EVENTS_0-15.md) para consultar cómo funcionan las series, las excepciones y los recordatorios.
+- [Set up Supabase](docs/SUPABASE.md) covers project creation, the unified SQL script and limiting `pg_cron` storage.
+- [Development notes](docs/DEVNOTES.md) cover setup, checks, Supabase, builds and publishing.
+- [Project design and architecture](docs/PROYECTO.md) describes the project structure and technical decisions.
+- [Versioning and compatibility](docs/VERSIONADO.md) covers releases and sync changes.
+- [Event design](docs/EVENTS_0-15.md) explains series, exceptions and reminders.
+- [Language catalog deployment](docs/CLOUDFLARE.md) covers Cloudflare Pages and GitHub Actions.
+- [Windows memory measurements](docs/RENDIMIENTO_WINDOWS.md) documents the performance audit.

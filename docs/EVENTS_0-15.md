@@ -1,206 +1,206 @@
-# Diseño de Eventos — versión 0.15
+# Event Design — version 0.15
 
-## Objetivo
+## Objective
 
-Añadir a Organify una sección de **Eventos** para gestionar citas y compromisos fijos, como clases, reuniones y quedadas. Los eventos aparecen en el calendario junto a las tareas, pero tienen un significado y un ciclo de vida distintos.
+Add an **Events** section to Organify to manage fixed appointments and commitments such as classes, meetings, and meetups. Events appear on the calendar alongside tasks, but they have distinct meanings and lifecycle behaviors.
 
-- Una **tarea** es una actividad flexible que se puede completar, reprogramar y, si tiene duración estimada, mostrar en «En curso».
-- Un **evento** es un compromiso situado en una fecha y hora concretas. No tiene estado de tarea, duración estimada ni aparece en «En curso».
-- Un evento puede ser único o formar parte de una serie repetible.
-- Las ocurrencias futuras se calculan a partir de la regla de repetición; no se guardan como eventos independientes salvo cuando tienen una excepción.
+- A **task** is a flexible activity that can be completed, rescheduled, and—if it has an estimated duration—can be displayed as "In Progress."
+- An **event** is a commitment scheduled at specific dates and times. It does not have a task status, estimated duration, or appear in "In Progress."
+- An event can be one-time or part of a repeatable series.
+- Future occurrences are calculated based on the repeat rule; they are not stored as independent events unless an exception exists.
 
-La experiencia deseada es similar, en lo esencial, a Google Calendar: al editar o borrar una repetición, se puede actuar sobre una ocurrencia, sobre esa ocurrencia y las siguientes, o sobre toda la serie.
+The desired experience is fundamentally similar to Google Calendar: when editing or deleting a repeat, users can act on a single occurrence, on that occurrence and the following ones, or on the entire series.
 
-## Decisiones de diseño
+## Design Decisions
 
-1. **Eventos y tareas son entidades distintas.** No se reutiliza el modelo de tareas ni se simula un evento con una tarea sin completar.
-2. **Las series tienen tramos.** Una serie lógica puede dividirse en varios tramos cuando se cambia «este evento y los siguientes».
-3. **Los tramos comparten un grupo estable.** Aunque una serie se divida, todos sus tramos conservan un identificador común para representar la misma cadena de compromisos.
-4. **Las excepciones se guardan por ocurrencia original.** Una ocurrencia movida conserva su identidad original para que siga vinculada a la fecha de la serie de la que procede.
-5. **Las ocurrencias normales se generan al consultar.** No se materializan por adelantado todas las fechas de una serie. La consulta expande solo el intervalo visible o necesario.
-6. **La repetición guarda una zona horaria.** Una clase programada a las 18:00 debe seguir a las 18:00 al cambiar el horario de verano.
-7. **Las reglas iniciales son intencionadamente acotadas:** sin repetición, diaria, semanal o mensual, con una fecha final opcional. Se pueden ampliar más adelante sin cambiar el significado de las reglas iniciales.
-8. **El calendario combina eventos y tareas**, pero permite distinguirlos visualmente y conserva las acciones y campos propios de cada tipo.
+1. **Events and tasks are distinct entities.** The task model is not reused, and an event is not simulated as an incomplete task.
+2. **Series have segments.** A logical series can be split into multiple segments when changing "this event and the following ones."
+3. **Segments share a stable group.** Even if a series is split, all its segments retain a common identifier representing the same sequence of commitments.
+4. **Exceptions are stored per original occurrence.** A moved occurrence preserves its original identity so it remains linked to the date of the original series.
+5. **Normal occurrences are generated on demand.** All dates in a series are not pre-materialized. The system expands only the visible or necessary range during a query.
+6. **Repetition stores a time zone.** A class scheduled for 18:00 must remain at 18:00 when daylight saving time changes.
+7. **Initial rules are intentionally limited:** no repetition, daily, weekly, or monthly, with an optional end date. These rules can be expanded later without altering the meaning of initial rules.
+8. **The calendar combines events and tasks**, but allows visual distinction between them and preserves the actions and fields specific to each type.
 
-## Modelo conceptual
+## Conceptual Model
 
-La implementación concreta puede adaptar los nombres a las convenciones de los paquetes existentes, pero debe conservar estos conceptos:
+The concrete implementation may adapt names to existing package conventions, but must preserve these concepts:
 
-### Evento único
+### Single Event
 
-Contiene como mínimo:
+Contains at minimum:
 
-- Identificador.
-- Título.
-- Inicio y fin para eventos con hora, o fechas de inicio y fin para eventos de día completo.
-- Zona horaria aplicable.
-- Notas opcionales.
-- Color opcional.
-- Recordatorio opcional a partir de la fase de avisos.
-- Campos comunes que ya utilice Organify, si son necesarios para repositorios y sincronización.
+- Identifier.
+- Title.
+- Start and end times for time-based events, or start and end dates for full-day events.
+- Applicable time zone.
+- Optional notes.
+- Optional color.
+- Optional reminder set from the notification phase.
+- Common fields already used in Organify, if needed for repositories and synchronization.
 
-### Serie y tramo
+### Series and Occurrences
 
-Un evento recurrente se define mediante un tramo con:
+A recurring event is defined by a segment with:
 
-- Identificador del tramo.
-- Identificador estable del grupo lógico de la serie.
-- Datos del evento (título, hora, duración, notas, etc.).
-- Regla de repetición: frecuencia diaria, semanal o mensual, intervalo y fecha final opcional.
-- Zona horaria IANA para eventos con hora, por ejemplo `Europe/Madrid`.
-- Fecha inicial y, si corresponde, hora local de inicio.
-- Límite exclusivo del tramo cuando se divide o se corta, independiente de la fecha final inclusiva de la regla.
+- Segment identifier.
+- Stable logical group identifier of the series.
+- Event data (title, time, duration, notes, etc.).
+- Recurrence rule: daily, weekly, or monthly, interval, and optional end date.
+- IANA time zone for events with a time, for example `Europe/Madrid`.
+- Start date and, if applicable, local start time.
+- Exclusive segment limit when the segment is split or truncated, independent of the inclusive end date of the recurrence rule.
 
-Un grupo puede contener varios tramos ordenados temporalmente. Los tramos anteriores conservan su regla; un tramo nuevo comienza en la fecha desde la que se aplica el cambio.
+A group can contain multiple segments ordered chronologically. Previous segments retain their original recurrence rule; a new segment begins at the date from which the change takes effect.
 
-### Excepción de ocurrencia
+### Occurrence Exception
 
-Una excepción se identifica por el tramo y el **inicio local previsto** de la ocurrencia. Para los eventos de día completo, la clave usa la fecha civil. Puede representar:
+An exception is identified by the segment and the **planned local start date** of the occurrence. For full-day events, the key uses the civil date. It can represent:
 
-- Cancelación de esa ocurrencia.
-- Cambio de hora o duración.
-- Cambio de título u otros datos editables de esa ocurrencia.
+- Cancellation of that occurrence.
+- Change in time or duration.
+- Change in title or other editable fields of that occurrence.
 
-Una edición puntual guarda los campos modificados. Los demás se heredan del tramo, incluso tras un cambio en la serie. Una ocurrencia movida conserva su clave original y se muestra solo en su destino. Cuando una división conserva la excepción, esta queda vinculada al tramo sucesor con el mismo inicio previsto. Una cancelación oculta la ocurrencia original.
+A point edit saves only the modified fields. All other fields are inherited from the segment, even after a change in the series. A moved occurrence retains its original key and is displayed only at its new destination. When a split preserves the exception, it remains attached to the succeeding segment with the same planned start date. A cancellation hides the original occurrence.
 
-### Repetición y fin de serie
+### Recurrence and Series End
 
-- La fecha final es **inclusiva**. Se compara con la fecha de inicio prevista de cada ocurrencia en la zona de la serie. Un evento puede terminar después de esa fecha si empezó dentro de ella.
-- La repetición mensual mantiene el día de inicio. Si ese día no existe en un mes, se omite ese mes y se mantiene el día para los siguientes. Una serie mensual del 31 pasa de enero a marzo. Para los días 29, 30 y 31, el formulario muestra «Se omitirán los meses que no tengan ese día».
-- Los eventos con hora conservan la hora local prevista y la zona IANA de la serie. Al consultar, se resuelve cada inicio a un instante para mostrarlo en el calendario. Si la hora local no existe, se desplaza esa ocurrencia por la diferencia del cambio de hora. Si la hora se repite, se usa el primer instante. En Madrid, las 02:30 de una serie semanal se muestran a las 03:30 el domingo del salto de primavera y una sola vez en la primera 02:30 del cambio de otoño. La clave de ambas ocurrencias usa las 02:30 previstas.
-- Las ocurrencias mantienen la duración efectiva que resulta del inicio y el fin originales. Si el inicio original cae en un salto de hora, se conserva la diferencia entre las horas introducidas y se desplaza el evento completo.
-- Los eventos de día completo usan fechas civiles y un fin exclusivo para representar uno o varios días. Conservan esas fechas al consultar desde otra zona horaria.
+- The end date is **inclusive**. It is compared with the planned start date of each occurrence within the series' time zone. An event may end after that date if it started within it.
+- Monthly recurrence preserves the day of the month. If that day does not exist in a given month, the month is skipped and the day is carried forward to the next month. A monthly series on the 31st moves from January to March. For days 29, 30, and 31, the form displays "Months without that day will be skipped."
+- Events with a time retain the originally planned local time and the series' IANA time zone. When queried, each start time is resolved to a specific instant for display in the calendar. If the local time does not exist, the occurrence is shifted by the time zone change. If the time repeats, only the first instance is used. In Madrid, weekly occurrences at 02:30 are shown at 03:30 on Sunday during the spring forward and only once during the autumn time change to 02:30. The keys for both occurrences use the originally planned 02:30.
+- Occurrences retain the effective duration derived from the original start and end times. If the original start falls during a time zone change, the difference between the introduced hours is preserved and the entire event is shifted accordingly.
+- Full-day events use civil dates and an exclusive end date to represent one or more days. These dates are preserved when queried from a different time zone.
 
-## Comportamiento de edición y borrado
+## Editing and Deletion Behavior
 
-Al editar o borrar una ocurrencia recurrente, la interfaz ofrece:
+When editing or deleting a recurring event instance, the interface provides:
 
-### Este evento
+### This Event
 
-- Editar: guarda una excepción para esa ocurrencia.
-- Borrar: marca esa ocurrencia como cancelada.
-- Las demás ocurrencias no cambian.
+- **Edit**: Saves an exception for that specific occurrence.
+- **Delete**: Marks that occurrence as canceled.
+- All other occurrences remain unchanged.
 
-### Este evento y los siguientes
+### This Event and Subsequent Occurrences
 
-- Usa el inicio previsto como punto de corte, incluso si se abre una ocurrencia movida. Si la cita pasó del martes al viernes, el corte sigue siendo el martes.
-- Al editar, cierra el tramo seleccionado justo antes del corte y crea un tramo sucesor. Conserva las excepciones anteriores según su inicio previsto.
-- Si cambian solo campos como el título o el color, conserva las reglas y horarios de los tramos posteriores y aplica en ellos los campos editados. Las excepciones futuras conservan sus propios cambios y cancelaciones.
-- Si cambian la regla o el horario, el nuevo tramo sustituye la programación desde el corte. Antes de confirmar, indica qué tramos posteriores se reemplazarán y cuántas excepciones se retirarán desde el corte, incluida la seleccionada si tenía una excepción.
-- Al borrar, conserva la programación y las excepciones con inicio previsto anterior al corte. Desde el corte se retiran los tramos y las excepciones afectados.
+- Uses the original start date as the cutoff point, even if a moved occurrence is opened. For example, if an appointment moves from Tuesday to Friday, the cutoff remains Tuesday.
+- When editing, closes the selected time segment just before the cutoff and creates a successor segment. Preserves previous exceptions according to their original start dates.
+- If only fields such as title or color are changed, retains the rules and schedules of subsequent segments and applies the edited fields to them. Future exceptions retain their own changes and cancellations.
+- If the rule or schedule is changed, the new segment replaces the schedule from the cutoff point. Before confirming, indicates which subsequent segments will be replaced and how many exceptions will be removed from the cutoff, including the selected one if it had an exception.
+- When deleting, retains the schedule and exceptions with original start dates prior to the cutoff. All segments and exceptions from the cutoff point are removed.
 
-### Todos los eventos
+### All Events
 
-- Actúa sobre el grupo lógico completo, incluidos sus tramos.
-- Al editar, aplica solo los campos cambiados. Renombrar una serie con un tramo a las 18:00 y otro a las 19:00 conserva ambos horarios, así como los campos propios de las excepciones.
-- Si se cambia el horario o la regla, muestra antes de confirmar los tramos cuya programación cambiará o se reemplazará y cuántas excepciones se retirarán. Se conservan las excepciones cuyo inicio previsto siga generándose y pueda vincularse sin ambigüedad a la programación resultante.
-- Al borrar, retira el grupo completo, incluidos sus tramos y excepciones.
+- Acts on the entire logical group, including its segments.
+- When editing, applies only the changed fields. For example, renaming a series with one segment at 18:00 and another at 19:00 preserves both time slots, as well as the exception-specific fields.
+- If the schedule or rule is changed, displays before confirmation which segments will have their schedule modified or replaced and how many exceptions will be removed. Exceptions whose original start dates continue to generate and can be unambiguously linked to the resulting schedule are preserved.
+- When deleting, removes the entire group, including all its segments and exceptions.
 
-La interfaz debe mostrar estas opciones solo cuando la acción se realiza sobre una ocurrencia de una serie. Los eventos únicos se editan o borran directamente.
+The interface should display these options only when an action is performed on an occurrence of a series. Standalone events are edited or deleted directly.
 
-## Agenda y calendario
+## Calendar and Schedule
 
-- La sección **Eventos** ofrece acceso a la agenda de compromisos y a la creación de eventos.
-- El calendario existente muestra eventos y tareas en la misma cuadrícula.
-- Los eventos se distinguen visualmente de las tareas y tienen su propio detalle y editor. Las acciones disponibles dependen de la fase y del tipo de evento.
-- Las ocurrencias se expanden solo para el rango visible, con margen suficiente para eventos que cruzan los límites de ese rango.
-- La consulta excluye los inicios originales cancelados o desplazados e incluye las excepciones movidas cuyo intervalo efectivo solape el rango, aunque su inicio original quede fuera.
-- Al mover una ocurrencia recurrente con arrastrar y soltar, se trata como una excepción puntual, salvo que el usuario elija explícitamente editar la serie.
-- Los eventos no se incluyen en Hoy/En curso como tareas ni reciben estados de tarea.
-- Los recordatorios reutilizan, cuando sea viable, la infraestructura de avisos existente; el recordatorio se calcula para cada ocurrencia y mantiene el contenido genérico que requiere el diseño de privacidad actual.
+- The **Events** section provides access to the schedule of commitments and event creation.
+- The existing calendar displays events and tasks in the same grid.
+- Events are visually distinct from tasks and have their own details and editor. Available actions depend on the event's stage and type.
+- Occurrences expand only within the visible range, with sufficient margin to accommodate events that cross the range boundaries.
+- The query excludes original start dates that have been canceled or moved, but includes exceptions that have been moved whose effective interval overlaps the range, even if their original start date falls outside it.
+- When dragging and dropping a recurring occurrence, it is treated as a single-point exception, unless the user explicitly chooses to edit the series.
+- Events are not included in Today/In Progress as tasks and do not receive task statuses.
+- Reminders reuse, when feasible, the existing notification infrastructure; each occurrence's reminder is calculated individually and maintains the generic content required by the current privacy design.
 
-## Sincronización, almacenamiento y compatibilidad
+## Synchronization, storage, and compatibility
 
-Antes de implementar, revisar [VERSIONADO.md](VERSIONADO.md), el modelo actual de operaciones y el materializador local.
+Before implementation, review [VERSIONADO.md](VERSIONADO.md), the current operations model, and the local materializer.
 
-En el dominio, los eventos tienen su propio modelo y repositorio. Para sincronizarlos, la primera opción es verificar el mecanismo de Rutinas. El protocolo 1 ya admite operaciones de campo `item` sobre identificadores reservados. Un espacio como `event/<uuid>` con campos propios permitiría conservar los datos en el diario y evitar su materialización como tareas. El cliente 0.14 rechaza `entity: "event"` al validar la operación descifrada, antes de materializarla.
+Within the domain, events have their own model and repository. To synchronize them, the first option is to verify the Routine mechanism. Protocol 1 already supports field operations `item` on reserved identifiers. A space such as `event/<uuid>` with custom fields would allow preserving event data in the journal and avoiding its materialization as tasks. Client 0.14 rejects `entity: "event"` during decrypted operation validation, prior to materialization.
 
-La primera comprobación de la 0.15.0 debe cubrir la descarga de un evento por la 0.14, el intercambio de tareas en ambos sentidos y la reconstrucción del evento al actualizar ese cliente. También debe cubrir desconexión prolongada y reconexión en ambos órdenes. Si se confirma la compatibilidad, se mantiene el protocolo 1. Si la estrategia falla y el formato necesario resulta incompatible, se documentará en [VERSIONADO.md](VERSIONADO.md) la transición y el orden de despliegue antes de publicar operaciones nuevas. El log cifrado existente es la base prevista para la sincronización.
+The first check in version 0.15.0 must cover the download of an event from 0.14, bidirectional task exchange, and event reconstruction upon updating that client. It must also cover prolonged disconnection and reconnection in both directions. If compatibility is confirmed, Protocol 1 is maintained. If the strategy fails and the required format proves incompatible, the transition and deployment order will be documented in [VERSIONADO.md](VERSIONADO.md) before new operations are published. The existing encrypted log is the intended basis for synchronization.
 
-Los cambios de serie y sus operaciones pendientes se guardan en la misma transacción local. Las operaciones identifican el grupo, el tramo y, cuando corresponda, la ocurrencia original. La fase de divisiones debe definir una resolución determinista entre cambios incompatibles al futuro de un mismo grupo. Dos clientes deben llegar al mismo conjunto de tramos activos al recibir las mismas operaciones en distinto orden o con duplicados.
+Series changes and pending operations are stored within the same local transaction. Operations identify the group, the segment, and, when applicable, the original occurrence. The segmentation phase must define a deterministic resolution between incompatible future changes within the same group. Two clients must arrive at the same set of active segments after receiving the same operations in different orders or with duplicates.
 
-## Fases de desarrollo
+## Development Phases
 
-El modelo de series, tramos y excepciones se diseña desde la primera fase para evitar reemplazar más adelante una representación provisional. Las fases separan la entrega y validación de comportamientos.
+The series, segments, and exceptions model is designed from the first phase to avoid later replacing a provisional representation. Phases separate delivery from behavior validation.
 
-### 0.15.0 — Base de Eventos
+### 0.15.0 — Event Base
 
-1. Probar el intercambio de operaciones con la 0.14 mediante el mecanismo de Rutinas antes de conectar la interfaz al repositorio.
-2. Implementar el modelo y la expansión por rango en `packages/core`, con pruebas de fechas y zonas horarias. Definir desde aquí las identidades del grupo, el tramo y la ocurrencia, además del modelo de excepción.
-3. Implementar el repositorio y la sincronización de los eventos únicos y del tramo inicial de cada serie. Persistir la definición de cada serie y calcular sus ocurrencias al consultar.
-4. Añadir la agenda **Eventos**, el formulario y la integración con el calendario existente. La fase incluye crear, editar y borrar eventos únicos y crear series diarias, semanales y mensuales con intervalo y fecha final opcional. Al pulsar una ocurrencia recurrente se abre su detalle de consulta. La interfaz reserva las acciones de edición, borrado y arrastre de ocurrencias para sus fases de alcance.
+1. Test operation exchange with version 0.14 via the Routine mechanism before connecting the interface to the repository.
+2. Implement the model and range expansion in `packages/core`, with date and time zone tests. Define from here the identities of group, segment, and occurrence, as well as the exception model.
+3. Implement the repository and synchronization of individual events and the initial segment of each series. Persist the definition of each series and compute its occurrences upon query.
+4. Add the **Events** calendar, form, and integration with the existing calendar. This phase includes creating, editing, and deleting individual events, as well as creating daily, weekly, and monthly series with optional interval and end date. Clicking on a recurring occurrence opens its detail view. The interface reserves editing, deletion, and drag-and-drop actions for later scope phases.
 
-**Criterios de aceptación**
+**Acceptance Criteria**
 
-- Crear un evento único con hora, editarlo y borrarlo desde la agenda o el calendario. Crear un evento de día completo y comprobar que conserva su fecha al cambiar de zona.
-- Crear una serie de cada frecuencia y navegar por varios meses. Comprobar el intervalo, la última fecha inclusiva y que el almacenamiento conserva la definición sin crear filas por ocurrencia.
-- Probar una serie mensual del 31 y una del 29 que atraviese febrero en años bisiestos y no bisiestos. Probar los dos cambios de hora en `Europe/Madrid` y la estabilidad de la clave de ocurrencia.
-- Repetir la prueba de compatibilidad con la 0.14 y comprobar que los eventos se distinguen de las tareas en el calendario y que lista, tablero y «En curso» siguen tratando las tareas como antes.
+- Create a single event with a specific time, edit it, and delete it from the agenda or calendar. Create a full-day event and verify that its date is preserved when changing time zones.
+- Create a recurring series with various frequencies and navigate through multiple months. Verify the interval, the inclusive last date, and that storage retains the definition without creating rows for each occurrence.
+- Test a monthly series on the 31st and one on the 29th that crosses February in both leap and non-leap years. Test the two time changes in `Europe/Madrid` and verify the stability of the occurrence key.
+- Repeat the compatibility test with version 0.14 and confirm that events are distinguished from tasks in the calendar, and that the list, board, and "In Progress" views continue to treat tasks as before.
 
-### 0.15.1 — Excepciones de ocurrencia
+### 0.15.1 — Occurrence Exceptions
 
-- Añadir «Solo este evento» para editar una ocurrencia.
-- Añadir «Solo este evento» para cancelar una ocurrencia.
-- Permitir mover una ocurrencia sin desplazar el resto de la serie.
-- Conservar la identidad original al cambiar la fecha y sincronizar correctamente la excepción.
+- Add "Only this occurrence" to edit an occurrence.
+- Add "Only this occurrence" to cancel an occurrence.
+- Allow moving an occurrence without shifting the rest of the series.
+- Preserve the original identity when changing the date and correctly synchronize the exception.
 
-**Criterios de aceptación**
+**Acceptance Criteria**
 
-- Editar y cancelar una ocurrencia afecta solo a esa fecha. Una excepción movida entre rangos aparece en el destino y deja de aparecer en el origen al navegar en ambas direcciones.
-- Dos dispositivos sincronizan la misma excepción y muestran el mismo resultado.
+- Editing and canceling an occurrence affects only that specific date. A moved exception appears in the destination and disappears from the source when navigating in both directions.
+- Two devices synchronize the same exception and display the same result.
 
-### 0.15.2 — Tramos «este y los siguientes»
+### 0.15.2 — "This and Following" Ranges
 
-- Añadir edición de «Este evento y los siguientes» mediante división del tramo desde la ocurrencia seleccionada.
-- Añadir borrado de «Este evento y los siguientes» terminando el tramo antes de la ocurrencia seleccionada y retirando los tramos posteriores del grupo.
-- Mantener un identificador común de grupo a través de divisiones sucesivas.
-- Aplicar las reglas de conservación y retirada de excepciones. Mostrar el efecto antes de confirmar un cambio de horario o regla.
-- Resolver divisiones incompatibles creadas sin conexión.
+- Add editing of "This Event and Following" by splitting the range from the selected occurrence.
+- Add deletion of "This Event and Following" by ending the range before the selected occurrence and removing subsequent ranges from the group.
+- Maintain a common group identifier across successive splits.
+- Apply exception retention and removal rules. Display the effect before confirming a time or rule change.
+- Resolve incompatible splits created without connection.
 
-El corte usa el inicio previsto en la zona de la serie. Si se cambia la programación, el tramo nuevo puede comenzar el mismo día del corte o más adelante. Elegir «Sin repetición» deja un único evento a partir del corte. Ante cambios offline incompatibles sobre el futuro del mismo grupo, se aplica el conjunto de tramos de la operación ganadora según el orden del diario (HLC, dispositivo e identificador). Las excepciones de un tramo descartado quedan fuera de la agenda.
+The split uses the expected start date in the series' time zone. If the schedule changes, the new range may start on the same day as the split or later. Choosing "No recurrence" results in a single event from the split point. In cases of offline incompatible changes affecting the future of the same group, the winning set of ranges is applied according to the daily order (HLC, device, identifier). Exceptions from discarded ranges are removed from the agenda.
 
-**Criterios de aceptación**
+**Acceptance Criteria**
 
-- Dividir o cortar desde una cita desplazada y comprobar que se usa su fecha original. Verificar que las excepciones anteriores sobreviven y que las afectadas coinciden con la confirmación mostrada.
-- Partir de la misma serie sincronizada en dos dispositivos, desconectarlos y hacer dos divisiones incompatibles. Reconectar primero el dispositivo con el cambio más reciente y esperar a que ambos hayan descargado los dos cambios. Repetir con una serie de prueba nueva e invertir el orden de reconexión. El cambio con mayor HLC debe prevalecer en ambos casos y el historial debe converger sin tramos activos solapados.
+- Split or cut from a shifted appointment and verify that its original date is used. Confirm that previous exceptions survive and that affected occurrences match the preview shown.
+- Start with the same synchronized series on two devices, disconnect them, and perform two incompatible splits. Reconnect first the device with the most recent change and wait until both have downloaded the two changes. Repeat with a new test series and reverse the reconnection order. The change with the highest HLC must prevail in both cases, and the history must converge without overlapping active ranges.
 
-### 0.15.3 — Operaciones sobre toda la serie
+### 0.15.3 — Operations across the entire series
 
-- Añadir edición de «Todos los eventos» sobre el grupo lógico completo, incluso si contiene varios tramos.
-- Añadir borrado de toda la serie, incluidas sus excepciones.
-- Aplicar solo los campos editados y mostrar la confirmación de cambios que afecten a la programación de varios tramos.
-- Revisar accesibilidad y claridad de los diálogos de alcance.
+- Add editing of "All Events" across the full logical group, even if it contains multiple segments.
+- Add deletion of the entire series, including its exceptions.
+- Apply only edited fields and display a confirmation of changes affecting the scheduling of multiple segments.
+- Review scope dialog accessibility and clarity.
 
-El editor parte del primer inicio previsto del tramo seleccionado. Cambiar la fecha de inicio desplaza las fechas de todos los tramos el mismo número de días. Los campos de hora, duración y regla que se editan se aplican a los tramos correspondientes. La fecha final escrita se aplica a toda la serie y puede retirar tramos posteriores al límite. Para dejar un solo evento a partir de una ocurrencia, se elige «Sin repetición» en «Este evento y los siguientes».
+The editor starts from the first scheduled start date of the selected segment. Changing the start date shifts all segment dates by the same number of days. Edited fields such as time, duration, and rule are applied to the corresponding segments. The manually entered end date is applied to the entire series and can remove subsequent segments beyond that limit. To create a single event from an occurrence, select "No repetition" in "This event and the following ones."
 
-**Criterios de aceptación**
+**Acceptance Criteria**
 
-- Renombrar un grupo con dos horarios distintos conserva ambos horarios y los cambios puntuales de sus excepciones.
-- Cambiar la programación global conserva las excepciones que siguen vinculadas a un inicio previsto y retira las indicadas en la confirmación. Borrar el grupo retira también las ocurrencias desplazadas. Los clientes sincronizados muestran el mismo resultado.
+- Renaming a group with two different schedules preserves both schedules and any individual exception changes.
+- Changing the global schedule preserves exceptions linked to a scheduled start date and removes those specified in the confirmation. Deleting the group also removes any shifted occurrences. Synchronized clients display the same result.
 
-### 0.15.4 — Recordatorios
+### 0.15.4 — Reminders
 
-- Añadir recordatorios opcionales para eventos únicos y recurrentes, reutilizando la infraestructura existente donde encaje.
-- Calcular el aviso a partir del inicio efectivo de la ocurrencia y reprogramarlo o retirarlo al moverla, cancelarla o cambiar la serie.
+- Add optional reminders for both single and recurring events, reusing existing infrastructure where applicable.
+- Calculate the reminder based on the actual start of the occurrence and reprogram or cancel it when the occurrence is moved, canceled, or the series is modified.
 
-Cada evento admite un recordatorio opcional. Una ocurrencia puede cambiar el adelanto o desactivar su aviso. En los eventos de día completo se toma como referencia las 09:00 del primer día en la zona del dispositivo. La preferencia se sincroniza cifrada. Cada dispositivo con permiso programa los avisos de los próximos 30 días y renueva esa ventana al usar la app. Los cambios hechos en otro dispositivo se aplican al sincronizar con él.
+Each event supports an optional reminder. An occurrence can adjust the advance or disable its reminder. For full-day events, the reference point is 09:00 on the first day in the device’s time zone. Preferences are encrypted and synchronized. Each device with permission schedules reminders for the next 30 days and refreshes that window when using the app. Changes made on one device are applied upon synchronization with it.
 
-**Criterios de aceptación**
+**Acceptance Criteria**
 
-- Mover una ocurrencia reprograma su aviso y cancelar una ocurrencia o cortar la serie retira los avisos afectados. Los avisos push de la PWA conservan el contenido genérico.
+- Moving an occurrence reprograms its reminder; canceling an occurrence or terminating the series removes the affected reminders. Push notifications from the PWA retain the generic content.
 
-Las fases pueden ajustarse durante el desarrollo, pero no se debe publicar una operación de sincronización incompatible con clientes ya distribuidos sin completar primero la revisión de [VERSIONADO.md](VERSIONADO.md) y la estrategia de despliegue.
+Phases may be adjusted during development, but no synchronization operation incompatible with already distributed clients should be published without first completing the review of [VERSIONADO.md](VERSIONADO.md) and the deployment strategy.
 
-## Fuera del alcance inicial
+## Out of Initial Scope
 
-- Invitaciones, asistentes y disponibilidad de participantes.
-- Importar o sincronizar calendarios externos.
-- Reglas avanzadas como «el último jueves del mes» o reglas basadas en días laborables.
-- Eventos compartidos o calendarios compartidos.
-- Convertir eventos en tareas o reservar bloques de trabajo para tareas.
-- Edición de «esta y las siguientes» mediante edición masiva de ocurrencias; se usa la división de tramos.
+- Invitations, attendees, and participant availability.
+- Importing or synchronizing external calendars.
+- Advanced rules such as "the last Thursday of the month" or rules based on working days.
+- Shared events or shared calendars.
+- Converting events into tasks or reserving work blocks for tasks.
+- Editing "This and the following" via bulk editing of occurrences; segment division is used instead.
 
-## Decisiones pendientes antes de cerrar implementación
+## Pending decisions before closing implementation
 
-- Valorar la ubicación después de la fase base. El formulario inicial parte de los campos del modelo conceptual disponibles en la 0.15.0.
-- Decidir en la fase de avisos si se admite uno o varios recordatorios por ocurrencia y a qué hora se entregan para eventos de día completo.
+- Evaluate location after the base phase. The initial form starts with the fields available in the conceptual model from version 0.15.0.
+- Decide during the notifications phase whether to support one or multiple reminders per occurrence and at what time they are delivered for full-day events.

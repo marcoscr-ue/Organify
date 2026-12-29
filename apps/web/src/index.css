@@ -4,6 +4,15 @@
 @import "./board.css";
 @import "./christmas.css";
 
+@keyframes announcement-progress {
+  from {
+    transform: scaleX(0.25);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 :root {
   color-scheme: light;
   --background: #f6f8ff;

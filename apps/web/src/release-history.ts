@@ -6,6 +6,7 @@ export type Release = {
   version: string;
   date: string;
   label?: string;
+  banner?: { title: string; summary: string; tip?: string; artwork?: "world" };
   windowsOnly?: boolean;
   changes: Array<
     ReturnType<typeof introduced | typeof updated | typeof improved> & {
@@ -14,13 +15,29 @@ export type Release = {
   >;
 };
 
+const languageBanner = {
+  artwork: "world",
+  title: "Organify sets off around the world!",
+  summary:
+    "Choose English (US or UK), Spanish, French, German, Brazilian Portuguese or Simplified Chinese.",
+  tip: "Open the globe in the toolbar to download or select a language. Use the trash icon to uninstall a downloaded language.",
+} as const;
+
+// GitHub publishes these English strings verbatim. The app translates them
+// at render time using the same strings as keys in the language packages.
 export const releases: Release[] = [
   {
     version: "0.25.0",
     date: "2026-12-28",
+    banner: languageBanner,
     changes: [
-      introduced(
-        "Choose English or download Spanish from the globe in the toolbar. Installed languages work offline.",
+      introduced(languageBanner.summary),
+      updated(languageBanner.tip),
+      updated(
+        "Existing installations keep Spanish when you upgrade. New installations use English by default and select Spanish automatically on Spanish-language devices.",
+      ),
+      improved(
+        "Read the entire release history in your selected language, including updates from earlier versions.",
       ),
     ],
   },
@@ -29,10 +46,10 @@ export const releases: Release[] = [
     date: "2026-12-28",
     changes: [
       introduced(
-        "Limpieza de tareas por lotes (regex): en Comandos o desde el botón Marcadas (N) al marcar tareas, puedes añadir, reemplazar o desmarcar tareas cuyo título coincida con una expresión regular.",
+        "Open Bulk task cleanup (regex) from Commands or the Selected (N) button. Use a regular expression to match task titles, then add matches to your selection, replace it, or deselect matches.",
       ),
       introduced(
-        "Las tareas marcadas admiten acciones por lotes: asignar o quitar proyecto, mover la fecha (sumando o restando minutos, horas, días, semanas o meses, fijando una fecha o quitándola), cambiar el estado (pendiente, en curso o hecha), añadir o quitar etiquetas del tablero y borrarlas con confirmación.",
+        "Apply changes to selected tasks in bulk. Assign or remove a project, shift dates by minutes, hours, days, weeks or months, set or clear dates, change status, add or remove board labels, or delete tasks after confirmation.",
       ),
     ],
   },
@@ -41,19 +58,19 @@ export const releases: Release[] = [
     date: "2026-12-23",
     changes: [
       introduced(
-        "Del 15 de diciembre al 13 de enero, Organify se viste de Navidad con luces en el logo, un copo en Hoy y un paisaje nevado en la cabecera. La primera vez que entres cada temporada verás una felicitación.",
+        "From December 15 to January 13, Organify adds lights to the logo, a snowflake to Today and a snowy scene to the header. You'll see a greeting the first time you open the app each holiday season.",
       ),
       introduced(
-        "En Ajustes → General, debajo de Decoración de Navidad, marca Reducir movimiento para mantener fijas las luces y el paisaje. También puedes desactivar toda la decoración.",
+        "In Settings → General, turn on Reduce motion under Christmas decorations to keep the lights and scenery still. You can also turn off all decorations.",
       ),
       updated(
-        "En la vista previa, pulsa el círculo junto al título para completar o reabrir una tarea. Al completarla, el título se tacha y la marca se vuelve verde.",
+        "Click the circle beside the title in the task preview to complete or reopen a task. Completed tasks get a green check and a line through the title.",
       ),
       introduced(
-        "En Comandos → Borrar tareas hechas puedes eliminar las tareas completadas de todo el espacio activo, incluidas las ocultas por filtros. Verás el total antes de confirmar.",
+        "Commands → Delete completed tasks removes completed tasks across the active workspace, including those hidden by filters. Review the total before confirming.",
       ),
       introduced(
-        "Android y la web muestran las novedades al abrir Organify después de actualizar. En Ajustes → General puedes activar o desactivar las notas de lanzamiento automáticas en este dispositivo.",
+        "Android and the web show release notes the first time you open Organify after an update. Turn automatic release notes on or off for this device in Settings → General.",
       ),
     ],
   },
@@ -62,28 +79,28 @@ export const releases: Release[] = [
     date: "2026-12-22",
     changes: [
       introduced(
-        "Desde Personalizar puedes ordenar los módulos del panel de Inicio arrastrándolos o con las flechas. Activa Rutinas pendientes para marcar los pasos de tus rutinas diarias y semanales desde el panel.",
+        "Choose Customize on Home to reorder dashboard modules by dragging or using the arrows. Enable Pending routines to check off daily and weekly steps from the dashboard.",
       ),
       updated(
-        "En Reordenar proyectos puedes elegir cuántos aparecen por espacio y ocultarlos con el icono del ojo. En Todos los espacios también puedes ordenar, ocultar y contraer espacios en la barra lateral.",
+        "In Reorder projects, choose how many projects to show per workspace and hide individual projects with the eye icon. In All workspaces, you can also reorder, hide and collapse workspaces in the sidebar.",
       ),
       improved(
-        "Desde el panel personal de Inicio puedes abrir y editar tareas y eventos. Tareas para hoy y En curso muestran todas las pendientes, y la agenda incluye todos los eventos de los próximos 14 días.",
+        "Open and edit tasks and events from your personal dashboard on Home. Tasks for today and In progress show all outstanding tasks. The agenda lists every event in the next 14 days.",
       ),
       introduced(
-        "Pulsa G para guardar tareas, rutinas y eventos. Mientras escribes, usa Ctrl + G o ⌘ + G. Puedes cambiar la letra en Ajustes → Atajos de teclado.",
+        "Press G to save tasks, routines and events. While typing, use Ctrl + G or ⌘ + G. Change the shortcut in Settings → Keyboard shortcuts.",
       ),
       updated(
-        "Hoy tiene un acceso propio en la barra lateral. Reúne los eventos del día, las rutinas pendientes y las tareas de hoy, incluidas las recurrentes.",
+        "Today has its own sidebar shortcut. It brings together today's events, pending routines and tasks, including recurring tasks.",
       ),
       improved(
-        "Inicio conserva la selección de Todos los espacios. La agenda del panel personal muestra el título que hayas dado a cada repetición de un evento.",
+        "Home remembers when you select All workspaces. The personal dashboard agenda shows the title you gave each occurrence of an event.",
       ),
       improved(
-        "El calendario da prioridad a la hora de inicio. En Todos los espacios se ocultan por defecto los nombres de los espacios. Puedes volver a mostrarlos en Ajustes → General.",
+        "The calendar prioritizes start times. All workspaces hides workspace names by default. Show them again in Settings → General.",
       ),
       improved(
-        "Usa tus atajos de tareas en la vista previa. Si abres el editor al crear una tarea, Guardar o Cancelar lo cierra y puedes usar el siguiente atajo de inmediato.",
+        "Use task shortcuts in the preview. If the editor opens when you create a task, Save or Cancel closes it so you can use the next shortcut immediately.",
       ),
     ],
   },
@@ -92,25 +109,25 @@ export const releases: Release[] = [
     date: "2026-12-16",
     changes: [
       introduced(
-        "Elige Todos los espacios para ver tus tareas y eventos juntos en la lista, el tablero y el calendario. Cada tarea indica su espacio y puedes elegir dónde crearla.",
+        "Choose All workspaces to see tasks and events together in the list, board and calendar. Each task shows its workspace, and you can choose where to create new tasks.",
       ),
       introduced(
-        "Completa o reabre tareas desde la vista previa. Mover a otro espacio conserva las notas visibles y las etiquetas. La nube confirma el alta y el borrado juntos. Requiere la migración de traslados de Supabase.",
+        "Complete or reopen tasks in the preview. Move to another workspace preserves visible notes and labels. The cloud confirms creation and deletion together. Moving tasks requires the Supabase migration for workspace moves.",
       ),
       updated(
-        "La captura rápida conserva el título completo por defecto. Activa Detectar fechas en Ajustes → General para programar tareas con expresiones como «mañana a las 10:00».",
+        "Quick capture keeps the full title by default. Enable date detection in Settings → General to schedule tasks with phrases like “tomorrow at 10:00”.",
       ),
       improved(
-        "En Ajustes → General puedes ocultar las etiquetas de las tareas y desactivar las confirmaciones que aparecen arriba a la derecha.",
+        "In Settings → General, hide task labels or turn off confirmation messages in the upper-right corner.",
       ),
       improved(
-        "Importar y exportar separa ambas acciones y permite elegir el espacio de origen. Nube y sincronización agrupa el resumen, las cuotas, el historial y los dispositivos.",
+        "Import and export now separates the two actions and lets you choose the source workspace. Cloud and sync groups the overview, quotas, history and devices.",
       ),
       introduced(
-        "Consulta la versión de Organify en cada dispositivo. La purga de proyectos borrados espera a que todos los dispositivos vinculados confirmen una versión compatible. El plazo inicial es de siete días.",
+        "Check which version of Organify each device runs. Deleted projects are purged only after all linked devices confirm a compatible version. The default waiting period is seven days.",
       ),
       introduced(
-        "En Nube y sincronización puedes analizar el historial cifrado, liberar espacio en tu cuota y programar la compactación semanal de Personal y tus espacios propios. Requiere la migración de compactación de Supabase.",
+        "In Cloud and sync, analyze encrypted history, free up quota space and schedule weekly compaction for Personal and workspaces you own. Requires the Supabase compaction migration.",
       ),
     ],
   },
@@ -119,19 +136,19 @@ export const releases: Release[] = [
     date: "2026-12-13",
     changes: [
       introduced(
-        "Abre Nube y sincronización desde Ajustes o encima de la versión en la barra lateral. Consulta el historial cifrado de cada espacio, los cambios pendientes y la última sincronización de esta sesión.",
+        "Open Cloud and sync from Settings or just above the version number in the sidebar. Review encrypted history by workspace, pending changes and the last sync in this session.",
       ),
       improved(
-        "Consulta cuánto te queda de tu cuota en la barra lateral. Si administras el proyecto, usa la flecha para alternar entre Mi cuenta y Nube global. También puedes elegir el resumen desde Ajustes.",
+        "See your remaining quota in the sidebar. Project administrators can use the arrow to switch between My account and Global cloud. You can also choose the summary in Settings.",
       ),
       introduced(
-        "Los administradores pueden consultar el uso global y definir cuotas para el proyecto, cada cuenta y cada espacio. Los propietarios pueden gestionar sus espacios dentro de la cuota de su cuenta. Aplica las migraciones de nube de Supabase, incluida la corrección de guardado.",
+        "Administrators can review global usage and set quotas for the project, accounts and workspaces. Owners can manage workspaces within their account quota. Apply the Supabase cloud migrations, including the fix for saving settings.",
       ),
       introduced(
-        "El límite de espacio de la nube es de 500 MB por defecto y siempre se aplica a las subidas. Para cuentas y espacios puedes elegir entre avisos y límites reales. Los cambios que superen un límite real se guardan en el dispositivo y las descargas continúan.",
+        "The cloud storage limit defaults to 500 MB and always applies to uploads. Choose warnings or enforced limits for accounts and workspaces. Changes that exceed an enforced limit stay on the device while downloads continue.",
       ),
       improved(
-        "En Inicio encontrarás una guía para conectar tu propio proyecto de Supabase y compartir espacios. Puedes descartar la tarjeta y seguir trabajando en local.",
+        "Home now offers a guide to connecting your own Supabase project and sharing workspaces. Dismiss the card to keep working locally.",
       ),
     ],
   },
@@ -140,31 +157,31 @@ export const releases: Release[] = [
     date: "2026-12-12",
     changes: [
       introduced(
-        "Crea columnas en el tablero del espacio y en cada proyecto. Elige nombre, color, icono, orden y límite de tareas. Vincula cada columna a Pendiente, En curso o Hecha para mantener el estado al día en todas las vistas.",
+        "Create columns on workspace and project boards. Choose a name, color, icon, position and task limit. Link each column to Pending, In progress or Done to keep task status consistent across views.",
       ),
       introduced(
-        "Asigna etiquetas de colores desde la tarjeta o el editor de tareas. Combina varias etiquetas al filtrar en Tareas, Tablero y Calendario.",
+        "Assign colored labels from a task card or the editor. Filter by multiple labels in Tasks, Board and Calendar.",
       ),
       introduced(
-        "Pulsa T sobre una tarea en Tareas, Tablero o Calendario para buscar, crear y asignar etiquetas. Cambia la tecla en Ajustes → Atajos de teclado.",
+        "Hover over a task in Tasks, Board or Calendar and press T to search for, create and assign labels. Change the shortcut in Settings → Keyboard shortcuts.",
       ),
       improved(
-        "En Inicio, el número de proyectos aparece junto al título en móvil. Preferencias y Añadir proyecto comparten la fila siguiente.",
+        "On mobile, Home shows the project count beside the heading. Preferences and Add project share the next row.",
       ),
       updated(
-        "Añade tareas directamente a cada columna. Haz clic en una tarjeta para abrirla o arrástrala desde cualquier parte para moverla. También puedes reordenar y plegar columnas o archivar las personalizadas sin perder sus tareas.",
+        "Add tasks directly to each column. Click a card to open it or drag anywhere on it to move it. Reorder and collapse columns, or archive custom columns without losing their tasks.",
       ),
       updated(
-        "En Tablero → Vista, elige tarjetas compactas, normales o detalladas. Las detalladas muestran una vista previa de la descripción y el tiempo empleado.",
+        "In Board → View, choose compact, normal or detailed cards. Detailed cards show a description preview and time spent.",
       ),
       improved(
-        "En móvil, elige entre columnas desplegables o una columna por pantalla con deslizamiento lateral. Para mover una tarea, mantén pulsada la tarjeta y arrástrala o usa «Mover a» en su menú.",
+        "On mobile, choose collapsible columns or swipe between full-screen columns. To move a task, press and hold its card and drag it, or choose Move to from its menu.",
       ),
       updated(
-        "Los archivos de Organify conservan las columnas personalizadas y las etiquetas al exportar e importar tareas.",
+        "Organify files preserve custom columns and labels when exporting and importing tasks.",
       ),
       improved(
-        "Organify envía menos datos al sincronizar tareas nuevas y recuerda en cada dispositivo cómo prefieres ver el tablero.",
+        "Organify sends less data when syncing new tasks and remembers your board preferences on each device.",
       ),
     ],
   },
@@ -173,13 +190,13 @@ export const releases: Release[] = [
     date: "2026-12-07",
     changes: [
       introduced(
-        "Exporta en JSON un espacio, un proyecto o una selección de tareas, rutinas y eventos desde Ajustes → Importar y exportar.",
+        "Export a workspace, project or selection of tasks, routines and events as JSON from Settings → Import and export.",
       ),
       introduced(
-        "Revisa un archivo de Organify e importa copias en un espacio. Conserva los vínculos a proyectos, las notas en bloques, la checklist de las rutinas y las excepciones de los eventos.",
+        "Preview an Organify file and import copies into a workspace. Project links, block notes, routine checklists and event exceptions are preserved.",
       ),
       updated(
-        "Activa Abrir el editor al crear en Ajustes → General para editar directamente las tareas, rutinas y eventos nuevos.",
+        "Enable Open editor after creation in Settings → General to edit new tasks, routines and events immediately.",
       ),
     ],
   },
@@ -188,31 +205,31 @@ export const releases: Release[] = [
     date: "2026-12-02",
     changes: [
       introduced(
-        "Abre y cierra la barra lateral con S. Puedes cambiar la tecla en Ajustes → Atajos de teclado.",
+        "Press S to open or close the sidebar. Change the shortcut in Settings → Keyboard shortcuts.",
       ),
       introduced(
-        "Activa el botón circular Volver arriba desde Ajustes → General.",
+        "Enable the circular Back to top button in Settings → General.",
       ),
       introduced(
-        "Borra proyectos con todas sus tareas, rutinas y eventos desde sus menús, con confirmación.",
+        "Delete a project and all its tasks, routines and events from the project menu after confirming.",
       ),
       introduced(
-        "Marca tareas con M bajo el cursor o desde su menú. La etiqueta Marcada aparece junto al estado. Usa Borrar tareas marcadas desde la paleta de comandos, también con filtros activos.",
+        "Hover over a task and press M or use its menu to select it. A Selected badge appears beside its status. Use Delete selected tasks from the command palette even when filters are active.",
       ),
       introduced(
-        "Duplica tareas con sus notas y propiedades, rutinas con una checklist nueva y eventos desde sus menús o con D. Borrar pasa a C; todos los atajos incluyen eventos.",
+        "Duplicate tasks with their notes and properties, routines with a fresh checklist, and events from their menus or with D. The delete shortcut moves to C. All shortcuts now support events.",
       ),
       introduced(
-        "Ordena las tareas por fecha, nombre o estado en sentido ascendente o descendente, junto a Filtrar.",
+        "Sort tasks by date, name or status in ascending or descending order using the controls beside Filter.",
       ),
       improved(
-        "Las notas esperan a Guardar y Cancelar descarta el borrador. El guardado al vuelo de notas puede activarse en Ajustes.",
+        "Notes are saved when you choose Save. Cancel discards the draft. Enable automatic saving as you type in Settings.",
       ),
       improved(
-        "La captura rápida mantiene el foco y queda lista para añadir otra tarea sin abrir el editor.",
+        "Quick capture keeps focus so you can add another task without opening the editor.",
       ),
       improved(
-        "El índice de versiones sigue la lectura sin abrir grupos colapsados: mantiene visible la cabecera del grupo cuando corresponde.",
+        "The version index follows your reading position and keeps the relevant group heading visible without expanding collapsed groups.",
       ),
     ],
   },
@@ -221,22 +238,22 @@ export const releases: Release[] = [
     date: "2026-12-01",
     changes: [
       introduced(
-        "Muestra el total de tareas y las pendientes en una línea propia al pie de las tarjetas de proyectos, también cuando tienen descripción.",
+        "Show total and pending task counts on a separate line at the bottom of project cards, even when they have descriptions.",
       ),
       introduced(
-        "Reordena los proyectos desde el botón junto al + del sidebar: arrastra o usa las flechas y guarda el orden de este espacio para la barra lateral e Inicio.",
+        "Reorder projects with the button beside + in the sidebar. Drag or use the arrows, then save the workspace order for both the sidebar and Home.",
       ),
       improved(
-        "Las tarjetas reúnen sus acciones en un menú junto al título. Ajusta el encuadre y el zoom de las portadas sin subir imágenes.",
+        "Card actions now share a menu beside the title. Adjust cover framing and zoom without uploading images.",
       ),
       introduced(
-        "Configura el desplazamiento de descripciones, las portadas sin etiquetas y cuántos proyectos mostrar primero en la barra lateral.",
+        "Configure description scrolling, hide cover badges and choose how many projects to show first in the sidebar.",
       ),
       introduced(
-        "Personaliza las portadas de tus espacios de trabajo y proyectos con una URL de imagen o elige entre cinco imágenes preestablecidas.",
+        "Customize workspace and project covers with an image URL or one of five presets.",
       ),
       introduced(
-        "Edita la descripción de tus espacios de trabajo y proyectos desde Personalizar. Las imágenes y descripciones se sincronizan entre dispositivos y miembros del espacio.",
+        "Edit workspace and project descriptions from Customize. Images and descriptions sync across devices and workspace members.",
       ),
     ],
   },
@@ -245,22 +262,22 @@ export const releases: Release[] = [
     date: "2026-11-30",
     changes: [
       improved(
-        "Busca por título junto a los filtros y aprovecha mejor el espacio en móvil sin el icono central de la cabecera.",
+        "Search by title next to the filters. Removing the center icon from the header frees up space on mobile.",
       ),
       improved(
-        "Los eventos sin color personalizado heredan el color de su proyecto en el calendario.",
+        "Calendar events without a custom color inherit their project's color.",
       ),
       improved(
-        "En curso incluye también las tareas marcadas con ese estado, aunque no tengan fecha ni duración.",
+        "In progress also includes tasks marked with that status, even without a date or duration.",
       ),
       updated(
-        "Tablero y Calendario tienen secciones propias en el espacio de trabajo y en cada proyecto. Tareas se centra en la lista.",
+        "Board and Calendar now have dedicated sections in each workspace and project. Tasks focuses on the list.",
       ),
       updated(
-        "El sidebar identifica el contenido general como Espacio de trabajo, incluyendo todos los proyectos y los elementos sin proyecto.",
+        "The sidebar labels the combined view Workspace. It includes all projects and items without a project.",
       ),
       improved(
-        "Elige Tablero o Calendario como vista de entrada al espacio y conserva la sección al cambiar de proyecto o espacio.",
+        "Set Board or Calendar as the default workspace view and keep the current section when switching projects or workspaces.",
       ),
     ],
   },
@@ -269,25 +286,23 @@ export const releases: Release[] = [
     date: "2026-11-27",
     changes: [
       introduced(
-        "Explora tus espacios de trabajo y los proyectos del espacio activo desde la nueva pantalla de Inicio.",
+        "Explore your workspaces and the active workspace's projects from the new Home screen.",
       ),
       introduced(
-        "Personaliza tu panel con tareas de hoy, tareas en curso, agenda y calendario.",
+        "Customize your dashboard with today's tasks, tasks in progress, an agenda and a calendar.",
       ),
       introduced(
-        "Cambia de espacio desde Inicio y elige en Ajustes la vista al entrar a un espacio y la presentación predeterminada de tareas.",
+        "Switch workspaces from Home. Choose the default workspace view and task layout in Settings.",
       ),
       improved(
-        "Las tareas sin duración cerca de medianoche permanecen en su día dentro del calendario.",
+        "Tasks near midnight without a duration now stay on the correct calendar day.",
       ),
+      updated("Updated the interface to make the app easier to use."),
       updated(
-        "Se han realizado cambios en la interfaz para mejorar la experiencia del usuario.",
-      ),
-      updated(
-        "La aplicación arranca siempre en Inicio. Vuelve a esta pantalla pulsando el logo de Organify.",
+        "Organify always opens on Home. Click the Organify logo to return there.",
       ),
       improved(
-        "Accede a Preferencias y a las acciones para añadir espacios y proyectos desde las cabeceras de Inicio.",
+        "Access Preferences and add workspaces and projects from the section headings on Home.",
       ),
     ],
   },
@@ -296,10 +311,10 @@ export const releases: Release[] = [
     date: "2026-11-25",
     changes: [
       improved(
-        "Comparte rutinas, sus checklists y eventos dentro de un espacio de trabajo.",
+        "Share routines, their checklists and events within a workspace.",
       ),
       updated(
-        "Vincula rutinas y eventos a un proyecto y consúltalos desde sus vistas.",
+        "Link routines and events to a project and view them from the project.",
       ),
     ],
   },
@@ -308,10 +323,10 @@ export const releases: Release[] = [
     date: "2026-11-25",
     changes: [
       introduced(
-        "Crea espacios de trabajo compartidos e invita a otra cuenta para colaborar en proyectos y tareas con sincronización cifrada.",
+        "Create shared workspaces and invite another account to collaborate on projects and tasks with encrypted sync.",
       ),
       updated(
-        "Tus proyectos, tareas, rutinas y eventos actuales están en el espacio Personal.",
+        "Your existing projects, tasks, routines and events are now in the Personal workspace.",
       ),
     ],
   },
@@ -320,7 +335,7 @@ export const releases: Release[] = [
     date: "2026-11-25",
     changes: [
       introduced(
-        "Añade recordatorios a eventos únicos y repetibles. Los avisos se ajustan al mover o cancelar una ocurrencia.",
+        "Add reminders to one-time and recurring events. Reminders adjust when you move or cancel an occurrence.",
       ),
     ],
   },
@@ -329,7 +344,7 @@ export const releases: Release[] = [
     date: "2026-11-25",
     changes: [
       improved(
-        "Edita o borra una serie completa desde «Todos los eventos», incluidos sus tramos.",
+        "Choose All events to edit or delete an entire series, including all its segments.",
       ),
     ],
   },
@@ -338,7 +353,7 @@ export const releases: Release[] = [
     date: "2026-11-25",
     changes: [
       improved(
-        "Edita o borra un evento repetible y los siguientes. Revisa qué tramos y excepciones se retirarán al cambiar la programación.",
+        "Edit or delete an occurrence and all future events in a series. Review which segments and exceptions a schedule change will remove.",
       ),
     ],
   },
@@ -347,7 +362,7 @@ export const releases: Release[] = [
     date: "2026-11-25",
     changes: [
       improved(
-        "Edita, mueve o cancela una sola ocurrencia de un evento repetible.",
+        "Edit, move or cancel a single occurrence of a recurring event.",
       ),
     ],
   },
@@ -356,10 +371,10 @@ export const releases: Release[] = [
     date: "2026-11-25",
     changes: [
       introduced(
-        "Organiza citas y compromisos en la agenda Eventos y consúltalos junto a tus tareas en el calendario.",
+        "Organize appointments and commitments in the Events agenda and see them alongside your tasks in the calendar.",
       ),
       introduced(
-        "Crea eventos únicos, de día completo y series con repetición diaria, semanal o mensual.",
+        "Create one-time and all-day events or schedule daily, weekly and monthly series.",
       ),
     ],
   },
@@ -368,20 +383,20 @@ export const releases: Release[] = [
     date: "2026-11-24",
     changes: [
       introduced(
-        "Instala Organify como aplicación web progresiva (PWA) y accede a ella desde el móvil.",
+        "Install Organify as a progressive web app (PWA) and access it on mobile.",
       ),
       introduced(
-        "Elige la vista inicial y oculta los iconos de las tareas completadas y vencidas.",
+        "Choose the initial view and hide icons for completed and overdue tasks.",
       ),
-      introduced("Ahora puedes aumentar el tamaño de la letra desde Ajustes."),
+      introduced("Increase the font size in Settings."),
       {
         ...introduced(
-          "Inicia Organify con la ventana maximizada, abre tareas directamente en ventanas independientes y prueba las actualizaciones experimentales desde Avanzado.",
+          "Start Organify maximized, open tasks directly in separate windows and try experimental updates from Advanced.",
         ),
         windowsOnly: true,
       },
       updated(
-        "El modo de instalación móvil por APK será descontinuado a partir de esta versión. Instala Organify como PWA desde el navegador en Ajustes.",
+        "Starting with this release, mobile APK installation will be phased out. Open Organify in your browser and install the PWA from Settings.",
       ),
     ],
   },
@@ -390,10 +405,10 @@ export const releases: Release[] = [
     date: "2026-11-22",
     changes: [
       introduced(
-        "Añade una duración estimada y registra manualmente el tiempo empleado en cada tarea.",
+        "Add a time estimate and manually log time spent on each task.",
       ),
       introduced(
-        "En curso muestra las tareas pendientes cuyo horario previsto está activo.",
+        "In progress shows pending tasks whose scheduled time is currently underway.",
       ),
     ],
   },
@@ -402,25 +417,25 @@ export const releases: Release[] = [
     date: "2026-11-22",
     changes: [
       introduced(
-        "En Web y Windows, usa E, R y D sobre tareas y rutinas, y N para crear en la pestaña activa. Personaliza las teclas desde Ajustes.",
+        "On the web and Windows, use E, R and D on tasks and routines. Press N to create an item in the active tab. Customize shortcuts in Settings.",
       ),
       introduced(
-        "En móvil, activa el gesto de deslizar hacia la derecha para borrar tareas desde la lista.",
+        "On mobile, enable swipe right to delete tasks from the list.",
       ),
-      improved("Ajustes organiza las opciones en un menú lateral."),
+      improved("Settings now groups options in a side menu."),
     ],
   },
   {
     version: "0.11.0",
     date: "2026-11-22",
     changes: [
-      improved("El campo de búsqueda por título de las tareas es más ancho."),
+      improved("The task title search field is wider."),
       improved(
-        "En móvil, abre Tareas, Rutinas y Proyectos desde el menú lateral del encabezado.",
+        "On mobile, open Tasks, Routines and Projects from the navigation menu in the header.",
       ),
       {
         ...updated(
-          "Minimiza Organify a la bandeja del sistema y vuelve a abrirlo desde su icono.",
+          "Minimize Organify to the system tray and reopen it from the tray icon.",
         ),
         windowsOnly: true,
       },
@@ -430,15 +445,13 @@ export const releases: Release[] = [
     version: "0.10.0",
     date: "2026-11-21",
     changes: [
-      introduced("Se ha publicado la primera iteración de las rutinas."),
+      introduced("Introducing the first version of Routines."),
       updated(
-        "Crea rutinas diarias o semanales con checklist, historial y racha.",
+        "Create daily or weekly routines with a checklist, history and streak tracking.",
       ),
-      updated(
-        "Marca pasos desde Hoy y sincroniza el progreso entre dispositivos.",
-      ),
+      updated("Check off steps in Today and sync progress across devices."),
       improved(
-        "El espacio de trabajo agrupa las vistas de Tareas y da acceso directo a Rutinas.",
+        "The workspace groups task views and provides direct access to Routines.",
       ),
     ],
   },
@@ -446,12 +459,12 @@ export const releases: Release[] = [
     version: "0.9.0",
     date: "2026-11-20",
     changes: [
-      updated("Elige el modo claro u oscuro en Ajustes o desde Comandos."),
-      updated("Borra todas las tareas desde Comandos con una confirmación."),
-      improved("Las confirmaciones de borrado usan el estilo de Organify."),
+      updated("Choose light or dark mode in Settings or Commands."),
+      updated("Delete all tasks from Commands after confirming."),
+      improved("Delete confirmations now match the rest of Organify."),
       {
         ...updated(
-          "Expande o contrae el Tablero y el Calendario en sus ventanas independientes.",
+          "Expand or collapse Board and Calendar in their separate windows.",
         ),
         windowsOnly: true,
       },
@@ -461,25 +474,21 @@ export const releases: Release[] = [
     version: "0.8.0",
     date: "2026-11-20",
     changes: [
-      updated("Cambia entre Día, Semana, Mes y Agenda en el calendario."),
-      improved(
-        "Restaura el título o limpia los campos opcionales desde Editar tarea.",
-      ),
+      updated("Switch between Day, Week, Month and Agenda in the calendar."),
+      improved("Restore the title or clear optional fields in Edit task."),
       {
-        ...updated(
-          "Abre tareas, el Tablero y el Calendario en ventanas independientes.",
-        ),
+        ...updated("Open tasks, Board and Calendar in separate windows."),
         windowsOnly: true,
       },
       {
         ...updated(
-          "Elige en Ajustes si cerrar minimiza Organify para recibir recordatorios o sale por completo.",
+          "Choose in Settings whether closing the window minimizes Organify to keep receiving reminders or exits the app.",
         ),
         windowsOnly: true,
       },
       {
         ...improved(
-          "La barra superior usa controles de ventana con el aspecto habitual de Windows.",
+          "The top bar now uses familiar Windows-style window controls.",
         ),
         windowsOnly: true,
       },
@@ -490,21 +499,15 @@ export const releases: Release[] = [
     date: "2026-11-20",
     label: "0.7.1-Windows",
     windowsOnly: true,
-    changes: [
-      improved(
-        "Los controles de ventana funcionan en la barra superior de Windows.",
-      ),
-    ],
+    changes: [improved("Window controls now work in the top bar on Windows.")],
   },
   {
     version: "0.7.0",
     date: "2026-11-20",
     changes: [
-      updated("Mantén la sesión iniciada en este dispositivo desde Cuenta."),
-      updated("Recuerda el desbloqueo del cifrado en un perfil de confianza."),
-      improved(
-        "Consulta el estado de la sincronización en el icono de Cuenta.",
-      ),
+      updated("Stay signed in on this device from Account."),
+      updated("Remember the encryption unlock in a trusted profile."),
+      improved("Check sync status on the Account icon."),
     ],
   },
   {
@@ -512,20 +515,18 @@ export const releases: Release[] = [
     date: "2026-11-19",
     changes: [
       updated(
-        "Nueva interfaz con navegación lateral, colores violeta y una tarjeta con el progreso de hoy.",
+        "The new interface includes sidebar navigation, a violet color palette and a card showing today's progress.",
       ),
       improved(
-        "El espacio de trabajo reúne Hoy, Todas, Próximas y Sin fecha. El historial agrupa las versiones por mes.",
+        "The workspace brings together Today, All, Upcoming and Undated. Release history groups versions by month.",
       ),
       updated(
-        "Abre las tareas en una vista previa y accede a la edición desde el detalle o el menú de la lista.",
+        "Preview tasks and start editing from the details view or the list menu.",
       ),
       updated(
-        "El cliente de Windows muestra las notas de lanzamiento al arrancar tras una actualización automática.",
+        "On Windows, Organify displays release notes when it starts after an automatic update.",
       ),
-      updated(
-        "El recordatorio del dispositivo se programa al guardar la tarea.",
-      ),
+      updated("Saving a task schedules its reminder on this device."),
     ],
   },
   {
@@ -533,10 +534,10 @@ export const releases: Release[] = [
     date: "2026-11-19",
     changes: [
       updated(
-        "Configura Supabase desde Cuenta si la instalación no trae un proyecto configurado.",
+        "Set up Supabase from Account if your installation has no preconfigured project.",
       ),
       improved(
-        "El inicio de sesión usa las cabeceras estándar de Supabase. Los mensajes distinguen errores de red, cuenta y configuración del servidor.",
+        "Sign-in now uses standard Supabase headers. Error messages distinguish network, account and server configuration issues.",
       ),
     ],
   },
@@ -545,13 +546,11 @@ export const releases: Release[] = [
     date: "2026-11-16",
     changes: [
       updated(
-        "Las tareas vencidas muestran una alarma roja y las hechas, un check verde.",
+        "Overdue tasks show a red alarm icon and completed tasks show a green check.",
       ),
-      updated(
-        "Renombra y cambia el color de un proyecto desde su menú en la barra lateral.",
-      ),
-      updated("Las tareas heredan el color de su proyecto."),
-      improved("Más espacio entre las secciones de la barra lateral."),
+      updated("Rename a project or change its color from the sidebar menu."),
+      updated("Tasks inherit their project's color."),
+      improved("Added more space between sidebar sections."),
     ],
   },
   {
@@ -559,35 +558,31 @@ export const releases: Release[] = [
     date: "2026-11-16",
     changes: [
       updated(
-        "Las compilaciones de Windows con actualizador buscan nuevas versiones al arrancar.",
+        "Windows builds with the updater check for new versions at startup.",
       ),
-      updated("La sincronización comprueba la compatibilidad con el servidor."),
+      updated("Sync now checks server compatibility."),
     ],
   },
   {
     version: "0.3.0",
     date: "2026-11-16",
     changes: [
-      updated("Nuevo logotipo en la barra lateral e icono de la aplicación."),
-      improved(
-        "La nota enriquecida muestra los controles de formato como iconos.",
-      ),
+      updated("Updated the sidebar logo and app icon."),
+      improved("Rich text notes now show formatting controls as icons."),
       updated(
-        "Separadores en el historial y una X centrada en los botones de cierre.",
+        "Added dividers to the release history and centered the X on close buttons.",
       ),
-      improved(
-        "La captura rápida identifica con más claridad el texto de ejemplo.",
-      ),
+      improved("Quick capture makes example text easier to recognize."),
     ],
   },
   {
     version: "0.2.0",
     date: "2026-11-15",
     changes: [
-      updated("Abre el detalle de las tareas en una ventana centrada."),
-      updated("Consulta el correo asociado a la sincronización desde Cuenta."),
-      updated("El historial muestra la fecha de cada versión."),
-      improved("La barra lateral agrupa las vistas iniciales bajo Tareas."),
+      updated("Task details open in a centered window."),
+      updated("View the email address used for sync in Account."),
+      updated("Release history now shows the date of each version."),
+      improved("The sidebar groups the initial views under Tasks."),
     ],
   },
   {
@@ -595,12 +590,10 @@ export const releases: Release[] = [
     date: "2026-11-15",
     changes: [
       updated(
-        "Consulta el historial de actualizaciones desde la versión en la barra lateral.",
+        "Click the version number in the sidebar to view the update history.",
       ),
-      updated(
-        "Conecta o desconecta la sincronización desde el icono de cuenta.",
-      ),
-      updated("Accede a la sección de ajustes desde la cabecera."),
+      updated("Connect or disconnect sync from the account icon."),
+      updated("Open Settings from the header."),
     ],
   },
 ] as const;

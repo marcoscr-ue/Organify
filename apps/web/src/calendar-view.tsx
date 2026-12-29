@@ -4,7 +4,12 @@ import { useRef } from "react";
 import type { EventInput } from "@fullcalendar/core";
 import type { Overview } from "./workspace-overview";
 import { taskEvents } from "./task-calendar";
+import de from "@fullcalendar/core/locales/de";
+import enGB from "@fullcalendar/core/locales/en-gb";
+import zhCN from "@fullcalendar/core/locales/zh-cn";
 import es from "@fullcalendar/core/locales/es";
+import fr from "@fullcalendar/core/locales/fr";
+import ptBR from "@fullcalendar/core/locales/pt-br";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import listPlugin from "@fullcalendar/list";
@@ -106,7 +111,8 @@ export function CalendarView({
       <FullCalendar
         ref={calendar}
         plugins={plugins}
-        locale={locale === "es" ? es : locale}
+        locales={[de, enGB, es, fr, ptBR, zhCN]}
+        locale={locale.toLowerCase()}
         timeZone="local"
         initialView={
           position && Object.hasOwn(views, position.view)

@@ -1,108 +1,108 @@
-# Memoria de Organify en Windows
+# Organify Memory Report on Windows
 
-Auditoría local del 23 de diciembre de 2026.
+Local audit conducted on December 23, 2026.
 
-**Parche aplicado a la interfaz compartida de la versión 0.23.2 en desarrollo.** Con 1.000 tareas y la decoración animada, la mediana en Inicio bajó de 427,5 a 186,0 MiB. Durante la navegación intensiva todavía se registró un pico de 978,5 MiB. La mayor variación se produjo en el renderizador de WebView2. El proceso nativo de Organify se mantuvo alrededor de 4–5 MiB.
+**Patch applied to the shared interface of version 0.23.2 in development.** With 1,000 tasks and animated decoration, the median memory usage in Home decreased from 427.5 to 186.0 MiB. A peak of 978.5 MiB was still recorded during intensive navigation. The largest variation occurred in the WebView2 renderer. The native Organify process remained stable around 4–5 MiB.
 
-No apareció una acumulación progresiva de nodos ni de escuchas de eventos tras la recolección. Sí quedó RAM privada por encima del arranque. La opción con mayor ahorro en las pruebas fue limitar las filas y tarjetas montadas. Ese cambio sigue siendo experimental.
+No progressive accumulation of nodes or event listeners was observed after garbage collection. Private RAM remained above startup levels. The most effective memory reduction in testing was limiting mounted lists and cards. This change remains experimental.
 
-## Inicio en reposo
+## Home at Rest
 
-Cuatro instancias de producción en paralelo, cada una con su propio perfil de 1.000 tareas. Sin depurador ni recolección de basura forzada. La tabla muestra RAM privada residente en MiB. La mediana y el intervalo corresponden a las 11 lecturas entre los segundos 62 y 105 de cada ejecución.
+Four production instances running in parallel, each with its own profile of 1,000 tasks. No debugger or forced garbage collection. The table shows resident private RAM in MiB. The median and range correspond to 11 readings between seconds 62 and 105 of each run.
 
-| Interfaz en Windows                          | Mediana | Mínimo y máximo |
-| -------------------------------------------- | ------: | --------------: |
-| 0.23.0                                       |   191,0 |     188,8–198,8 |
-| 0.23.2 en desarrollo, decoración animada     |   427,5 |     423,8–433,3 |
-| 0.23.2 con **Reducir movimiento**            |   203,7 |     203,5–212,0 |
-| 0.23.2 con el parche y la decoración animada |   186,0 |     185,5–189,8 |
+| Windows Interface                          | Median | Minimum and Maximum |
+| ------------------------------------------ | -----: | ------------------: |
+| 0.23.0                                     |  191.0 |         188.8–198.8 |
+| 0.23.2 in development, animated decoration |  427.5 |         423.8–433.3 |
+| 0.23.2 with **Reduce motion**              |  203.7 |         203.5–212.0 |
+| 0.23.2 with patch and animated decoration  |  186.0 |         185.5–189.8 |
 
-En esta prueba, el parche ahorró **241,5 MiB (56 %)** frente a la misma versión animada. La diferencia se observó en una ejecución por variante. La decoración no estaba en la 0.23.0 instalada.
+In this test, the patch saved **241.5 MiB (56%)** compared to the same version with animation. The difference was observed in a single run per variant. The decoration was not present in the 0.23.0 version installed.
 
-El volumen de datos ya influía en la 0.23.0. En arranques separados, a los 14 segundos, Inicio usó **114 MiB sin tareas, 121 con 100 y 177 con 1.000**. Es una lectura por tamaño.
+Data volume already impacted the 0.23.0 version. In separate startups, at 14 seconds, Home used **114 MiB with no tasks, 121 MiB with 100 tasks, and 177 MiB with 1,000 tasks**. This is a single reading per size.
 
-## Qué cambia el parche
+## What Changes with the Patch
 
-1. [WorkspaceApp](../apps/web/src/app.tsx) usaba `layout === "list"` también en Inicio, Rutinas y Eventos. El atributo `hidden` ocultaba el panel pero React seguía creando las filas. El parche monta la lista solo con `section === "tasks"`, incluido Hoy. En Inicio los elementos HTML y SVG bajaron de 41.476 a 3.810.
-2. [Dropdown](../apps/web/src/components/ui/dropdown.tsx) crea las acciones de cada tarea al abrir su menú. En Todas se mantuvieron las 1.000 filas, los elementos bajaron de 39.005 a 16.005 y la memoria de JavaScript pasó de 29,8 a 13,4 MiB.
+1. [WorkspaceApp](../apps/web/src/app.tsx) previously used `layout === "list"` in Home, Routines, and Events. The `hidden` attribute concealed the panel, but React still created the list rows. The patch now renders the list only when `section === "tasks"`, including Today. In Home, HTML and SVG elements dropped from 41,476 to 3,810.
+2. [Dropdown](../apps/web/src/components/ui/dropdown.tsx) creates task actions when opening its menu. In "All" view, the 1,000 rows were retained, reducing elements from 39,005 to 16,005 and JavaScript memory from 29.8 to 13.4 MiB.
 
-Para comparar las vistas con menos influencia de la memoria pendiente de liberar, automaticé la navegación y pedí una recolección de basura de JavaScript antes de cada lectura. Estas medianas de tres arranques por variante, en MiB, se comparan entre sí dentro de esta segunda prueba.
+To compare views with less influence from pending memory, navigation was automated and JavaScript garbage collection was requested before each reading. These medians from three separate startups per variant, in MiB, are compared within this second test.
 
-| Interfaz en Windows  | Inicio | Todas | Vuelta a Inicio |
-| -------------------- | -----: | ----: | --------------: |
-| 0.19.0               |  173,6 | 226,6 |           201,7 |
-| 0.23.0               |  178,3 | 237,4 |           211,4 |
-| 0.23.2 en desarrollo |  204,1 | 257,8 |           235,4 |
-| 0.23.2 con el parche |  143,4 | 207,8 |           182,7 |
+| Windows Interface       |  Home |   All | Back to Home |
+| ----------------------- | ----: | ----: | -----------: |
+| 0.19.0                  | 173.6 | 226.6 |        201.7 |
+| 0.23.0                  | 178.3 | 237.4 |        211.4 |
+| 0.23.2 (in development) | 204.1 | 257.8 |        235.4 |
+| 0.23.2 (with patch)     | 143.4 | 207.8 |        182.7 |
 
-En Windows se comprobó la navegación, la captura rápida, el marcado de tareas, la apertura y el cierre de menús, Escape y la recuperación del foco. Tras aplicar el parche pasaron TypeScript, ESLint, la compilación web y las 232 pruebas del repositorio, incluidas [dos pruebas del menú](../apps/web/src/components/ui/dropdown.test.tsx). Se mantuvieron los formatos de almacenamiento y sincronización.
+In Windows, we tested navigation, quick capture, task marking, menu opening and closing, Escape key handling, and focus recovery. After applying the patch, TypeScript, ESLint, web build, and all 232 repository tests—including [two dropdown menu tests](../apps/web/src/components/ui/dropdown.test.tsx)—were successfully run. Storage and synchronization formats were preserved.
 
-## Investigación de los picos de 800 MiB
+## Investigation of the 800 MiB Peaks
 
-En la primera auditoría, 32 vueltas por Todas → Tablero → Calendario → Inicio alcanzaron 861 MiB en la 0.23.0 y 808 MiB en la 0.23.2 con el parche. Los picos ya se producían antes de introducir la decoración navideña.
+During the first audit, 32 cycles of All → Board → Calendar → Home reached 861 MiB in version 0.23.0 and 808 MiB in version 0.23.2 with the patch. These peaks occurred before the holiday decorations were introduced.
 
-### Navegación sin forzar la recolección
+### Navigation Without Forcing Garbage Collection
 
-Se repitió el recorrido en la 0.23.2 parcheada con 1.000 tareas. Después de montar cada vista se esperaron 125 ms. Se midió la RAM privada del árbol de procesos desde Windows cada 205–235 ms de mediana, según la ejecución. El pico es el máximo muestreado. La última columna corresponde a una recolección solicitada desde las herramientas de diagnóstico **después** del minuto de reposo en Inicio. Todas las cifras están en MiB.
+The same path was repeated in the patched 0.23.2 version with 1,000 tasks. After loading each view, a 125 ms pause was introduced. The private RAM of the process tree was measured from Windows every 205–235 ms, depending on execution. The peak is the highest recorded value. The last column corresponds to a garbage collection request initiated from diagnostic tools **after** the 60-second rest period in Home. All values are in MiB.
 
-| Movimiento | Interfaz        | Vueltas |  Pico | Fin del recorrido | Reposo 60 s | Tras recolección |
-| ---------- | --------------- | ------: | ----: | ----------------: | ----------: | ---------------: |
-| Animado    | Completa        |     160 | 978,5 |             903,7 |       779,9 |            285,9 |
-| Animado    | Límite simulado |     160 | 284,7 |             274,3 |       175,7 |            167,9 |
-| Reducido   | Completa        |      64 | 528,7 |             523,4 |       237,4 |            228,6 |
-| Reducido   | Límite simulado |      64 | 263,0 |             263,0 |       164,4 |            163,2 |
+| Movement | Interface       | Cycles | Peak  | End of Path | 60s Rest | After GC |
+| -------- | --------------- | ------ | ----- | ----------- | -------- | -------- |
+| Animated | Full            | 160    | 978.5 | 903.7       | 779.9    | 285.9    |
+| Animated | Simulated Limit | 160    | 284.7 | 274.3       | 175.7    | 167.9    |
+| Reduced  | Full            | 64     | 528.7 | 523.4       | 237.4    | 228.6    |
+| Reduced  | Simulated Limit | 64     | 263.0 | 263.0       | 164.4    | 163.2    |
 
-El límite de prueba mantuvo las 1.000 tareas cargadas y dibujó como máximo 60 filas de la lista, 20 tarjetas por columna y 12 tareas por módulo de Inicio. Se comprobó el número de filas y tarjetas en cada cambio de vista. La simulación omite el resto de elementos en pantalla y solo sirve para estimar el ahorro. Una versión utilizable necesita paginación o desplazamiento virtual. No se ha incorporado ese límite a la aplicación.
+The test limit kept 1,000 tasks loaded and rendered at most 60 list rows, 20 cards per column, and 12 tasks per Home module. The number of rows and cards was verified on each view change. The simulation omits the rest of screen elements and is only used to estimate savings. A usable version would require pagination or virtual scrolling. This limit has not been implemented in the app.
 
-En el pico de 978,5 MiB, el renderizador de WebView2 ocupaba **875,6 MiB**, el proceso de GPU 53,6 y Rust 4,3. Ocurrió a los 12,3 segundos. En las vueltas 16, 64, 96 y 160 se registraron 963,2, 913,2, 897,4 y 903,7 MiB. A los 5 segundos de reposo, el contador de nodos ya había bajado de 125.792 a 5.545. Al minuto, JavaScript usaba 11,5 MiB y el renderizador aún ocupaba 691,8. La recolección liberó 494 MiB del total. Esa diferencia no se puede atribuir íntegramente a objetos de JavaScript.
+At the 978.5 MiB peak, the WebView2 renderer consumed **875.6 MiB**, the GPU process used 53.6 MiB, and Rust used 4.3 MiB. This occurred at 12.3 seconds. Peaks of 963.2, 913.2, 897.4, and 903.7 MiB were recorded at cycles 16, 64, 96, and 160, respectively. At 5 seconds of rest, the node counter had dropped from 125,792 to 5,545. At the one-minute mark, JavaScript used 11.5 MiB and the renderer still occupied 691.8 MiB. Garbage collection freed 494 MiB of total memory. This difference cannot be fully attributed to JavaScript objects.
 
-El ritmo importa. Con 1,5 segundos de espera por vista y 12 vueltas animadas, el pico fue de 502,3 MiB. Tras 30 segundos de reposo quedaban 389,3 y tras la recolección, 180,2. Cada fila de la tabla y esta prueba corresponden a una ejecución. El momento en que WebView2 libera memoria y la carga del equipo varían. Conviene comparar cada simulación con la ejecución completa del mismo número de vueltas.
+The rhythm matters. With 1.5 seconds of wait per view and 12 animated loops, the peak memory usage reached 502.3 MiB. After 30 seconds of rest, it dropped to 389.3 MiB, and after garbage collection, it fell to 180.2 MiB. Each row in the table and this test corresponds to a single run. The moment when WebView2 releases memory and the system's load vary. It's advisable to compare each simulation against a full run of the same number of loops.
 
-### Búsqueda de objetos retenidos
+### Object Retention Investigation
 
-En otra sesión animada de 160 vueltas se solicitó la recolección entre tandas, sin tomar capturas del montón. La RAM privada tras la recolección pasó de 215,9 MiB en la vuelta 16 a 266,8 en la 64. Después se estabilizó en **277,2, 279,6 y 273,2 MiB** en las vueltas 96, 128 y 160. En esos tres puntos se contaron 5.545 nodos y 687 escuchas de eventos.
+In another animated session of 160 loops, garbage collection was requested between batches, without taking snapshots of the heap. Private RAM after collection increased from 215.9 MiB at loop 16 to 266.8 MiB at loop 64. It then stabilized at **277.2 MiB, 279.6 MiB, and 273.2 MiB** at loops 96, 128, and 160, respectively. At these three points, 5,545 nodes and 687 event listeners were counted.
 
-Para aislar las vistas se desactivó el movimiento y se volvió a Inicio en cada vuelta. Se compararon [capturas de memoria de JavaScript y DOM](https://developer.chrome.com/docs/devtools/memory-problems/heap-snapshots#comparison) después de solicitar dos recolecciones en la vuelta 4 y en la última. Las lecturas de RAM se hicieron antes de cada captura. Obtener una captura altera el uso de memoria, por lo que se excluyeron los picos de estas sesiones.
+To isolate view-related memory, movement was disabled and the app was reset to Home at each loop. [JavaScript and DOM memory snapshots](https://developer.chrome.com/docs/devtools/memory-problems/heap-snapshots#comparison) were compared after requesting two garbage collections at loop 4 and at the final loop. RAM readings were taken before each snapshot. Taking a snapshot alters memory usage, so these peaks were excluded from analysis.
 
-| Vista visitada desde Inicio          | Vueltas | JS en MiB, vuelta 4 → final | Nodos en ambas | Escuchas en ambas | RAM privada en MiB, vuelta 4 → final |
-| ------------------------------------ | ------: | --------------------------: | -------------: | ----------------: | -----------------------------------: |
-| Todas                                |      96 |                   9,2 → 9,5 |          5.544 |               685 |                        168,9 → 265,5 |
-| Tablero                              |      96 |                   8,6 → 9,2 |          5.544 |               685 |                        166,4 → 261,4 |
-| Calendario sin fechas                |      96 |                   8,9 → 9,7 |          5.544 |               685 |                        155,0 → 214,2 |
-| Calendario con 1.000 tareas fechadas |      48 |                   9,2 → 9,9 |          5.728 |               708 |                        171,9 → 250,4 |
-| Abrir y cerrar el editor sin editar  |      96 |                  9,5 → 10,5 |          5.544 |               685 |                        152,6 → 180,3 |
+| View Started from Home                | Loops | JS in MiB, loop 4 → final | Nodes in Both | Listeners in Both | Private RAM in MiB, loop 4 → final |
+| ------------------------------------- | ----: | ------------------------: | ------------: | ----------------: | ---------------------------------: |
+| All                                   |    96 |                 9.2 → 9.5 |         5,544 |               685 |                      168.9 → 265.5 |
+| Board                                 |    96 |                 8.6 → 9.2 |         5,544 |               685 |                      166.4 → 261.4 |
+| Calendar without dates                |    96 |                 8.9 → 9.7 |         5,544 |               685 |                      155.0 → 214.2 |
+| Calendar with 1,000 scheduled tasks   |    48 |                 9.2 → 9.9 |         5,728 |               708 |                      171.9 → 250.4 |
+| Open and close editor without editing |    96 |                9.5 → 10.5 |         5,544 |               685 |                      152.6 → 180.3 |
 
-Las diez capturas tenían cero nodos marcados como desconectados. El tamaño de los objetos registrados creció entre 478 y 1.153 KiB por prueba. La mayor parte correspondió a código compilado. El número de funciones retenidas se mantuvo estable o descendió.
+All ten snapshots showed zero nodes marked as disconnected. The size of registered objects grew between 478 KiB and 1,153 KiB per test. Most of this growth corresponded to compiled code. The number of retained functions remained stable or decreased.
 
-**Diagnóstico.** El patrón observado encaja con la creación y retirada de muchos elementos y con memoria que WebView2 tarda en devolver. No hay evidencia de una fuga sostenida de objetos JavaScript o nodos en estos recorridos. Sigue sin explicarse toda la RAM residual del renderizador. Las capturas no cubren todas sus asignaciones nativas. Para investigar una posible fuga lenta habría que medir durante horas el mismo recorrido con pausas, comparar los mínimos tras el reposo y perfilar las asignaciones nativas si esos mínimos siguen subiendo. Forzar recolecciones formó parte de la investigación y queda fuera del código de la aplicación.
+**Diagnosis.** The observed pattern aligns with the frequent creation and removal of elements and with WebView2's slow memory return. There is no evidence of sustained JavaScript object or node leaks in these workflows. The full explanation for the remaining renderer memory is still missing. Screenshots do not capture all native allocations. To investigate a possible slow leak, the same workflow would need to be measured over hours with pauses, comparing minimum memory after rest periods and profiling native allocations if those minima continue to rise. Forced garbage collections were part of the investigation and are excluded from the application code.
 
-## Opciones para bajar más el consumo
+## Options to further reduce memory consumption
 
-1. **Reducir el número de tareas que se dibujan.** Con el movimiento reducido, la mediana de tres arranques por variante, con recolección antes de cada lectura, bajó de 199,7 a 131,7 MiB en Todas y de 194,7 a 134,2 MiB en Tablero. En Inicio bajó de 134,1 a 124,8. Una primera opción es paginar por columna y ofrecer «Ver todas» en Inicio. El desplazamiento virtual mantiene la navegación continua y exige comprobar alturas variables, foco, teclado, arrastre y selección múltiple. Búsqueda y filtros deben seguir recorriendo el conjunto completo.
-2. **Reducir movimiento.** En la 0.23.2 se puede activar en Ajustes → General. Tras 48 vueltas animadas y 15 segundos en Inicio, al activar la opción la RAM pasó de 574,6 a 233,1 MiB en otros 15 segundos y a 234,9 al minuto, sin solicitar recolección. En pruebas independientes de 32 vueltas, animar solo la cabecera dejó 466,2 MiB tras 30 segundos y animar solo la guirnalda dejó 224,3. Conviene probar una cabecera estática al perder visibilidad. El efecto observado en reposo varía entre sesiones.
-3. **Cargar módulos al abrirlos.** Se ensayó la carga diferida de tablero, calendario, editor y análisis de fechas. El archivo principal pasó de 2.570 a 1.771 kB minificado. La mediana en Inicio bajó de 134,1 a 129,3 MiB. El tablero pasó de 194,7 a 207,3 MiB. Tiene menor prioridad para reducir RAM y puede retrasar la primera apertura.
+1. **Reduce the number of tasks being rendered.** With reduced movement, the median of three launches per variant—measured with garbage collection before each read—dropped from 199.7 MiB to 131.7 MiB in All tasks and from 194.7 to 134.2 MiB in Board. In Home, it dropped from 134.1 to 124.8 MiB. A first option is to paginate by column and offer a "View All" button in Home. Virtual scrolling maintains continuous navigation and requires checking variable heights, focus, keyboard input, drag-and-drop, and multi-selection. Search and filters must still iterate over the full dataset.
+2. **Reduce motion.** In version 0.23.2, this can be enabled under Settings → General. After 48 animated rotations and 15 seconds in Home, enabling the option reduced RAM from 574.6 to 233.1 MiB within the next 15 seconds, and to 234.9 MiB after one minute, without requiring a garbage collection. Independent tests with 32 rotations showed that animating only the header left 466.2 MiB after 30 seconds, while animating only the garland left 224.3 MiB. It's worth testing a static header when visibility is lost. The observed effect during idle periods varies between sessions.
+3. **Load modules on demand.** Deferred loading of Board, Calendar, Editor, and Date Analysis modules was tested. The main bundle decreased from 2,570 kB to 1,771 kB minified. The median in Home dropped from 134.1 to 129.3 MiB. The Board increased from 194.7 to 207.3 MiB. This has lower priority for reducing RAM and may delay the first launch.
 
-### Otros costes observados
+### Other observed costs
 
-**Ventanas y bandeja.** En la 0.23.0, abrir dos tareas en ventanas independientes elevó la RAM de 180 a 261 MiB. Cerrarlas la devolvió a 183 MiB. Abrir aparte el tablero añadió 114 MiB. [Minimizar a la bandeja](../apps/desktop/src-tauri/src/main.rs) mantuvo las 1.000 filas montadas. Conviene evitar actualizaciones visuales en segundo plano conservando los [recordatorios](../apps/web/src/reminders.ts) y la sincronización.
+**Windows and taskbar.** In version 0.23.0, opening two tasks in separate windows increased RAM from 180 to 261 MiB. Closing them returned it to 183 MiB. Opening the Board separately added 114 MiB. [Minimizing to the taskbar](../apps/desktop/src-tauri/src/main.rs) kept the 1,000 rows mounted. It's advisable to avoid background visual updates while preserving the [reminders](../apps/web/src/reminders.ts) and synchronization.
 
-**Desbloqueo.** Una [creación de clave](../packages/crypto/src/index.ts) local con frase ficticia elevó el proceso de renderizado de 48 a 113 MiB. Repetirla lo mantuvo cerca de 113 MiB. Coincide con los 64 MiB configurados para Argon2id. El [desbloqueo recordado](../apps/web/src/sync-connection.ts) sigue otra ruta. Conservar los parámetros criptográficos.
+**Unlocking.** A local [key creation](../packages/crypto/src/index.ts) with a dummy passphrase increased the rendering process from 48 to 113 MiB. Repeatedly performing it kept it near 113 MiB. This matches the 64 MiB configured for Argon2id. The [remembered unlock](../apps/web/src/sync-connection.ts) follows a different path. Preserve cryptographic parameters.
 
-## Repetir la medición en la instalación habitual
+## Repeat the measurement in the usual installation
 
-Con Organify abierto, ejecutar desde la raíz en PowerShell para registrar unos diez minutos. Si hay varias instancias, añadir `-ProcessId` con el PID elegido.
+With Organify open, run from the root in PowerShell to record for about ten minutes. If there are multiple instances, add `-ProcessId` with the chosen PID.
 
 ```powershell
 .\apps\desktop\measure-memory.ps1 -Samples 120 -IntervalSeconds 5 |
   Export-Csv -UseCulture -Encoding UTF8 -Path "$env:TEMP\organify-ram.csv"
 ```
 
-Anotar las horas de cada cambio de vista. Volver a Inicio, abrir y cerrar una ventana independiente y dejar Organify en la bandeja varios minutos. Comparar la misma vista y el mismo número de ventanas tras el reposo.
+Note the hours of each view change. Return to Home, open and close an independent window, and leave Organify on the taskbar for several minutes. Compare the same view and the same number of windows after the rest period.
 
-[El script](../apps/desktop/measure-memory.ps1) solo consulta contadores de Windows. `PrivateRamMiB` suma la RAM privada de Organify y sus procesos WebView2. Excluye páginas compartidas y otras aplicaciones. `PrivateCommitMiB` mide memoria privada comprometida y puede superar la RAM residente. Son lecturas distintas y no se suman. Véase la [guía de rendimiento de WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/performance).
+[The script](../apps/desktop/measure-memory.ps1) only queries Windows counters. `PrivateRamMiB` sums the private RAM of Organify and its WebView2 processes. It excludes shared pages and other applications. `PrivateCommitMiB` measures committed private memory and may exceed resident RAM. These are distinct readings and do not add up. See the [WebView2 performance guide](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/performance).
 
-## Alcance
+## Scope
 
-Windows 11, WebView2 159.0.4402.78, ventana de 1.200 × 800 sin foco y fuera del área de trabajo. Se compiló el mismo código Rust en modo de producción con las interfaces de las etiquetas `v0.19.0` y `v0.23.0`, la copia local 0.23.2 y las variantes de prueba. Se usaron perfiles aislados y, para los recorridos automatizados, el protocolo de depuración de WebView2. Se descartaron los recorridos interrumpidos por tiempos de espera y se repitieron las pruebas afectadas.
+Windows 11, WebView2 159.0.4402.78, a window of size 1,200 × 800 not focused and outside the work area. The same Rust code was compiled in production mode with the tag interfaces `v0.19.0` and `v0.23.0`, the local version 0.23.2, and the test variants. Isolated profiles were used, and for automated runs, the WebView2 debugging protocol was employed. Runs interrupted by wait times were excluded, and affected tests were repeated.
 
-Las tareas sintéticas tenían título y alternaban entre pendiente, en curso y hecha, sin notas, proyectos ni etiquetas. La única prueba con fechas distribuyó los vencimientos entre los días 1 y 28 del mes visible. No se midieron cuentas reales, red, espacios compartidos, compactación, Android ni la PWA.
+Synthetic tasks had titles and alternated between pending, in progress, and completed, without notes, projects, or labels. The only test with dates distributed deadlines across days 1 to 28 of the visible month. Real accounts, network, shared spaces, compaction, Android, or PWA were not measured.

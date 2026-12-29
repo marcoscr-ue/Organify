@@ -1,5 +1,5 @@
 # Organify
 
-Lee [PROYECTO.md](docs/PROYECTO.md) para conocer el alcance y la arquitectura, y [DEVNOTES.md](docs/DEVNOTES.md) para preparar el entorno.
+Read [PROYECTO.md](docs/PROYECTO.md) for the project scope and architecture, and [DEVNOTES.md](docs/DEVNOTES.md) to set up the development environment.
 
-Antes de cambiar operaciones, cifrado, almacenamiento local o RPC de sincronización, revisa [VERSIONADO.md](docs/VERSIONADO.md). Comprueba si clientes de distintas versiones pueden seguir intercambiando las operaciones ya guardadas y las nuevas. Coordina las migraciones de Supabase y el despliegue de cada cliente si cambia la compatibilidad.
+Before changing operations, encryption, local storage or sync RPCs, review [VERSIONADO.md](docs/VERSIONADO.md). Check whether clients running different versions can still exchange both previously stored and new operations. Coordinate Supabase migrations and each client rollout if compatibility changes.

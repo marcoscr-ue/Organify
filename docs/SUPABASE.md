@@ -1,65 +1,65 @@
-# Configurar tu propio Supabase para Organify
+# Set Up Your Own Supabase for Organify
 
-Organify funciona sin conexión y guarda los datos en tu dispositivo. Si quieres sincronizar tareas entre varios dispositivos o colaborar en espacios compartidos, puedes conectar tu propio proyecto gratuito de [Supabase](https://supabase.com/). Todo el contenido viaja cifrado de extremo a extremo (E2EE): Supabase solo almacena bytes cifrados.
+Organify works offline and stores data on your device. If you want to sync tasks across multiple devices or collaborate in shared workspaces, you can connect your own free [Supabase](https://supabase.com/) project. Organify encrypts content end to end (E2EE). Supabase stores only encrypted bytes.
 
-## 1. Crear el proyecto en Supabase
+## 1. Create the Project in Supabase
 
-1. Crea una cuenta o inicia sesión en [supabase.com](https://supabase.com/).
-2. Pulsa **New project**, elige un nombre (por ejemplo, `organify`), una contraseña fuerte para la base de datos y una región cercana.
-3. Espera uno o dos minutos a que el proyecto esté listo.
+1. Sign up or log in to [supabase.com](https://supabase.com/).
+2. Click **New project**, choose a name (for example, `organify`), set a strong database password, and select a region close to you.
+3. Wait one to two minutes for the project to be ready.
 
-## 2. Preparar la base de datos (un solo SQL)
+## 2. Prepare the Database (One SQL Script)
 
-Para un proyecto **nuevo y vacío**, no hace falta ejecutar las migraciones una a una. Tienes dos formas de obtener el mismo script unificado:
+For a **brand new and empty project**, you don’t need to run migrations one by one. You have two ways to get a single unified script:
 
-- **Desde Organify:** abre **Inicio → Configurar mi nube → Crear un proyecto** y pulsa **Copiar SQL para un proyecto nuevo**.
-- **Desde el repositorio:** abre [supabase/setup.sql](../supabase/setup.sql) y copia todo su contenido.
+- **From Organify:** Go to **Home → Set Up My Cloud → Create a Project** and click **Copy SQL for a New Project**.
+- **From the repository:** Open [supabase/setup.sql](../supabase/setup.sql) and copy all its content.
 
-Después:
+Then:
 
-1. En el panel de Supabase, entra en **SQL Editor**.
-2. Crea una consulta nueva (**New query**), pega el SQL completo y pulsa **Run**.
+1. In the Supabase panel, go to **SQL Editor**.
+2. Create a new query (**New query**), paste the full SQL, and click **Run**.
 
-El script incluye en orden todas las migraciones necesarias: sincronización, protocolo, espacios compartidos, estadísticas, cuotas, límite global, desglose, compactación, registro de dispositivos, versiones y traslados entre espacios.
+The script includes all required migrations in order: synchronization, protocol, shared workspaces, statistics, quotas, global limits, breakdowns, compaction, device tracking, versions, and workspace moves.
 
-> **Importante:** usa el script unificado **solo en proyectos vacíos**. Si ya tienes un proyecto de Organify funcionando y quieres actualizarlo, ejecuta únicamente las migraciones nuevas que te falten en [supabase/migrations/](../supabase/migrations/) o usa los botones de actualización dentro de **Ajustes → Nube y sincronización**.
+> **Important:** Use the unified script **only for completely empty projects**. If you already have an active Organify project and want to update it, run only the new migrations you're missing from [supabase/migrations/](../supabase/migrations/) or use the update buttons inside **Settings → Cloud and sync**.
 
-## 3. Crear tu usuario (y los de tus invitados)
+## 3. Create accounts for yourself and your guests
 
-1. En Supabase, entra en **Authentication → Users**.
-2. Pulsa **Add user → Create new user**.
-3. Introduce el correo electrónico y una contraseña segura, marca **Auto Confirm User** y guarda.
-4. Repite el paso para cualquier otra persona que vaya a usar este proyecto.
+1. In Supabase, go to **Authentication → Users**.
+2. Click **Add user → Create new user**.
+3. Enter an email address and a strong password, check **Auto Confirm User**, and save.
+4. Repeat this step for any other person who will use this project.
 
-_(Esta contraseña sirve solo para iniciar sesión en Supabase; más adelante Organify te pedirá una **frase de cifrado distinta**.)_
+_(This password is only for logging into Supabase; Organify will later ask for a **different encryption passphrase**.)_
 
-## 4. Conectar Organify a tu proyecto
+## 4. Connect Organify to Your Project
 
-1. En Supabase, copia dos datos desde **Project Settings → API** (o **Connect**):
-   - La **Project URL** (`https://xxxxxxxx.supabase.co`).
-   - La clave **pública** (`sb_publishable_…` o `anon`). **Nunca** uses la clave `sb_secret_…` ni `service_role`.
-2. Abre Organify, ve a **Cuenta → Configurar Supabase**, pega la URL y la clave pública y guarda.
-3. Inicia sesión con el correo y la contraseña que creaste en el paso 3.
-4. En tu **primer dispositivo**, marca la opción de configuración inicial, elige una **frase de cifrado** distinta de tu contraseña de Supabase y **guarda la clave de recuperación** en un lugar seguro. Si pierdes ambas, nadie podrá recuperar tus datos cifrados.
-5. En los demás dispositivos, introduce la misma URL, clave pública y cuenta, y desbloquea con esa frase o clave de recuperación.
+1. In Supabase, copy two values from **Project Settings → API** (or **Connect**):
+   - The **Project URL** (`https://xxxxxxxx.supabase.co`).
+   - The **public key** (`sb_publishable_…` or `anon`). **Never** use the key `sb_secret_…` or `service_role`.
+2. Open Organify, go to **Account → Set Up Supabase**, paste the URL and public key, and save.
+3. Log in with the email and password you created in step 3.
+4. On your **first device**, check the initial setup option, choose a **different encryption passphrase** from your Supabase password, and **save your recovery key** in a secure place. If you lose both, your encrypted data cannot be recovered.
+5. On all other devices, enter the same URL, public key, and account details, and unlock using that encryption passphrase or recovery key.
 
-### (Opcional) Convertirse en administrador de almacenamiento
+### (Optional) Become a Storage Administrator
 
-Si quieres ver el uso global de la base de datos y gestionar cuotas:
+If you want to view global database usage and manage quotas:
 
-1. Dentro de Organify, abre **Ajustes → Nube y sincronización → Cuotas → ¿Administras este proyecto?**.
-2. Copia el comando SQL que aparece (inserta tu `user_id` en `public.organify_cloud_admins`) y ejecútalo una vez en **SQL Editor**.
-3. Pulsa **Actualizar** en Organify.
+1. In Organify, go to **Settings → Cloud and sync → Quotas → Do you manage this project?**
+2. Copy the SQL command that appears (insert your `user_id` into `public.organify_cloud_admins`) and run it once in the **SQL Editor**.
+3. Click **Update** in Organify.
 
-## 5. (Opcional) Avisos push en la PWA y limpieza de `pg_cron`
+## 5. (Optional) Push Notifications in the PWA and Cleanup of `pg_cron`
 
-Los avisos push en la web instalada (Android, escritorio e iOS) requieren configuración adicional (`202611240001_push_reminders.sql`, la Edge Function `organify-push` y el script [supabase/push-schedule.sql](../supabase/push-schedule.sql)). Los pasos con CLI están en [DEVNOTES.md](DEVNOTES.md).
+Push notifications for the web app (Android, desktop, and iOS) require additional configuration (`202611240001_push_reminders.sql`, the Edge Function `organify-push`, and the script [supabase/push-schedule.sql](../supabase/push-schedule.sql)). The CLI steps are in [DEVNOTES.md](DEVNOTES.md).
 
-### Evitar que el almacenamiento crezca cada día
+### Prevent Storage Growth Each Day
 
-`organify-push-reminders` se ejecuta **cada minuto** (1.440 veces al día) mediante `pg_cron`. Por defecto, `pg_cron` guarda una fila por cada ejecución en `cron.job_run_details` y **no la borra nunca**, lo que puede llegar a ocupar más de 100 MB en pocas semanas.
+`organify-push-reminders` runs **every minute** (1,440 times per day) via `pg_cron`. By default, `pg_cron` stores a row for each execution in `cron.job_run_details` and **never deletes them**, which can eventually consume over 100 MB in just a few weeks.
 
-[supabase/push-schedule.sql](../supabase/push-schedule.sql) ya incluye un segundo trabajo diario que borra los registros antiguos. Si ya habías configurado los avisos push antes de añadirlo, ejecuta esto una vez en **SQL Editor**:
+The script [supabase/push-schedule.sql](../supabase/push-schedule.sql) already includes a second daily job that deletes old records. If you had previously configured push notifications before adding this, run the following once in the **SQL Editor**:
 
 ```sql
 select cron.schedule(
@@ -69,7 +69,7 @@ select cron.schedule(
 );
 ```
 
-Para comprobar los crons activos:
+To check active cron jobs:
 
 ```sql
 select jobid, jobname, schedule, active
@@ -77,24 +77,24 @@ from cron.job
 order by jobid;
 ```
 
-Si `cron.job_run_details` ya ha crecido mucho y quieres liberar el espacio al instante, ejecuta en **SQL Editor**:
+If `cron.job_run_details` has grown significantly and you want to free up space immediately, run the following in the **SQL Editor**:
 
 ```sql
 truncate table cron.job_run_details;
 ```
 
-_(Si prefieres conservar las últimas 24 horas, ejecuta primero `delete from cron.job_run_details where end_time < now() - interval '1 day';` y, **en una ejecución aparte** —porque `VACUUM` no admite transacciones—, ejecuta `vacuum full cron.job_run_details;`.)_
+_(If you prefer to retain the last 24 hours, first run `delete from cron.job_run_details where end_time < now() - interval '1 day';`, and then, in a separate execution—because `VACUUM` does not support transactions—run `vacuum full cron.job_run_details;`.)_
 
-## 6. Mantenimiento útil
+## 6. Useful Maintenance
 
-- **Compactación del historial:** en **Ajustes → Nube y sincronización → Historial**, puedes analizar el almacenamiento y liberar versiones antiguas o notas Yjs repetidas, o activar la compactación semanal. Ten en cuenta que el borrado lógico de tareas conserva su historial cifrado; puedes leer el detalle técnico en [PROYECTO.md](PROYECTO.md) y [DEVNOTES.md](DEVNOTES.md).
-- **Ver qué tabla ocupa más espacio:**
+- **History compaction:** In **Settings → Cloud and sync → History**, you can analyze storage usage and remove old versions or duplicate Yjs notes, or enable weekly compaction. Note that logical deletion of tasks preserves their encrypted history; for technical details, see [PROYECTO.md](PROYECTO.md) and [DEVNOTES.md](DEVNOTES.md).
+- **Check which table uses the most space:**
 
 ```sql
 select
   n.nspname as schema,
-  c.relname as tabla,
-  pg_size_pretty(pg_total_relation_size(c.oid)) as tamano_total
+  c.relname as table_name,
+  pg_size_pretty(pg_total_relation_size(c.oid)) as total_size
 from pg_class c
 join pg_namespace n on n.oid = c.relnamespace
 where c.relkind = 'r'

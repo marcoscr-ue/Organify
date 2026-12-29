@@ -1,29 +1,51 @@
-# Idiomas de Organify · 0.25.0
+# Organify languages · 0.25.0
 
-El globo entre Comandos y Ajustes abre el catálogo. English siempre está disponible. Al descargar un idioma, Organify comprueba el paquete, lo guarda, lo selecciona y recarga la ventana. Guarda las ediciones antes de cambiar. Las demás ventanas aplican la selección al recargarse. Se puede eliminar un idioma instalado. Si está activo, la confirmación ofrece volver al inglés.
+Open the globe between **Commands** and **Settings**. English (US) is built in. Select a language under **Available** to download it. Organify verifies and saves the package, activates it and reloads the window. Save your edits first. Other windows apply the selection the next time they reload.
 
-## Primer arranque
+Choose a language under **Installed** to switch to it offline. Select the trash icon next to a downloaded language to uninstall it. If that language is active, the confirmation dialog offers to switch back to English.
 
-1. Una elección guardada en el dispositivo tiene prioridad sobre el idioma del sistema.
-2. Antes de abrir los datos personales, se comprueba si hay una instalación anterior. En ese caso se instala español automáticamente, incluso con un sistema en inglés. En una instalación nueva también se instala español si el idioma principal es español.
-3. En los demás casos se usa inglés. Si no se puede obtener el paquete inicial, la aplicación arranca en inglés y vuelve a intentarlo en el siguiente inicio. Una descarga manual fallida conserva el idioma anterior.
+The calendar and optional quick capture date detection use the active language.
 
-La PWA excluye el catálogo de la precarga normal. Al reemplazar la caché de una versión anterior a 0.25, el service worker prepara temporalmente el índice y el español para el primer arranque sin red. La aplicación limpia esa caché después de inicializar el idioma. La preferencia y los archivos verificados viven en IndexedDB, en `organify-languages`, fuera de las cuentas y de la sincronización.
+| Language                      | Code    | Quick capture example     |
+| ----------------------------- | ------- | ------------------------- |
+| English (US)                  | `en`    | Call tomorrow at 10:00    |
+| English (UK)                  | `en-GB` | Call tomorrow at 10:00    |
+| Español                       | `es`    | Llamar mañana a las 10:00 |
+| Français                      | `fr`    | Appeler demain à 10:00    |
+| Deutsch                       | `de`    | Anrufen morgen um 10:00   |
+| Português (Brasil)            | `pt-BR` | Ligar amanhã às 10:00     |
+| 简体中文 (Simplified Chinese) | `zh-CN` | 明天上午10点 打电话       |
 
-Windows y Android empaquetan el directorio web. Para que la actualización funcione sin red, la 0.25 incluye una copia del índice y del español en el instalador. Eliminar español borra la instalación del usuario y conserva esa copia de distribución. El generador local solo copia el español. Los nuevos idiomas quedan en el catálogo remoto.
+Run `corepack pnpm dev` to try every package from the local catalog. A configured `VITE_LANGUAGE_CATALOG` takes precedence.
 
-## Publicar una revisión
+## First launch
 
-Sigue la [guía de Cloudflare Pages y GitHub](CLOUDFLARE.md) para el despliegue inicial y las comprobaciones del catálogo público.
+1. A saved device preference takes priority over the system language.
+2. Before opening personal data, Organify checks for a previous installation. Upgrades from before 0.25 automatically install Spanish, even on an English system. Fresh installations also install Spanish if the primary system language is Spanish.
+3. Otherwise, Organify uses English. If the initial package is unavailable, the app starts in English and retries on the next launch. A failed manual download leaves the previous language active.
 
-- Las llamadas `msg("Open {0}", name)` contienen el texto inglés de respaldo. Traduce la frase completa en [es.json](../catalog/languages/v1/es.json) conservando las variables, que se pueden reordenar. Mantén fuera del catálogo los identificadores, las claves de comandos, el contenido personal y los datos de sincronización.
-- Incrementa `revision` en [build.mjs](../catalog/build.mjs). Ejecuta `corepack pnpm --filter @organify/web catalog` y `corepack pnpm test`. El índice usa bytes UTF-8 con saltos LF y SHA-256. Conserva las claves utilizadas por clientes anteriores de la misma serie de catálogo.
-- Al integrar los cambios en `main`, Cloudflare Pages publica los archivos de `catalog/dist/languages/v1/` juntos. La verificación detecta entregas parciales o inconsistentes. La confianza en el origen depende del servidor HTTPS. Un cambio incompatible de formato requiere otro directorio de versión.
-- Por defecto el gestor consulta el catálogo del propio despliegue. Para servir revisiones independientes, define `VITE_LANGUAGE_CATALOG` antes de compilar o en las variables de GitHub Actions del flujo multiplataforma. Usa la URL HTTPS completa del directorio `languages/v1/`, con acceso público y CORS para los clientes. Las actualizaciones desde versiones anteriores usan la copia local. En una instalación nueva en español se intenta primero la descarga remota y, si falla, la copia local. Las actualizaciones del paquete se ofrecen al abrir el globo.
-- Los paquetes son diccionarios de texto de hasta 1 MiB. No admiten código, HTML, permisos ni acceso a datos personales. Un futuro sistema de plugins necesitaría un diseño propio de confianza, permisos y aislamiento.
+The PWA excludes the catalog from normal precaching. When replacing a pre-0.25 cache, the service worker temporarily caches the index and Spanish package for the first offline launch. The app removes that cache after language initialization. The device preference and verified files live in the separate `organify-languages` IndexedDB database, outside account data and sync.
 
-## Comprobaciones antes de publicar
+Windows and Android package the web directory. Production builds include only the migration index and Spanish package so upgrades can run offline. Uninstalling Spanish removes the user’s installation and preserves the bundled copy. All other packages come from the remote catalog.
 
-Ejecuta `corepack pnpm build` y `corepack pnpm preview`. En un perfil nuevo en inglés, verifica que no se pide ningún JSON del catálogo hasta abrir el globo. Comprueba la descarga, el cambio sin red, el borrado del idioma activo y la persistencia tras reiniciar. Repite desde 0.24.0 con datos existentes y el sistema en inglés. Abre la actualización sin red y comprueba que la interfaz está en español y que las tareas conservan su contenido. Repite con los instaladores de Windows y Android.
+## Publishing a revision
 
-El historial anterior a 0.25 conserva los textos originales. Los diálogos nativos y los errores que proceden de otras capas pueden utilizar su idioma de origen.
+Follow the [Cloudflare Pages and GitHub guide](CLOUDFLARE.md) for initial deployment and public catalog checks.
+
+- Calls such as `msg("Open {0}", name)` contain the English fallback. Translate the entire sentence in [each dictionary](../catalog/languages/v1/). Preserve all placeholders, reordering them as needed. Keep identifiers, command keys, personal content and sync data out of the catalog.
+- Increment the affected package’s `revision` in [build.mjs](../catalog/build.mjs). Run `corepack pnpm --filter @organify/web catalog` and `corepack pnpm test`. The index records UTF-8 byte lengths and SHA-256 digests with LF line endings. Retain keys used by older clients in the same catalog series.
+- When changes reach `main`, Cloudflare Pages publishes the files in `catalog/dist/languages/v1/` together. Verification detects partial or inconsistent deployments. Trust in the origin depends on the HTTPS server. Incompatible format changes require a new version directory.
+- The [official PWA](https://organify.pages.dev) uses the [public catalog](https://organify-packages.pages.dev/languages/v1/) by default. Other origins use their local copy. To override the catalog or configure native clients, set `VITE_LANGUAGE_CATALOG` before building or in the multiplatform GitHub Actions workflow variables. Use the full public HTTPS URL of the `languages/v1/` directory and enable CORS for clients. Upgrades use the local copy. New Spanish installations try the remote package first and fall back to the local copy. Opening the globe checks for package updates.
+- Packages are text dictionaries of up to 1 MiB. They cannot contain executable code or HTML, request permissions or access personal data. A future plugin system would need its own trust, permission and isolation model.
+
+## Release banners and history
+
+Write English release entries in [release-history.ts](../apps/web/src/release-history.ts). For a custom startup banner, set `banner.title` and `banner.summary`. Optionally add a short `tip` and choose an `artwork` supported by [StartupDialog](../apps/web/src/app-overlays.tsx). The world illustration belongs to the language release. A release without custom artwork uses a standard version header. Without banner text, the app displays the first change for the current platform.
+
+When automatic notes are enabled, featured releases also show their banner once on first launch, including in a new private browsing session or development profile. Other releases show notes after an upgrade. Expand the version to read all changes, or open the version history in the sidebar later. During the holiday season, if decorations are enabled, each new release announcement includes the greeting as the second slide, even if it has already appeared on its own. It advances every eight seconds. Arrow buttons, left and right keys, and dots select a slide and pause rotation. Expanding the notes pauses it too. Reduced motion starts the carousel paused. Closing the dialog dismisses both messages.
+
+GitHub Releases uses the English change list directly and preserves platform filters, draft descriptions and previous releases. The app translates the history and startup notice at display time. Add every banner and change string to all dictionaries, increment package revisions and run the language tests.
+
+## Pre-release checks
+
+Run `corepack pnpm build` and `corepack pnpm preview`. With a fresh English profile, verify that opening the globe triggers the first catalog JSON request. Test downloading, switching offline, removing the active language and restarting. Repeat from 0.24.0 with existing data and an English system. Open the upgrade offline and check that Spanish appears, tasks retain their content and the banner does not repeat after dismissal. Repeat with the Windows and Android installers.
