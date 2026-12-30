@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="organify_logo_sidebar_beta.png" alt="Organify" width="280" />
+  <img src="docs/assets/social-preview.jpg" alt="Organify — Own your data. Offline-first, end-to-end encrypted." width="900" />
 
   <h3>Own your data. Offline-first, end-to-end encrypted task, project, and note manager.</h3>
 
