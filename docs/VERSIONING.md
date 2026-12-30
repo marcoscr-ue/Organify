@@ -12,7 +12,7 @@ The startup banner uses the existing automatic release notes preference and vers
 
 Web, Windows, and Android use version 0.25.0. The Android publishing process generates version code 25000. The independent local database `organify-languages` stores the language and its packages per device. The catalog `v1` has its own revisions. Previous clients ignore this database. Old and new operations maintain the same format and meaning in both directions. The protocol, account databases, RPCs, and encryption remain unchanged. No Supabase migration or simultaneous deployment is required.
 
-The update from 0.24.0 preserves Spanish. Before removing the migration copy, changing the catalog format, or adding languages to installers, consult [Languages](IDIOMAS.md).
+The update from 0.24.0 preserves Spanish. Before removing the migration copy, changing the catalog format, or adding languages to installers, consult [Languages](LANGUAGES.md).
 
 ### 0.23.2
 

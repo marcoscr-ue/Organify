@@ -37,4 +37,4 @@ Organify is designed as an **offline-first, end-to-end encrypted (E2EE)** applic
   - **Optional Web Push**: When PWA push notifications are enabled, the server stores the push subscription, scheduled reminder timestamps, and random identifiers (never task titles or content).
   - **External cover images**: Custom workspace/project header URLs are fetched directly by the client without a `Referer` header.
 
-For sync protocol and compatibility details, see [docs/VERSIONADO.md](docs/VERSIONADO.md).
+For sync protocol and compatibility details, see [docs/VERSIONING.md](docs/VERSIONING.md).

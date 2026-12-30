@@ -50,7 +50,7 @@
 - **Notion-Style Block Notes** — Every task includes a rich block editor powered by TipTap and Yjs CRDTs so concurrent edits merge cleanly without conflicts.
 - **Calendar, Events & Routines** — Month, week, day, and agenda views with drag-to-reschedule, recurring events (`RRULE`) with single-occurrence exceptions, daily/weekly routines with streak tracking, and device or Web Push reminders.
 - **Fast, Keyboard-First Workflow** — Command palette (`Ctrl+K`), customizable keyboard shortcuts, quick capture with optional natural-language date detection (e.g. `"Call tomorrow at 10:00"`), and portable JSON import/export.
-- **Multilingual (7 Languages)** — Ships with US English built in plus offline downloadable language packs for UK English, Spanish, French, German, Brazilian Portuguese, and Simplified Chinese ([details](docs/IDIOMAS.md)).
+- **Multilingual (7 Languages)** — Ships with US English built in plus offline downloadable language packs for UK English, Spanish, French, German, Brazilian Portuguese, and Simplified Chinese ([details](docs/LANGUAGES.md)).
 - **Self-Hosted Cloud Controls** — Manage storage quotas, history compaction, device registration, and permanent purge directly from your own Supabase instance.
 
 ## Screenshots
@@ -141,8 +141,8 @@ Open the URL printed by Vite (typically `http://localhost:5173`). No account or 
 
 - [Set up Supabase](docs/SUPABASE.md) — Project creation, unified SQL setup, and `pg_cron` maintenance.
 - [Development notes](docs/DEVNOTES.md) — Environment setup, checks, builds, and multi-platform release workflows.
-- [Versioning and compatibility](docs/VERSIONADO.md) — Cross-version compatibility rules for operations, storage, and migrations.
-- [Languages and release banners](docs/IDIOMAS.md) — Language packages, translation checks, and release banners.
+- [Versioning and compatibility](docs/VERSIONING.md) — Cross-version compatibility rules for operations, storage, and migrations.
+- [Languages and release banners](docs/LANGUAGES.md) — Language packages, translation checks, and release banners.
 
 ## Contributing & License
 

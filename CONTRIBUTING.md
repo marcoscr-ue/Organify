@@ -7,8 +7,8 @@ Thank you for your interest in contributing to Organify!
 Before making changes, please review:
 
 - [docs/DEVNOTES.md](docs/DEVNOTES.md) — local setup for Web/PWA, Windows (Tauri), Android (Capacitor), and Supabase.
-- [docs/VERSIONADO.md](docs/VERSIONADO.md) — **required reading** before changing operations, encryption, local storage, or sync RPCs.
-- [docs/IDIOMAS.md](docs/IDIOMAS.md) — language catalog and translation checks.
+- [docs/VERSIONING.md](docs/VERSIONING.md) — **required reading** before changing operations, encryption, local storage, or sync RPCs.
+- [docs/LANGUAGES.md](docs/LANGUAGES.md) — language catalog and translation checks.
 
 ### Prerequisites
 
@@ -51,7 +51,7 @@ node catalog/build.mjs
 
 - **Strict TypeScript**: Avoid `any` unless strictly necessary and documented.
 - **Layer separation**: UI components in `apps/web` should talk to repositories, never directly to Dexie or Supabase sync internals.
-- **Backward compatibility**: Any change to operation formats, encryption, IndexedDB schema, or Supabase RPCs must follow [docs/VERSIONADO.md](docs/VERSIONADO.md) so clients on different versions can continue exchanging operations safely.
+- **Backward compatibility**: Any change to operation formats, encryption, IndexedDB schema, or Supabase RPCs must follow [docs/VERSIONING.md](docs/VERSIONING.md) so clients on different versions can continue exchanging operations safely.
 - **Dependencies**: Before adding a new dependency, ensure it is actively maintained and works across Web/PWA, Tauri (Windows), and Capacitor (Android).
 
 ## License

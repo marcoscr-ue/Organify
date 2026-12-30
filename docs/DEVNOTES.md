@@ -4,7 +4,7 @@
 
 This guide uses Windows and PowerShell. Use `dev` for development and `main` for stable releases.
 
-See [Languages and release banners](IDIOMAS.md) for catalog setup, translation checks and the first-launch announcement.
+See [Languages and release banners](LANGUAGES.md) for catalog setup, translation checks and the first-launch announcement.
 
 ### Web and PWA Tools
 
