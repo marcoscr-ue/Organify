@@ -1,18 +1,18 @@
-name: Publicar Multiplataforma
+name: Publish Multiplatform
 
 on:
   workflow_dispatch:
   workflow_call:
     inputs:
       platform:
-        description: Plataforma que se compila (all, windows, android, pwa o pwa-windows)
+        description: Platform to build (all, windows, android, pwa, or pwa-windows)
         type: string
         default: all
 
 permissions:
   contents: write
 
-# Todos los puntos de entrada comparten este bloqueo para evitar adjuntos en conflicto.
+# All release entry points share this lock to avoid conflicting asset uploads.
 concurrency:
   group: organify-release
   cancel-in-progress: false
@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Comprobar versiones
+      - name: Check versions
         id: version
         env:
           PLATFORM: ${{ inputs.platform }}
@@ -39,7 +39,7 @@ jobs:
           node --input-type=module <<'JS'
           import { readFileSync, appendFileSync } from 'node:fs';
           const platform = process.env.PLATFORM || 'all';
-          if (!['all', 'windows', 'android', 'pwa', 'pwa-windows'].includes(platform)) throw new Error('Plataforma desconocida');
+          if (!['all', 'windows', 'android', 'pwa', 'pwa-windows'].includes(platform)) throw new Error('Unknown platform');
           const read = path => JSON.parse(readFileSync(path, 'utf8'));
           const web = read('apps/web/package.json').version;
           const mobile = read('apps/mobile/package.json').version;
@@ -54,20 +54,20 @@ jobs:
               || desktop.version !== tauri || web !== mobile
               || (!isWindowsHotfix && desktopBase !== web)
               || (prerelease && (platform !== 'windows' || !suffix.join('-').split('.').every(id => prereleaseId.test(id))))) {
-            throw new Error('Mantén alineadas las versiones. Solo Publicar Windows admite correcciones independientes y versiones preliminares como 0.14.0-beta.1.');
+            throw new Error('Keep versions aligned. Only Publish Windows supports standalone hotfixes and pre-releases like 0.14.0-beta.1.');
           }
           if (isWindowsHotfix) {
             const base = web.split('.').map(BigInt);
             const next = desktop.version.split('.').map(BigInt);
             const changed = next.findIndex((part, index) => part !== base[index]);
-            if (next[changed] <= base[changed]) throw new Error('La corrección de Windows debe superar la versión común.');
+            if (next[changed] <= base[changed]) throw new Error('Windows hotfix version must be greater than the common version.');
           }
           const version = isWindowsHotfix || prerelease ? desktop.version : web;
           const label = isWindowsHotfix ? (desktop.releaseLabel || `v${version}`) : `v${version}`;
-          if (!/^[a-zA-Z0-9.+-]+$/.test(label)) throw new Error('Nombre de release no válido.');
+          if (!/^[a-zA-Z0-9.+-]+$/.test(label)) throw new Error('Invalid release label.');
           appendFileSync(process.env.GITHUB_OUTPUT, `value=${version}\ntitle=Organify ${label}\nwindows_hotfix=${isWindowsHotfix}\nprerelease=${prerelease}\n`);
           JS
-      - name: Conservar el manifiesto Android publicado
+      - name: Preserve published Android manifest
         if: steps.version.outputs.windows_hotfix == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -82,10 +82,10 @@ jobs:
               || !Number.isSafeInteger(manifest.versionCode) || manifest.versionCode < 1
               || typeof manifest.apkUrl !== 'string'
               || !manifest.apkUrl.startsWith(prefix) || !manifest.apkUrl.endsWith('.apk')) {
-            throw new Error('El manifiesto Android publicado debe apuntar a un APK versionado del repositorio.');
+            throw new Error('The published Android manifest must point to a versioned APK in this repository.');
           }
           JS
-      - name: Preparar borrador de release
+      - name: Prepare release draft
         id: draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -102,7 +102,7 @@ jobs:
           writeFileSync(join(process.env.RUNNER_TEMP, 'release-notes.md'), releaseNotes(process.env.VERSION, process.env.PLATFORM || 'all'));
           JS
           if gh release view "v$VERSION" --json isDraft,isPrerelease,targetCommitish,body > release-state.json; then
-            node -e "const r = require('./release-state.json'); if (!r.isDraft) throw new Error('Esta version ya esta publicada. Incrementa la version para una nueva publicacion.'); if (r.targetCommitish !== process.env.GITHUB_SHA) throw new Error('El borrador debe apuntar al mismo commit. Usa una version nueva o corrige el destino del borrador.'); if (r.isPrerelease !== (process.env.PRERELEASE === 'true')) throw new Error('El borrador debe tener el mismo canal que la compilacion.')"
+            node -e "const r = require('./release-state.json'); if (!r.isDraft) throw new Error('This version is already published. Bump the version for a new release.'); if (r.targetCommitish !== process.env.GITHUB_SHA) throw new Error('The draft must point to the same commit. Use a new version or fix the draft target.'); if (r.isPrerelease !== (process.env.PRERELEASE === 'true')) throw new Error('The draft must use the same release channel as the build.')"
             if node -e "process.exit(require('./release-state.json').body?.trim() ? 1 : 0)"; then
               gh release edit "v$VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
             fi
@@ -113,10 +113,10 @@ jobs:
           fi
           RELEASE_ID=$(gh release view "v$VERSION" --json databaseId --jq '.databaseId')
           echo "release_id=$RELEASE_ID" >> "$GITHUB_OUTPUT"
-          # Una etiqueta existente debe representar el mismo codigo que se compila.
+          # An existing tag must match the exact commit being built.
           if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
             git fetch origin "refs/tags/v$VERSION:refs/tags/v$VERSION"
-            test "$(git rev-list -n 1 "v$VERSION")" = "$GITHUB_SHA" || { echo 'La etiqueta pertenece a otro commit. Incrementa la version.' >&2; exit 1; }
+            test "$(git rev-list -n 1 "v$VERSION")" = "$GITHUB_SHA" || { echo 'The tag points to a different commit. Bump the version.' >&2; exit 1; }
           fi
           if [ "$WINDOWS_HOTFIX" = true ]; then
             gh release upload "v$VERSION" "$RUNNER_TEMP/android.json" --clobber
@@ -139,13 +139,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - name: Preparar configuración del actualizador
+      - name: Prepare updater configuration
         env:
           UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
           UPDATER_ENDPOINT: ${{ vars.TAURI_UPDATER_ENDPOINT }}
         run: |
           if (-not $env:UPDATER_PUBLIC_KEY -or $env:UPDATER_ENDPOINT -notmatch '^https://') {
-            throw 'Configura TAURI_UPDATER_PUBLIC_KEY y TAURI_UPDATER_ENDPOINT antes de publicar.'
+            throw 'Configure TAURI_UPDATER_PUBLIC_KEY and TAURI_UPDATER_ENDPOINT before publishing.'
           }
           $configPath = Join-Path $env:RUNNER_TEMP 'organify-updater.json'
           @{
@@ -192,35 +192,35 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Preparar SDK de Android
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools platforms;android-36 build-tools;36.0.0"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - name: Validar secretos de firma Android
+      - name: Validate Android signing secrets
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          test -n "$KEYSTORE_BASE64" || { echo 'Falta ANDROID_KEYSTORE_BASE64.' >&2; exit 1; }
-          test -n "$KEYSTORE_PASSWORD" || { echo 'Falta ANDROID_KEYSTORE_PASSWORD.' >&2; exit 1; }
-          test -n "$KEY_ALIAS" || { echo 'Falta ANDROID_KEY_ALIAS.' >&2; exit 1; }
-          test -n "$KEY_PASSWORD" || { echo 'Falta ANDROID_KEY_PASSWORD.' >&2; exit 1; }
+          test -n "$KEYSTORE_BASE64" || { echo 'Missing ANDROID_KEYSTORE_BASE64.' >&2; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo 'Missing ANDROID_KEYSTORE_PASSWORD.' >&2; exit 1; }
+          test -n "$KEY_ALIAS" || { echo 'Missing ANDROID_KEY_ALIAS.' >&2; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo 'Missing ANDROID_KEY_PASSWORD.' >&2; exit 1; }
           python3 - <<'PY'
           import os, sys
           for name in ("KEYSTORE_PASSWORD", "KEY_PASSWORD"):
               if not os.environ[name].isascii():
-                  print(f"{name} debe contener solo caracteres ASCII.", file=sys.stderr)
+                  print(f"{name} must contain ASCII characters only.", file=sys.stderr)
                   sys.exit(1)
           PY
-      - name: Crear proyecto Android y sincronizar la app
+      - name: Create Android project and sync app
         run: |
           corepack pnpm --filter @organify/mobile android:add
           corepack pnpm --filter @organify/mobile android:sync
-      - name: Configurar versión y firma
+      - name: Configure version and signing
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -229,10 +229,10 @@ jobs:
         run: |
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/organify-release.jks"
           node apps/mobile/configure-release.mjs "$RUNNER_TEMP/organify-release.jks"
-      - name: Compilar APK firmado
+      - name: Build signed APK
         working-directory: apps/mobile/android
         run: ./gradlew --no-daemon assembleRelease
-      - name: Adjuntar APK firmado a la release
+      - name: Attach signed APK to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -271,12 +271,12 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: corepack pnpm --filter @organify/web build
-      - name: Empaquetar PWA
+      - name: Package PWA
         working-directory: apps/web/dist
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: zip -r "../../../Organify-PWA-v${VERSION}.zip" .
-      - name: Adjuntar PWA a la release
+      - name: Attach PWA to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.prepare.outputs.version }}

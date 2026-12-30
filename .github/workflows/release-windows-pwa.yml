@@ -1,4 +1,4 @@
-name: Publicar Multiplataforma V2
+name: Publish Windows & PWA
 
 on:
   workflow_dispatch:

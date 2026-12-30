@@ -1,4 +1,4 @@
-name: Publicar Windows
+name: Publish Windows
 
 on:
   workflow_dispatch:

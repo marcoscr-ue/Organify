@@ -2,5 +2,5 @@ node_modules/
 dist/
 coverage/
 pnpm-lock.yaml
-docs/PROYECTO.md
+docs/internal/
 apps/web/public/catalog/

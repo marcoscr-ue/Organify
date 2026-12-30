@@ -1,4 +1,4 @@
-name: Publicar Android
+name: Publish Android
 
 on:
   workflow_dispatch:

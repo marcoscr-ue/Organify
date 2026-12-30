@@ -1,4 +1,4 @@
-name: Comprobar catálogo de Cloudflare
+name: Check Cloudflare Catalog
 
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: node catalog/build.mjs
-      - name: Verificar CORS, índice y paquetes publicados
+      - name: Verify CORS, index, and published packages
         env:
           VITE_LANGUAGE_CATALOG: ${{ vars.VITE_LANGUAGE_CATALOG }}
         run: node catalog/check.mjs

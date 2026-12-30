@@ -1,4 +1,4 @@
-name: Publicar PWA
+name: Publish PWA
 
 on:
   workflow_dispatch:
