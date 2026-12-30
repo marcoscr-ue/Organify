@@ -73,8 +73,8 @@ importers:
         specifier: 6.1.19
         version: 6.1.19(@fullcalendar/core@6.1.19)
       '@fullcalendar/list':
-        specifier: 6.1.19
-        version: 6.1.19(@fullcalendar/core@6.1.19)
+        specifier: 6.1.22
+        version: 6.1.22(@fullcalendar/core@6.1.19)
       '@fullcalendar/react':
         specifier: 6.1.19
         version: 6.1.19(@fullcalendar/core@6.1.19)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -541,10 +541,10 @@ packages:
     peerDependencies:
       '@fullcalendar/core': ~6.1.19
 
-  '@fullcalendar/list@6.1.19':
-    resolution: {integrity: sha512-knZHpAVF0LbzZpSJSUmLUUzF0XlU/MRGK+Py2s0/mP93bCtno1k2L3XPs/kzh528hSjehwLm89RgKTSfW1P6cA==}
+  '@fullcalendar/list@6.1.22':
+    resolution: {integrity: sha512-7e5kZbeT3fhtXsts6VMQxbGtpoCFOZCxrIckHfn5VTrRh8Up0TKoYj/AOaIj94uz0qebWgaLXwd9Ijiu3uTwjg==}
     peerDependencies:
-      '@fullcalendar/core': ~6.1.19
+      '@fullcalendar/core': ~6.1.22
 
   '@fullcalendar/react@6.1.19':
     resolution: {integrity: sha512-FP78vnyylaL/btZeHig8LQgfHgfwxLaIG6sKbNkzkPkKEACv11UyyBoTSkaavPsHtXvAkcTED1l7TOunAyPEnA==}
@@ -2718,7 +2718,7 @@ snapshots:
     dependencies:
       '@fullcalendar/core': 6.1.19
 
-  '@fullcalendar/list@6.1.19(@fullcalendar/core@6.1.19)':
+  '@fullcalendar/list@6.1.22(@fullcalendar/core@6.1.19)':
     dependencies:
       '@fullcalendar/core': 6.1.19
 
