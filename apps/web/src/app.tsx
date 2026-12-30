@@ -901,7 +901,7 @@ function WorkspaceApp({
     () => [
       {
         id: "personal",
-        name: "Personal",
+        name: msg("Personal"),
         repositories: personalRepositories,
       },
       ...sharedWorkspaces.spaces.map(({ id, name, repositories }) => ({
@@ -918,7 +918,7 @@ function WorkspaceApp({
       workspaceSession && sync?.activeEngine
         ? {
             id: "personal",
-            name: "Personal",
+            name: msg("Personal"),
             repositories: personalRepositories,
             engine: sync.activeEngine,
             key: workspaceSession.key,
@@ -2274,7 +2274,10 @@ function WorkspaceApp({
 
   return (
     <div className="min-h-svh">
-      <StartupDialog season={season} />
+      <StartupDialog
+        season={season}
+        reduceMotion={viewPreferences.reduceChristmasMotion}
+      />
       <div
         className={`app-shell${sidebarCollapsed ? " sidebar-collapsed" : ""}`}
       >

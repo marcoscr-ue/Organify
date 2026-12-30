@@ -2,6 +2,10 @@ name: CI
 
 on: [push, pull_request]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -11,7 +15,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Validar y generar el catálogo de Cloudflare Pages
+      - name: Validate and build Cloudflare Pages catalog
         run: node catalog/build.mjs
       - run: corepack enable
       - run: pnpm install ${{ hashFiles('pnpm-lock.yaml') != '' && '--frozen-lockfile' || '--no-frozen-lockfile' }}

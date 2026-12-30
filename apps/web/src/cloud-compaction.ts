@@ -146,7 +146,9 @@ export async function analyzeAccount(
     const plan = await analyzeHistory(adapter, codec, signal, info);
     if (plan.purge) {
       for (const name of plan.purge.names)
-        removedProjects.push((workspace?.name ?? "Personal") + " · " + name);
+        removedProjects.push(
+          (workspace?.name ?? msg("Personal")) + " · " + name,
+        );
       savings += plan.purge.bytes;
       plans.push({ ...scope, ...plan.purge.request });
     }

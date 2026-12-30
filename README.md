@@ -1,64 +1,151 @@
-# Organify
+<div align="center">
+  <img src="docs/assets/social-preview.jpg" alt="Organify — Own your data. Offline-first, end-to-end encrypted." width="900" />
 
-Organify es una aplicación personal para organizar tareas y proyectos. Puedes ver las mismas tareas en una lista, un tablero Kanban o un calendario, y guardar notas en bloques dentro de cada tarea.
+  <h3>Own your data. Offline-first, end-to-end encrypted task, project, and note manager.</h3>
 
-La app funciona sin conexión y guarda los datos en el dispositivo. Si quieres usar tus tareas en varios dispositivos, puedes configurar la sincronización con Supabase. El contenido se cifra de extremo a extremo al sincronizar.
+  <p>
+    Built for <strong>data sovereignty</strong> in an era of constant data breaches and cyberattacks — your data stays on your device, syncs optionally through your own backend, and remains encrypted end-to-end. Combine <strong>lists</strong>, <strong>Kanban boards</strong>, <strong>calendar &amp; recurring events</strong>, <strong>routines</strong>, and <strong>Notion-style block notes</strong> across Web/PWA, Windows, and Android.
+  </p>
 
-## Trabajar con tareas en la 0.23.0
+  <p>
+    <a href="https://github.com/marcoscr-ue/Organify/actions/workflows/ci.yml">
+      <img src="https://github.com/marcoscr-ue/Organify/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
+    </a>
+    <a href="https://github.com/marcoscr-ue/Organify/releases">
+      <img src="https://img.shields.io/github/v/release/marcoscr-ue/Organify?label=release" alt="Latest Release" />
+    </a>
+    <a href="LICENSE">
+      <img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="Apache 2.0 License" />
+    </a>
+    <img src="https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Android-6366f1.svg" alt="Platforms: Web, Windows, Android" />
+  </p>
 
-Si participas en un espacio compartido, elige **Todos los espacios** en el selector superior. La lista, el tablero y el calendario identifican el origen de cada tarea. En la captura rápida puedes elegir dónde guardarla. El destino inicial es Personal. El tablero conjunto agrupa por estado. Para configurar columnas, abre el espacio correspondiente.
+  <p>
+    <a href="https://organify.pages.dev"><strong>Try Live Web App</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://github.com/marcoscr-ue/Organify/releases"><strong>Download</strong></a>
+    &nbsp;·&nbsp;
+    <a href="docs/SUPABASE.md"><strong>Self-Host Sync</strong></a>
+    &nbsp;·&nbsp;
+    <a href="#documentation"><strong>Documentation</strong></a>
+  </p>
+</div>
 
-Abre una tarea para completarla o reabrirla. En **Mover a otro espacio**, elige el espacio y, si quieres, un proyecto. La tarea conserva sus notas, etiquetas, fechas, repetición, estado y tiempos. Las columnas personalizadas y los recordatorios locales no se trasladan. Los miembros del destino compartido podrán leer la tarea y sus notas.
+<p align="center">
+  <img src="docs/assets/screenshot-home.png" alt="Organify Home Dashboard" width="900" />
+</p>
 
-La nube confirma el alta y el borrado en una sola operación. Si estás sin conexión, la solicitud queda en este dispositivo y la tarea sigue en origen. Cuando vuelva la conexión se reintentará. Si falla por cuota, libera espacio y pulsa **Reintentar**. **Dejar de reintentar** retira la solicitud pendiente y no deshace un traslado ya confirmado.
+---
 
-Si otro dispositivo modifica la tarea mientras está sin conexión, revisa el aviso en el espacio de origen. **Recuperar en origen** hace visibles allí los cambios sin compartirlos con el destino. Los traslados y las exportaciones incluyen solo la versión visible de las notas. Si ya hay una etiqueta del mismo nombre en el destino, se conserva su color.
+## Why Organify?
 
-Para habilitar los traslados en un servidor existente, aplica [la migración de traslados](supabase/migrations/202612160001_task_move.sql) después de la de versiones de dispositivos. Consulta [el orden de actualización](docs/DEVNOTES.md).
+- **One source, every view** — Work with the same tasks in a list, a customizable Kanban board, or a drag-and-drop calendar.
+- **Offline-first by design** — Everything is stored locally on your device in IndexedDB. Try and use Organify immediately without an account or internet connection.
+- **End-to-end encrypted sync (E2EE)** — Connect your own Supabase project to sync across devices or collaborate in shared workspaces. Your data is encrypted on the client before it ever leaves your device.
+- **Truly cross-platform** — Install as a PWA on desktop/mobile (including iOS), run the native Windows desktop app (Tauri), or install the Android APK (Capacitor).
 
-### Fechas en la captura rápida
+## Features
 
-Por defecto, «Tarea noche» se guarda tal cual y sin fecha. Para interpretar fechas, activa **Ajustes → General → Detectar fechas en la captura rápida**. Se aplica también al añadir tarjetas en las columnas del tablero.
+- **Tasks, Projects & Workspaces** — Organize personal and shared workspaces, switch between an individual workspace or **All Workspaces**, move tasks across workspaces, customize board columns, and organize with labels, priorities, and subtasks.
+- **Notion-Style Block Notes** — Every task includes a rich block editor powered by TipTap and Yjs CRDTs so concurrent edits merge cleanly without conflicts.
+- **Calendar, Events & Routines** — Month, week, day, and agenda views with drag-to-reschedule, recurring events (`RRULE`) with single-occurrence exceptions, daily/weekly routines with streak tracking, and device or Web Push reminders.
+- **Fast, Keyboard-First Workflow** — Command palette (`Ctrl+K`), customizable keyboard shortcuts, quick capture with optional natural-language date detection (e.g. `"Call tomorrow at 10:00"`), and portable JSON import/export.
+- **Multilingual (7 Languages)** — Ships with US English built in plus offline downloadable language packs for UK English, Spanish, French, German, Brazilian Portuguese, and Simplified Chinese ([details](docs/LANGUAGES.md)).
+- **Self-Hosted Cloud Controls** — Manage storage quotas, history compaction, device registration, and permanent purge directly from your own Supabase instance.
 
-| Texto escrito             | Título           | Programación        |
-| ------------------------- | ---------------- | ------------------- |
-| Comprar pan mañana        | Comprar pan      | Mañana, todo el día |
-| Llamar mañana a las 10:00 | Llamar           | Mañana a las 10:00  |
-| Revisar facturas          | Revisar facturas | Sin fecha           |
+## Screenshots
 
-Se usa la primera expresión reconocida en español y se retira del título si queda otro texto. Palabras sueltas como «noche» pueden interpretarse como una hora. Puedes editar o quitar la fecha desde la tarea. Al desactivar la opción se conservan las fechas ya guardadas.
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshot-board.png" alt="Kanban Board" /><br />
+      <sub><strong>Kanban Board</strong> — Customizable columns, labels, and drag-and-drop</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshot-calendar.png" alt="Calendar View" /><br />
+      <sub><strong>Calendar</strong> — Tasks &amp; recurring events in Month, Week, Day, and Agenda views</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshot-notes.png" alt="Block Notes" /><br />
+      <sub><strong>Task Block Notes</strong> — Rich notes with CRDT conflict-free sync</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshot-routines.png" alt="Routines" /><br />
+      <sub><strong>Routines</strong> — Daily and weekly checklists with progress tracking</sub>
+    </td>
+  </tr>
+</table>
 
-En **Ajustes → General** también puedes ocultar las etiquetas sin perder los filtros y desactivar las confirmaciones emergentes. Los errores y recordatorios siguen visibles.
+## Try It or Download
 
-## Descargar Organify
+### Try in your browser (no sign-up required)
 
-Abre [GitHub Releases](https://github.com/marcoscr-ue/Organify/releases), elige la versión que quieras instalar y despliega **Assets**. Los archivos disponibles pueden variar según la versión.
+Open **[organify.pages.dev](https://organify.pages.dev)** to test Organify immediately in local-only mode. All data stays in your browser unless you connect your own Supabase project.
 
-| Plataforma | Archivo                | Qué hacer                                                                                                                                                                   |
-| ---------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows    | Instalador `.exe`      | Descárgalo, ábrelo y sigue los pasos del instalador.                                                                                                                        |
-| Android    | `Organify-android.apk` | Descárgalo en el móvil y ábrelo para instalarlo. Android puede pedirte permiso para instalar apps desde el navegador o el gestor de archivos.                               |
-| Web (PWA)  | `Organify-PWA.zip`     | Si quieres alojar la versión web, descomprime el ZIP y publica su contenido en un alojamiento estático con HTTPS. Desde un navegador compatible puedes instalarla como app. |
+### Download installers & packages
 
-## Ejecutar y modificar el código
+Open [GitHub Releases](https://github.com/marcoscr-ue/Organify/releases), choose a version, and expand **Assets**:
 
-Con [Git](https://git-scm.com/) y [Node.js 24](https://nodejs.org/) instalados, ejecuta estos comandos en una terminal:
+| Platform  | Asset                             | Installation                                                                                                       |
+| --------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Windows   | `.exe` installer                  | Download and run the installer, then follow the prompts. Supports auto-updates and system tray reminders.          |
+| Android   | `Organify-android-v<version>.apk` | Download and open the APK on your device. Android may ask to allow installs from your browser or file manager.     |
+| Web (PWA) | `Organify-PWA-v<version>.zip`     | Extract and deploy to any static HTTPS host (Cloudflare Pages, Netlify, etc.). Compatible browsers can install it. |
+
+## Privacy & End-to-End Encryption
+
+When you connect a Supabase project for cross-device sync or shared workspaces:
+
+- **Client-side encryption**: Operations and Yjs note updates are encrypted with **XChaCha20-Poly1305** using `libsodium`.
+- **Zero-knowledge master key**: Your 256-bit master key is wrapped with a key derived from your encryption passphrase via **Argon2id**, backed up by a recovery key.
+- **Opaque server storage**: Supabase only stores encrypted byte blobs and sync metadata — search and filtering run exclusively on your device.
+
+See [docs/SUPABASE.md](docs/SUPABASE.md) to set up your own sync backend, and [SECURITY.md](SECURITY.md) for the security model and vulnerability reporting.
+
+## Architecture & Tech Stack
+
+Organify is a **TypeScript + pnpm** monorepo designed around a web/PWA core wrapped by Tauri (Windows) and Capacitor (Android):
+
+```text
+Organify/
+├─ apps/
+│  ├─ web/         # React + Vite + Tailwind + shadcn/ui (PWA core)
+│  ├─ desktop/     # Tauri 2 (Windows installer, tray, native notifications)
+│  └─ mobile/      # Capacitor 8 (Android APK, local notifications)
+├─ packages/
+│  ├─ core/        # Domain models, HLC, LWW merge, recurrences (pure TS)
+│  ├─ crypto/      # libsodium E2EE, Argon2id key wrapping, recovery keys
+│  ├─ storage/     # Repositories + IndexedDB (Dexie)
+│  └─ sync/        # SyncEngine, outbox, Supabase ciphertext adapter
+├─ catalog/        # Language packs builder & validator
+└─ supabase/       # SQL migrations, RLS policies, Web Push edge function
+```
+
+## Run Locally
+
+Install [Git](https://git-scm.com/) and [Node.js 24](https://nodejs.org/), then run:
 
 ```sh
 git clone https://github.com/marcoscr-ue/Organify.git
 cd Organify
+corepack enable
 corepack pnpm install
 corepack pnpm dev
 ```
 
-Abre la URL que muestra Vite, normalmente `http://localhost:5173`. Puedes probar la app sin cuenta ni configuración de Supabase. La interfaz está en [apps/web/src](apps/web/src) y el código compartido en [packages](packages). Si quieres partir del código en desarrollo, cambia a la rama `dev` antes de instalar las dependencias.
+Open the URL printed by Vite (typically `http://localhost:5173`). No account or Supabase project is required to run locally. For active development, switch to the `dev` branch before installing dependencies.
 
-También puedes bajar una copia desde **Code → Download ZIP** en GitHub. Descomprime el archivo, abre una terminal en esa carpeta y ejecuta los dos comandos de `corepack`.
+## Documentation
 
-## Documentación
+- [Set up Supabase](docs/SUPABASE.md) — Project creation, unified SQL setup, and `pg_cron` maintenance.
+- [Development notes](docs/DEVNOTES.md) — Environment setup, checks, builds, and multi-platform release workflows.
+- [Versioning and compatibility](docs/VERSIONING.md) — Cross-version compatibility rules for operations, storage, and migrations.
+- [Languages and release banners](docs/LANGUAGES.md) — Language packages, translation checks, and release banners.
 
-- [Configurar tu propio Supabase](docs/SUPABASE.md) guía paso a paso para crear un proyecto nuevo, ejecutar el SQL unificado y evitar que `pg_cron` llene la base de datos.
-- [Notas de desarrollo](docs/DEVNOTES.md) para preparar el entorno, ejecutar las comprobaciones, configurar Supabase y compilar o publicar cada plataforma.
-- [Diseño y arquitectura](docs/PROYECTO.md) para conocer la estructura y las decisiones del proyecto.
-- [Versionado y compatibilidad](docs/VERSIONADO.md) para preparar releases y cambios en la sincronización.
-- [Diseño de Eventos](docs/EVENTS_0-15.md) para consultar cómo funcionan las series, las excepciones y los recordatorios.
+## Contributing & License
+
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md) before opening a pull request.
+
+Licensed under the [Apache License 2.0](LICENSE) — see [NOTICE](NOTICE) for attribution details.

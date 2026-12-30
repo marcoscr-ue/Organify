@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node ../../catalog/build.mjs --migration && vite",
+    "dev": "node ../../catalog/build.mjs --dev && vite",
     "catalog": "node ../../catalog/build.mjs",
     "build": "node ../../catalog/build.mjs --migration && tsc -p tsconfig.json && vite build",
     "preview": "vite preview",

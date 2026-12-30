@@ -8,8 +8,14 @@ import { hadInstallation } from "./startup-notes";
 import { locale, setLanguage } from "./i18n";
 
 const local = "./catalog/v1/";
+const productionCatalog = "https://organify-packages.pages.dev/languages/v1/";
 function catalogBase(): string {
-  return import.meta.env.VITE_LANGUAGE_CATALOG?.trim() || local;
+  const configured = import.meta.env.VITE_LANGUAGE_CATALOG?.trim();
+  if (configured) return configured;
+  // Pages builds the hosted PWA separately from GitHub Actions.
+  return window.location.origin === "https://organify.pages.dev"
+    ? productionCatalog
+    : local;
 }
 const maxBytes = 1024 * 1024;
 const migrationCache = "organify-language-migration";
@@ -136,9 +142,10 @@ export async function activate(code: string) {
   await languageStore.activate(code);
 }
 
-async function installSpanish(base: string) {
+async function installSpanish(base: string, currentRevision = 0) {
   const es = (await catalog(base)).find((entry) => entry.code === "es");
   if (!es) throw new Error("Missing Spanish language package");
+  if (es.revision <= currentRevision) return;
   setLanguage("es", await download(es, base));
 }
 
@@ -151,6 +158,10 @@ export async function initializeLanguage() {
       if (file) {
         try {
           setLanguage(saved, await verify(file));
+          // Revision 1 predates the English release history. Keep it usable
+          // if the bundled migration files aren't available offline yet.
+          if (saved === "es" && file.revision === 1)
+            await installSpanish(local, file.revision).catch(() => {});
         } catch {
           await languageStore.remove(saved);
         }

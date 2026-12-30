@@ -66,3 +66,15 @@ it("omite versiones de Windows en web y Android y usa las notas base en versione
   expect(releaseForVersion("0.23.2-beta.1")?.version).toBe("0.23.2");
   expect(claimUpdateNotes("99.0.0", true)).toBeUndefined();
 });
+
+it("welcomes a new profile with the featured banner exactly once", () => {
+  expect(claimUpdateNotes("0.25.0", false)?.banner?.artwork).toBe("world");
+  expect(claimUpdateNotes("0.25.0", true)).toBeUndefined();
+});
+
+it("respects hidden announcements even for featured releases", () => {
+  setAutomaticNotes(false);
+  expect(claimUpdateNotes("0.25.0", false)).toBeUndefined();
+  setAutomaticNotes(true);
+  expect(claimUpdateNotes("0.25.0", true)).toBeUndefined();
+});
