@@ -184,8 +184,8 @@ importers:
         specifier: ^4.2.1
         version: 4.4.7
       fractional-indexing:
-        specifier: ^3.2.0
-        version: 3.4.0
+        specifier: ^4.0.0
+        version: 4.0.0
       uuid:
         specifier: ^13.0.0
         version: 13.0.2
@@ -1635,8 +1635,8 @@ packages:
   flatted@3.4.4:
     resolution: {integrity: sha512-5+ybhBZANEJxaH3X5evAFatUxLfEHSr7n6kYJ+1Qd0mUqr4eu9gIf6GDbWHf8RJijHrjjO8G+la14SlL2SeS1Q==}
 
-  fractional-indexing@3.4.0:
-    resolution: {integrity: sha512-8J3glhz2rrpKG6KmI7wmJo3zH1VjeOpN+vTJSw1fOyO+Viqq3zX6/5NGh6oaZB2qIAYdOYuu5Dz9xp4faOO0Pg==}
+  fractional-indexing@4.0.0:
+    resolution: {integrity: sha512-Nr2P1Yyaj2sy1Qdt/wI3GcByxrUdbSKg5+cGvw8f18hT2SkQt6V72iOjBpk7IO3UkzBsdlGRs2a4z6dLrJprgw==}
     engines: {node: ^14.13.1 || >=16.0.0}
 
   fs-extra@11.4.1:
@@ -3801,7 +3801,7 @@ snapshots:
 
   flatted@3.4.4: {}
 
-  fractional-indexing@3.4.0: {}
+  fractional-indexing@4.0.0: {}
 
   fs-extra@11.4.1:
     dependencies:
