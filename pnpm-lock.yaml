@@ -40,13 +40,13 @@ importers:
     dependencies:
       '@capacitor/android':
         specifier: ^8
-        version: 8.6.2(@capacitor/core@8.6.2)
+        version: 8.6.2(@capacitor/core@9.2.1)
       '@capacitor/core':
-        specifier: ^8
-        version: 8.6.2
+        specifier: ^9
+        version: 9.2.1
       '@capacitor/local-notifications':
         specifier: ^8.3.0
-        version: 8.3.1(@capacitor/core@8.6.2)
+        version: 8.3.1(@capacitor/core@9.2.1)
     devDependencies:
       '@capacitor/cli':
         specifier: ^8
@@ -55,11 +55,11 @@ importers:
   apps/web:
     dependencies:
       '@capacitor/core':
-        specifier: ^8
-        version: 8.6.2
+        specifier: ^9
+        version: 9.2.1
       '@capacitor/local-notifications':
         specifier: ^8.3.0
-        version: 8.3.1(@capacitor/core@8.6.2)
+        version: 8.3.1(@capacitor/core@9.2.1)
       '@dnd-kit/core':
         specifier: ^6.3.1
         version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -301,8 +301,8 @@ packages:
     engines: {node: '>=22.0.0'}
     hasBin: true
 
-  '@capacitor/core@8.6.2':
-    resolution: {integrity: sha512-UEb9crRuqEAe2Iu2eGOEuQ8rLQxpwg7ZZIpl17UJoytEpnV1e4oXXW0K7yYS2NsCOGmJjyLeKjNlgG7tkAoX8g==}
+  '@capacitor/core@9.2.1':
+    resolution: {integrity: sha512-yckk7ImcP0zO3Ic9bK1SMx32YN8l86Hkfd69a5jBYtwPjfjjsEWrk37vukJLw/15jrUyKkbSvEZ5IHxbXPO8+w==}
 
   '@capacitor/local-notifications@8.3.1':
     resolution: {integrity: sha512-F7zu/+p/mIR958YP4axOkeI5hBKRaXDyYjbNPrAil2wWfd7OxScPSTvP9t85NpQ0eULVRu0/sntoxOg6ck477A==}
@@ -2522,9 +2522,9 @@ snapshots:
       '@babel/helper-string-parser': 7.29.14
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@capacitor/android@8.6.2(@capacitor/core@8.6.2)':
+  '@capacitor/android@8.6.2(@capacitor/core@9.2.1)':
     dependencies:
-      '@capacitor/core': 8.6.2
+      '@capacitor/core': 9.2.1
 
   '@capacitor/cli@8.6.2':
     dependencies:
@@ -2549,13 +2549,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@capacitor/core@8.6.2':
+  '@capacitor/core@9.2.1':
     dependencies:
       tslib: 2.9.1
 
-  '@capacitor/local-notifications@8.3.1(@capacitor/core@8.6.2)':
+  '@capacitor/local-notifications@8.3.1(@capacitor/core@9.2.1)':
     dependencies:
-      '@capacitor/core': 8.6.2
+      '@capacitor/core': 9.2.1
 
   '@dnd-kit/accessibility@3.1.1(react@19.3.1)':
     dependencies:
